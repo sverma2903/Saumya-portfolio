@@ -1,0 +1,53 @@
+---
+/**
+ * Footer · v2 WP0 (SPEC-V2 §4.2). Every page ends on her line, her three ways to reach her, and her copyright:
+ *
+ *   I'd love to connect with you!                         (serif --fs-close; cases: "Let's build the next one together!")
+ *   saumyaverma29@gmail.com   LinkedIn ↗   Resume ↗       (Inter --fs-body, ink, underlined; one wrapping row)
+ *   Saumya Verma © 2018-2026 All Rights Reserved          (13 px ink-3)
+ *
+ * No copy button, clock, location, settings, colophon, back-to-top or rule. Her words carry data-v; "LinkedIn" is
+ * chrome (ui.footer). Each link is a 44 px tall target.
+ */
+import Icon from '../symbols/Icon.astro';
+import { home, labels, links } from '../../content/site';
+import { ui } from '../../data/ui';
+import { externalAttrs } from '../../lib/rich';
+import { emailAddress } from '../../lib/verbatim';
+
+interface Props { heading?: 'connect' | 'closing' }
+const { heading = 'connect' } = Astro.props;
+---
+<footer class="foot wrap" role="contentinfo">
+  <h2 class="foot__line" data-v>{heading === 'closing' ? home.closing : home.connect}</h2>
+  <ul class="foot__links">
+    <li><a href={links.email} data-v>{emailAddress}</a></li>
+    <li><a href={links.linkedin} {...externalAttrs(links.linkedin)}>{ui.footer.linkedin}<Icon name="arrow-up-right" /></a></li>
+    <li><a href={links.resume} {...externalAttrs(links.resume)}><span data-v>{labels.nav.resume}</span><Icon name="arrow-up-right" /></a></li>
+  </ul>
+  <p class="foot__copy" data-v>{home.copyright}</p>
+</footer>
+<style>
+  .foot {
+    --_tap: 7px; /* (44 − the 30 px line) / 2: each link is a 44 px target; the spacing below takes it back */
+    padding-top: var(--s-10);
+    padding-bottom: calc(var(--s-7) + env(safe-area-inset-bottom, 0px));
+  }
+  .foot__line {
+    font-family: var(--serif); font-weight: var(--w-serif); font-size: var(--fs-close);
+    line-height: 1.15; letter-spacing: -.012em; color: var(--ink); text-wrap: balance;
+  }
+  .foot__links {
+    display: flex; flex-wrap: wrap; gap: 0 var(--s-6);
+    margin: calc(var(--s-5) - var(--_tap)) 0 0; padding: 0; list-style: none;
+    font-size: var(--fs-body); line-height: 1.6;
+  }
+  .foot__links a { display: inline-flex; align-items: center; gap: .22em; padding-block: var(--_tap); }
+  .foot__links a :global(.icon) { text-decoration: none; }
+  .foot__copy { margin-top: calc(var(--s-9) - var(--_tap)); font-size: var(--fs-label); line-height: 1.3; color: var(--ink-3); }
+
+  @media (max-width: 639.98px) {
+    .foot { padding-top: var(--s-9); }
+    .foot__copy { margin-top: calc(var(--s-8) - var(--_tap)); }
+  }
+</style>

@@ -2,17 +2,17 @@
 /**
  * tools/shoot.mjs · P0. Screenshot helper for every work package (SPEC §8.6). A port of scratchpad/local.mjs.
  *
- *   node tools/shoot.mjs <path> <out.png> [scrollY] [w] [h] [full] [--reduced] [--dusk] [--plan] [--report] [--base=URL]
- *   npm run shoot -- /cloudflare shots/cf.png 0 1440 900 1 --plan
+ *   node tools/shoot.mjs <path> <out.png> [scrollY] [w] [h] [full] [--reduced] [--report] [--base=URL] [--port=N]
+ *   npm run shoot -- /cloudflare shots/cf.png 0 1440 900 1 --reduced
  *
  *   scrollY   wheel-scroll this many px before the shot (drives scroll handlers like a user would)
  *   w h       viewport (default 1440 × 900)
  *   full      1 → full-page (scrolls through first so lazy media loads, then back to top)
- *   --reduced Motion off: prefers-reduced-motion + localStorage sv:motion=reduce
- *   --dusk    localStorage sv:theme=dusk
- *   --plan    localStorage sv:view=plan
- *   --report  print console errors/warnings, failed requests, and the loaded font families (document.fonts)
+ *   --reduced the OS asks for reduced motion (prefers-reduced-motion: reduce; v2 has no site motion switch)
+ *   --report  print console errors/warnings, failed requests, and the loaded font faces (document.fonts:
+ *             family, style, weight range)
  *   --base    server origin (default: $SHOOT_BASE, else an internal static server over dist/ with clean URLs + 404.html)
+ *   --port    the internal server's port (default: $SHOOT_PORT, else any free port)
  *   --no-range the internal server ignores `Range` and answers 200 with the whole file (what an asset layer without
  *             range support sends; SHOOT_RANGE=0 does the same for every tool that uses withServer)
  *
@@ -110,11 +110,11 @@ export function serveDist(port = 0, opts = {}) {
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 
-/** Run `fn(base)` with a base URL: $SHOOT_BASE / --base, or an internal dist/ server for the duration. */
+/** Run `fn(base)` with a base URL: $SHOOT_BASE / --base, or an internal dist/ server (on $SHOOT_PORT) for the duration. */
 export async function withServer(fn, base = process.env.SHOOT_BASE) {
   if (base) return fn(base.replace(/\/$/, ''));
   if (!fs.existsSync(path.join(DIST, 'index.html'))) throw new Error('dist/ is missing — run `npm run build` first.');
-  const server = await serveDist();
+  const server = await serveDist(+(process.env.SHOOT_PORT ?? 0) || 0);
   try {
     return await fn(`http://127.0.0.1:${server.address().port}`);
   } finally {
@@ -142,19 +142,12 @@ export async function closeBrowser() {
 
 /**
  * Take one screenshot. Returns { errors, failed, fonts, title, status }.
- * opts: { base, path, out, scrollY=0, w=1440, h=900, full=false, reduced, dusk, plan, report }
+ * opts: { base, path, out, scrollY=0, w=1440, h=900, full=false, reduced, report }
  */
 export async function shoot(opts) {
-  const { base, out, scrollY = 0, w = 1440, h = 900, full = false, reduced = false, dusk = false, plan = false } = opts;
+  const { base, out, scrollY = 0, w = 1440, h = 900, full = false, reduced = false } = opts;
   const b = await browser();
   const ctx = await b.newContext({ viewport: { width: +w, height: +h }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  await ctx.addInitScript(({ reduced, dusk, plan }) => {
-    try {
-      if (reduced) localStorage.setItem('sv:motion', 'reduce');
-      if (dusk) localStorage.setItem('sv:theme', 'dusk');
-      if (plan) localStorage.setItem('sv:view', 'plan');
-    } catch {}
-  }, { reduced, dusk, plan });
   const pg = await ctx.newPage();
   const errors = [];
   const failed = [];
@@ -178,7 +171,7 @@ export async function shoot(opts) {
   }
   const fonts = await pg.evaluate(async () => {
     await document.fonts.ready;
-    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/-[0-9a-f]{16}$/, '')} ${f.style} ${f.weight}`);
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/-[0-9a-f]{16}$/, '').replace(/^["']|["']$/g, '')} ${f.style} ${f.weight}`);
   });
   const title = await pg.title();
   if (out) {
@@ -196,9 +189,10 @@ if (isMain) {
   const flags = new Set(argv.filter((a) => a.startsWith('--') && !a.includes('=')));
   if (flags.has('--no-range')) process.env.SHOOT_RANGE = '0';
   const kv = Object.fromEntries(argv.filter((a) => a.startsWith('--') && a.includes('=')).map((a) => a.slice(2).split('=')));
+  if (kv.port) process.env.SHOOT_PORT = kv.port;
   const [p = '/', out = 'shot.png', scrollY = '0', w = '1440', h = '900', full = '0'] = argv.filter((a) => !a.startsWith('--'));
   const r = await withServer(
-    (base) => shoot({ base, path: p, out, scrollY: +scrollY, w: +w, h: +h, full: full === '1', reduced: flags.has('--reduced'), dusk: flags.has('--dusk'), plan: flags.has('--plan') }),
+    (base) => shoot({ base, path: p, out, scrollY: +scrollY, w: +w, h: +h, full: full === '1', reduced: flags.has('--reduced') }),
     kv.base ?? process.env.SHOOT_BASE,
   );
   await closeBrowser();

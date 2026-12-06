@@ -47,14 +47,14 @@
   .detail .dt__ph path { fill: none; stroke: var(--print-line); stroke-width: var(--lw-dim); }
   .detail .dt__ph-l {
     position: relative; padding: var(--s-1) var(--s-2); background: var(--plate);
-    font-family: var(--font-mono); font-size: var(--fs-code); letter-spacing: var(--tr-code); font-variant-numeric: tabular-nums;
+    font-family: var(--font-sans); font-size: var(--fs-code); letter-spacing: var(--tr-code); font-variant-numeric: tabular-nums;
     transform-origin: 50% 50%; white-space: nowrap;
   }
   .detail .dt__item[data-state="ready"] .dt__ph, .detail .dt__item[data-state="playing"] .dt__ph { opacity: 0; visibility: hidden; }
   .detail .dt__zoom {
     position: absolute; inset: auto auto calc(var(--s-4) + env(safe-area-inset-bottom, 0px)) calc(var(--s-4) + env(safe-area-inset-left, 0px));
     padding: var(--s-1) var(--s-2);
-    font-family: var(--font-mono); font-size: var(--fs-code); letter-spacing: var(--tr-code); font-variant-numeric: tabular-nums;
+    font-family: var(--font-sans); font-size: var(--fs-code); letter-spacing: var(--tr-code); font-variant-numeric: tabular-nums;
     color: var(--plate);
     background: color-mix(in srgb, var(--detail-bg) 72%, transparent);
     box-shadow: 0 0 0 var(--lw-object) color-mix(in srgb, var(--plate) 22%, transparent);
@@ -76,12 +76,12 @@
   .detail .dt__body { flex: 1 1 auto; min-block-size: 0; overflow: auto; padding: var(--s-6) var(--s-5) var(--s-4); display: flex; flex-direction: column; gap: var(--s-4); }
   .detail .dt__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block-end: var(--s-3); border-block-end: var(--lw-border) solid var(--ink); }
   .detail .dt__fig {
-    font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code);
+    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code);
     letter-spacing: var(--tr-code); line-height: var(--lh-code); color: var(--ink);
   }
   .detail .dt__fig:focus { outline: none; }
   .detail .dt__fig:focus-visible:not([data-autofocus]) { outline: var(--lw-cut) solid var(--focus); outline-offset: var(--s-1); }
-  .detail .dt__count { font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .detail .dt__count { font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
   /* balance, not pretty: her short captions ('… Pain Points - HomePage') must not break before a spaced hyphen, which
      would read as a list dash (her words and order are untouched; only the line break moves) */
   .detail .dt__cap { font-family: var(--font-serif); font-size: var(--fs-body-sm); line-height: var(--lh-body-sm); font-style: italic; color: var(--ink); text-wrap: balance; }
@@ -102,7 +102,7 @@
     font-variation-settings: var(--wdth-label); text-transform: uppercase; color: var(--ink-2);
   }
   .detail .dt__facts dd {
-    margin: 0; font-family: var(--font-mono); font-size: var(--fs-code); letter-spacing: var(--tr-code);
+    margin: 0; font-family: var(--font-sans); font-size: var(--fs-code); letter-spacing: var(--tr-code);
     line-height: var(--lh-code); font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere;
   }
   /* polish r1: where the figure sits — her nearest heading above it — leads the panel with the figure number */
@@ -116,7 +116,7 @@
     font-variation-settings: var(--wdth-label); text-transform: uppercase; color: var(--ink-2);
   }
   .detail .dt__info-s::-webkit-details-marker { display: none; }
-  .detail .dt__info-s::before { content: '▸' / ''; font-family: var(--font-mono); transition: transform var(--dur-2) var(--ease-ui); }
+  .detail .dt__info-s::before { content: '▸' / ''; font-family: var(--font-sans); transition: transform var(--dur-2) var(--ease-ui); }
   .detail .dt__info[open] .dt__info-s::before { transform: rotate(90deg); }
   .detail .dt__info-s:hover { color: var(--rust-deep); }
   .detail .dt__info .dt__facts { margin-block-start: var(--s-2); }
@@ -156,7 +156,7 @@
   .detail .dt__b[aria-pressed="true"] .dt__i-off { display: none; }
   .detail .dt__scrub { flex: 1 1 100%; accent-color: var(--rust); min-block-size: var(--s-5); }
   .detail .dt__scrub[hidden], .detail .dt__time[hidden] { display: none; }
-  .detail .dt__time { font-family: var(--font-mono); font-size: var(--fs-code-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .detail .dt__time { font-family: var(--font-sans); font-size: var(--fs-code-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .detail .dt__close {
     display: flex; align-items: center; justify-content: center; gap: var(--s-2);
     min-block-size: var(--s-7); margin: 0 var(--s-5) var(--s-5);
@@ -165,7 +165,7 @@
     color: var(--ink); background: var(--sheet); border: var(--lw-border) solid var(--ink);
   }
   .detail .dt__close:hover { color: var(--rust-deep); }
-  .detail .dt__close kbd { font-family: var(--font-mono); font-size: var(--fs-code-sm); color: var(--ink-3); padding: var(--lw-object) var(--s-1); border: var(--lw-object) solid var(--line-2); border-radius: var(--r-1); text-transform: none; }
+  .detail .dt__close kbd { font-family: var(--font-sans); font-size: var(--fs-code-sm); color: var(--ink-3); padding: var(--lw-object) var(--s-1); border: var(--lw-object) solid var(--line-2); border-radius: var(--r-1); text-transform: none; }
   @media (pointer: coarse) { .detail .dt__b { min-block-size: var(--hit); min-inline-size: var(--hit); } }
 
   /* ---------- mobile (and portrait tablets, where a side panel would halve the stage): full-screen stage, the panel
@@ -191,7 +191,7 @@
     .detail .dt__handle:focus-visible { outline-offset: calc(-1 * var(--s-1)); }
     .detail .dt__handle-bar { position: absolute; inset: var(--s-2) auto auto 50%; translate: -50% 0; inline-size: var(--_btn); block-size: var(--s-1); border-radius: var(--r-dot); background: var(--line-3); }
     .detail .dt__handle-t { display: grid; gap: calc(var(--s-1) / 2); min-inline-size: 0; }
-    .detail .dt__handle-t > :first-child { font-family: var(--font-mono); font-size: var(--fs-code); letter-spacing: var(--tr-code); }
+    .detail .dt__handle-t > :first-child { font-family: var(--font-sans); font-size: var(--fs-code); letter-spacing: var(--tr-code); }
     .detail .dt__handle-cap { font-family: var(--font-serif); font-style: italic; font-size: var(--fs-body-sm); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* open: the whole caption is in the body, so the handle keeps only the FIG number */
     .detail .dt__panel[data-open] .dt__handle-cap { display: none; }

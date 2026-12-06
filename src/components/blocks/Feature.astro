@@ -90,13 +90,13 @@ const hasText = !!(block.kicker || block.n || block.title || block.lede || block
   .feature__head { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; }
   .feature__kicker {
     display: inline-block; padding: var(--s-1) var(--s-2) calc(var(--s-1) - var(--lw-object));
-    font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
+    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
     line-height: var(--lh-code); color: var(--rust);
     border: var(--lw-object) solid currentColor;
   }
   .feature__n {
     display: inline-grid; place-items: center; min-inline-size: calc(var(--s-5) + var(--s-1)); block-size: var(--s-5); padding-inline: var(--s-1);
-    font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
+    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
     color: var(--ink); border: var(--lw-object) solid var(--ink); font-variant-numeric: tabular-nums;
   }
   .feature__title {
@@ -126,10 +126,10 @@ const hasText = !!(block.kicker || block.n || block.title || block.lede || block
 
   .feature__fig { margin: 0; min-inline-size: 0; display: grid; gap: var(--s-2); }
   .feature__cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-3); }
-  .feature__no { font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
+  .feature__no { font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
   .feature__tag {
     display: inline-block;
-    font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
+    font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity var(--dur-3) var(--ease-ui);
   }

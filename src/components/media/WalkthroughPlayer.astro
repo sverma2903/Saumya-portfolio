@@ -79,11 +79,11 @@ const BOX = 2876 / 2046; // the common frame box (4 of the 5 files are 1.406–1
   .wkpl__panel { order: calc(var(--i) * 2 + 1); display: grid; gap: var(--s-2); min-inline-size: 0; }
   .wkpl__tab:not(:first-child) { margin-block-start: var(--flow-l) !important; }
   .wkpl__n {
-    font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
+    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
     color: var(--rust); font-variant-numeric: tabular-nums;
   }
   .wkpl__lede { font-family: var(--font-serif); font-size: var(--fs-lede-sm); line-height: var(--lh-lede-sm); color: var(--ink); text-wrap: pretty; }
-  .wkpl__no { margin: 0; font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
+  .wkpl__no { margin: 0; font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
 
   /* ---------- the player (≥ 1024 with JS): tablist | one frame ---------- */
   @media (min-width: 1024px) {

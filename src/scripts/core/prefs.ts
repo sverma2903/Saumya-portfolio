@@ -1,12 +1,14 @@
 /**
- * prefs.ts · P0. Preferences (SPEC §4.12): get(key) · set(key, value) · on(key, cb).
- *   motion: 'full' | 'reduce'     localStorage 'sv:motion'  → html[data-motion]  (overrides the OS both ways)
- *   theme:  'vellum' | 'dusk'     localStorage 'sv:theme'   → html[data-theme]   (never follows the OS)
- *   view:   'section' | 'plan'    localStorage 'sv:view'    → html[data-view]    (?view=section wins for one load)
- *   keys:   'on' | 'off'          localStorage 'sv:keys'    → html[data-keys]    (single-key shortcuts, WCAG 2.1.4)
- * The synchronous head script in Base.astro applies the stored values before first paint; this module keeps them
- * in sync afterwards. set() writes localStorage (try/catch), writes the dataset and dispatches
- * CustomEvent('sv:prefs', {detail:{key,value}}) — plus 'sv:theme' / 'sv:view' for those two keys.
+ * prefs.ts · v2 WP0 (SPEC-V2 §4.3). v2 has no site preferences: motion follows the OS, and nothing is stored.
+ *
+ *   get('motion')    'reduce' when the OS asks for reduced motion (prefers-reduced-motion), else 'full'
+ *   on('motion', cb) called with the new value when the OS setting changes (the media managers listen)
+ *   initPrefs()      (core/boot.ts) keeps html[data-motion] in step with the OS and dispatches
+ *                    CustomEvent('sv:prefs', { detail: { key: 'motion', value } }) on window when it changes
+ *
+ * Compatibility (WP0 M1 → M2): the v1 keys `theme`, `view` and `keys` still type-check for the v1 case scripts that
+ * survive until M2 deletes them; get() returns their v1 defaults ('vellum', 'section', 'on') and set() is a no-op for
+ * every key. M2 prunes the types to motion only.
  */
 import { emit } from './bus';
 
@@ -18,53 +20,27 @@ export type PrefValues = {
 };
 export type PrefKey = keyof PrefValues;
 
-export const STORAGE_KEYS: Record<PrefKey, string> = { motion: 'sv:motion', theme: 'sv:theme', view: 'sv:view', keys: 'sv:keys' };
-const ALLOWED: { [K in PrefKey]: PrefValues[K][] } = {
-  motion: ['full', 'reduce'],
-  theme: ['vellum', 'dusk'],
-  view: ['section', 'plan'],
-  keys: ['on', 'off'],
-};
 const DEFAULTS: PrefValues = { motion: 'full', theme: 'vellum', view: 'section', keys: 'on' };
-const THEME_COLOR: Record<PrefValues['theme'], string> = { vellum: '#EEEBE3', dusk: '#1D1614' };
+export const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
 
-const root = () => document.documentElement;
-
-function read(k: string): string | null {
-  try { return localStorage.getItem(k); } catch { return null; }
+function reduceQuery(): MediaQueryList | null {
+  try {
+    return typeof matchMedia === 'function' ? matchMedia(REDUCE_QUERY) : null;
+  } catch {
+    return null;
+  }
 }
-function write(k: string, v: string): void {
-  try { localStorage.setItem(k, v); } catch { /* private mode / blocked storage: the dataset still changes */ }
-}
 
-/** Current value (from html[data-*], which the head script initialised). */
+/** The current value: motion from the OS (falling back to html[data-motion], set by the head script); v1 keys are fixed. */
 export function get<K extends PrefKey>(key: K): PrefValues[K] {
-  const v = root().dataset[key] as PrefValues[K] | undefined;
-  return v && (ALLOWED[key] as string[]).includes(v) ? v : DEFAULTS[key];
+  if (key !== 'motion') return DEFAULTS[key];
+  const q = reduceQuery();
+  const reduce = q ? q.matches : document.documentElement.dataset.motion === 'reduce';
+  return (reduce ? 'reduce' : 'full') as PrefValues[K];
 }
 
-/** Stored value only (null when the user never chose). */
-export function stored<K extends PrefKey>(key: K): PrefValues[K] | null {
-  const v = read(STORAGE_KEYS[key]);
-  return v && (ALLOWED[key] as string[]).includes(v) ? (v as PrefValues[K]) : null;
-}
-
-export function set<K extends PrefKey>(key: K, value: PrefValues[K], opts: { persist?: boolean } = {}): void {
-  if (!(ALLOWED[key] as string[]).includes(value)) throw new Error(`prefs: bad value ${String(value)} for ${key}`);
-  if (opts.persist !== false) write(STORAGE_KEYS[key], value);
-  root().dataset[key] = value;
-  if (key === 'theme') syncThemeColor();
-  emit('sv:prefs', { key, value });
-  if (key === 'theme') emit('sv:theme', { theme: value as PrefValues['theme'] });
-  if (key === 'view') emit('sv:view', { view: value as PrefValues['view'] });
-}
-
-export function toggle<K extends PrefKey>(key: K): PrefValues[K] {
-  const [a, b] = ALLOWED[key];
-  const next = (get(key) === a ? b : a) as PrefValues[K];
-  set(key, next);
-  return next;
-}
+/** No-op: there are no site preferences in v2 (motion follows the OS). Kept so v1 callers compile until M2. */
+export function set<K extends PrefKey>(_key: K, _value: PrefValues[K], _opts: { persist?: boolean } = {}): void {}
 
 /** Subscribe to one key; returns an unsubscribe function. The callback does NOT fire for the current value. */
 export function on<K extends PrefKey>(key: K, cb: (value: PrefValues[K]) => void): () => void {
@@ -76,21 +52,22 @@ export function on<K extends PrefKey>(key: K, cb: (value: PrefValues[K]) => void
   return () => window.removeEventListener('sv:prefs', h);
 }
 
-/** Keep <meta name="theme-color"> in step with the theme (§7.3). */
-export function syncThemeColor(): void {
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', THEME_COLOR[get('theme')]);
-}
-
-/** true when motion is allowed right now (Motion toggle on AND no stored/OS reduce). */
+/** true when motion is allowed right now (the OS does not ask for reduced motion). */
 export const motionOK = (): boolean => get('motion') === 'full';
 
-/** Cross-tab sync: another tab changed a preference. */
+let started = false;
+/** Follow the OS: keep html[data-motion] current and tell listeners (sv:prefs) when it changes. */
 export function initPrefs(): void {
-  syncThemeColor();
-  window.addEventListener('storage', (e) => {
-    const key = (Object.keys(STORAGE_KEYS) as PrefKey[]).find((k) => STORAGE_KEYS[k] === e.key);
-    if (!key || !e.newValue || key === 'view') return; // view is per-tab on purpose (a reader may be mid-case)
-    if ((ALLOWED[key] as string[]).includes(e.newValue) && get(key) !== e.newValue) set(key, e.newValue as never, { persist: false });
-  });
+  if (started) return;
+  started = true;
+  const q = reduceQuery();
+  if (!q) return;
+  const apply = (reduce: boolean) => {
+    const value: PrefValues['motion'] = reduce ? 'reduce' : 'full';
+    if (document.documentElement.dataset.motion === value) return;
+    document.documentElement.dataset.motion = value;
+    emit('sv:prefs', { key: 'motion', value });
+  };
+  apply(q.matches);
+  q.addEventListener('change', (e) => apply(e.matches));
 }

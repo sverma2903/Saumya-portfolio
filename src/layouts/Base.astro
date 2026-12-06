@@ -1,36 +1,30 @@
 ---
 /**
- * Base.astro · P0 (shared). Every page renders through this layout (SPEC §4, §7.3, §8.6 P0 task 4).
+ * Base.astro · v2 WP0 (SPEC-V2 §4.3). Every page renders through this layout.
  *
- * <head>: meta / canonical / OG / Twitter / JSON-LD from props, the three <Font>s (all preloaded, WP7),
- *         the synchronous head script (§4.8), Speculation Rules (prefetch only, §4.9), favicon, and exactly one
- *         preloaded `lcpImage` (fetchpriority=high) when the page passes one.
- *         The head script is SPEC §4.8's script, minified (≤ 700 bytes): it sets html[data-motion|theme|view|keys|gl|save]
- *         and html.js before first paint (localStorage 'sv:*' first, then the OS; ?view=section wins for one load).
- * <body>: HatchDefs · SkipLink · TitleBar · <main id="main" tabindex="-1"> · EndSheet · BottomBar · .vt-cutline · DetailViewer ·
- *         Palette · the hidden "opens in a new tab" description (#sv-newtab, see lib/rich.ts) · core/boot.
- * <html> carries data-page={page.kind} (keys scoping, CSS) and the per-case accent custom properties (so the
- * :root-level --hatch-acc resolves with them).
+ * <head>: meta / canonical / Open Graph / Twitter / JSON-LD from props; the two font families (3 preloads: SV Serif
+ *         roman + italic, Inter roman; Inter italic loads lazily where a page has her body <em>); the synchronous head
+ *         script (≤ 300 bytes: html.js, html[data-motion] from the OS, html[data-save] for Save-Data / 2g); one LCP
+ *         image preload when the page passes one (an animated one through a Save-Data-aware script); Speculation Rules
+ *         (prefetch, moderate, never /media/*); theme-color #FFFFFF, color-scheme light; print CSS as media="print".
+ * <body>: SkipLink · Nav · <main id="main" tabindex="-1"> · Footer · DetailViewer · #sv-newtab · core/boot.
+ * <html data-page={page.kind}> scopes page-level CSS; the nav marks the current page and the footer picks its line
+ * from it.
  */
 import { Font } from 'astro:assets';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/transitions.css';
-import HatchDefs from '../components/symbols/HatchDefs.astro';
 import SkipLink from '../components/chrome/SkipLink.astro';
-import TitleBar from '../components/chrome/TitleBar.astro';
-import EndSheet from '../components/chrome/EndSheet.astro';
-import BottomBar from '../components/chrome/BottomBar.astro';
+import Nav from '../components/chrome/Nav.astro';
+import Footer from '../components/chrome/Footer.astro';
 import DetailViewer from '../components/chrome/DetailViewer.astro';
-import Palette from '../components/chrome/Palette.astro';
-import { chrome } from '../data/chrome';
+import { ui } from '../data/ui';
 import { NEWTAB_ID } from '../lib/rich';
-// WP7 (§7.2 CSS budget): stylesheets that never style the first render leave the render-blocking set —
-// print.css applies only to print; palette.css only to the Sheet list, which JavaScript opens
+// print.css applies only to print: it never blocks the first render
 import printCss from '../styles/print.css?url';
-import paletteCss from '../styles/palette.css?url';
-
 import type { PageMeta } from '../lib/page';
+
 export interface Props {
   /** the full <title> (compose it in the page: `${metaTitle} — Saumya Verma`) */
   title: string;
@@ -39,17 +33,15 @@ export interface Props {
   /** '/', '/about', '/cloudflare'… (canonical + og:url). Omit on 404. */
   canonicalPath?: string;
   ogType?: 'website' | 'article';
-  /** root-relative or absolute; the pages pass their WP7 share sheet, /og/<page>.png (1200 × 630) */
+  /** root-relative or absolute; the pages pass their share image, /og/<page>.png (1200 × 630) */
   ogImage?: string;
-  /** og:image:alt / twitter:image:alt (chrome.wp7.og.alt: our description of the share sheet) */
+  /** og:image:alt / twitter:image:alt (ui.og.alt: our description of the share image) */
   ogImageAlt?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   /** the page's ONE LCP image (root-relative src) → <link rel=preload as=image fetchpriority=high> */
   lcpImage?: string;
   noindex?: boolean;
-  /** inline custom properties for <html>, e.g. accentStyle('cloudflare') from data/sheets.ts */
-  accentStyle?: string;
-  /** end-sheet heading: 'connect' ("I'd love to connect with you!") or 'closing' (case pages) */
+  /** the footer's line: 'connect' ("I'd love to connect with you!") or 'closing' (case pages, by default) */
   endHeading?: 'connect' | 'closing';
 }
 
@@ -64,41 +56,35 @@ const {
   jsonLd,
   lcpImage,
   noindex = false,
-  accentStyle,
   endHeading = page.kind === 'case' ? 'closing' : 'connect',
 } = Astro.props;
 
 const site = Astro.site ?? new URL('https://www.saumya-verma.com');
 const canonical = canonicalPath ? new URL(canonicalPath, site).href : undefined;
 const ogImageUrl = ogImage ? new URL(ogImage, site).href : undefined;
-/** the WP7 share sheets (public/og/<page>.png, tools/og.mjs) are always 1200 × 630 PNGs */
+/** the share images (public/og/<page>.png, tools/og.mjs) are always 1200 × 630 PNGs */
 const ogSheet = !!ogImage && ogImage.startsWith('/og/');
 const speculation = JSON.stringify({
-  prefetch: [
-    {
-      where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/media/*' } }, { not: { href_matches: '/*.json' } }] },
-      eagerness: 'moderate',
-    },
-  ],
+  prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/media/*' } }] }, eagerness: 'moderate' }],
 });
 const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : undefined;
 ---
 <!doctype html>
-<html lang="en" data-page={page.kind} style={accentStyle}>
+<html lang="en" data-page={page.kind}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <script is:inline>(()=>{const d=document.documentElement,g=k=>{try{return localStorage.getItem(k)}catch{return null}};const m=g('sv:motion');const r=m?m==='reduce':matchMedia('(prefers-reduced-motion: reduce)').matches;d.dataset.motion=r?'reduce':'full';if(g('sv:theme')==='dusk')d.dataset.theme='dusk';const q=new URLSearchParams(location.search).get('view');d.dataset.view=q==='section'?'section':(g('sv:view')==='plan'?'plan':'section');d.dataset.keys=g('sv:keys')==='off'?'off':'on';const c=navigator.connection||{},s=c.saveData||/2g$/.test(c.effectiveType);s&&(d.dataset.save='');d.dataset.gl='WebGL2RenderingContext' in window&&!r&&!s&&(navigator.deviceMemory||8)>2?'maybe':'no';d.classList.add('js')})();</script>
+    <script is:inline>(()=>{const d=document.documentElement;d.classList.add('js');d.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'reduce':'full';const c=navigator.connection||{};(c.saveData||/2g$/.test(c.effectiveType||''))&&(d.dataset.save='')})();</script>
     <title>{title}</title>
     <meta name="description" content={description} />
     {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#EEEBE3" />
+    <meta name="theme-color" content="#FFFFFF" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/media/ACwkGtncbgGidk0PGO4wEAjBQ4.png" />
     <meta property="og:type" content={ogType} />
-    <meta property="og:site_name" content={chrome.p0.person} />
+    <meta property="og:site_name" content={ui.site.person} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -110,37 +96,27 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : undefined;
     {ogImageUrl && ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
     <meta name="twitter:card" content="summary_large_image" />
     {ogImageUrl && ogImageAlt && <meta name="twitter:image:alt" content={ogImageAlt} />}
-    {/* WP7: every face is preloaded (257 KB in all, subset: less than the 365 KB of the full files, of which 197 KB were
-        preloaded). Her italic is in the first viewport of every sheet (the home and About headlines, every case deck)
-        and the mono sheet numbers are in every title bar: discovered only after the CSS, they swapped in after the first
-        paint and re-set the headline under the reader (CLS 0.23 on a phone) — now all four land together. */}
+    {/* three preloads: SV Serif roman + italic (the home headline has her *product designer*) and Inter roman;
+        Inter italic is fetched only where a page sets her body <em> */}
     <Font cssVariable="--font-serif" preload />
-    <Font cssVariable="--font-sans" preload />
-    <Font cssVariable="--font-mono" preload />
-    {/* polish r1: an animated LCP (the CSBS cover, a 5 MB GIF) is preloaded from a one-line script, so Save-Data readers
-        skip it: a static preload would hold the download even after Plate's inline script drops the <img>'s src (the
-        <img src fetchpriority=high> is still found by the preload scanner, so others lose ~0.1 s at most) */}
+    <Font cssVariable="--font-sans" preload={[{ style: 'normal' }]} />
+    {/* an animated LCP (the CSBS cover, a 5 MB GIF) is preloaded from a one-line script, so Save-Data readers skip it */}
     {lcpImage && (/\.gif$/i.test(lcpImage)
       ? <script is:inline set:html={`document.documentElement.hasAttribute('data-save')||document.head.insertAdjacentHTML('beforeend','<link rel="preload" as="image" href="${lcpImage}" fetchpriority="high">')`} />
       : <link rel="preload" as="image" href={lcpImage} fetchpriority="high" />)}
     <link rel="stylesheet" href={printCss} media="print" />
-    <link rel="stylesheet" href={paletteCss} media="print" onload="this.media='all'" />
     <script type="speculationrules" is:inline set:html={speculation} />
     {ld && <script type="application/ld+json" is:inline set:html={ld} />}
   </head>
   <body>
-    <HatchDefs />
     <SkipLink />
-    <TitleBar page={page} />
+    <Nav page={page} />
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    <EndSheet heading={endHeading} page={page} />
-    <BottomBar page={page} />
-    <div class="vt-cutline" aria-hidden="true"></div>
+    <Footer heading={endHeading} />
     <DetailViewer />
-    <Palette />
-    <span id={NEWTAB_ID} hidden>{chrome.p0.opensInNewTab}</span>
+    <span id={NEWTAB_ID} hidden>{ui.site.opensInNewTab}</span>
     <script>
       import '../scripts/core/boot';
     </script>

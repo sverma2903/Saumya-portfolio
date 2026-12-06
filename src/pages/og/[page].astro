@@ -120,7 +120,6 @@ if (page === 'index') {
     <link rel="icon" href="data:," />
     <Font cssVariable="--font-serif" />
     <Font cssVariable="--font-sans" />
-    <Font cssVariable="--font-mono" />
   </head>
   <body>
     <main class="og">
@@ -207,7 +206,7 @@ if (page === 'index') {
   }
   .og__text { display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); block-size: 100%; min-block-size: 0; overflow: hidden; }
   .og__eyebrow { display: flex; align-items: center; gap: var(--s-3); margin: 0; color: var(--ink-2); }
-  .og__no { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; color: var(--rust); text-transform: none; }
+  .og__no { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; color: var(--rust); text-transform: none; }
   .og__sep { inline-size: var(--s-6); block-size: var(--lw-object); background: var(--line-3); }
   .og__title {
     margin: 0;
@@ -252,5 +251,5 @@ if (page === 'index') {
   .og__tb-c--brand { color: var(--ink); }
   .og__tb-c--brand :global(.sym-mark) { color: var(--rust); }
   .og__tb-c--url { justify-content: flex-end; }
-  .og__tb-v { font-family: var(--font-mono); font-size: 15px; color: var(--ink); }
+  .og__tb-v { font-family: var(--font-sans); font-size: 15px; color: var(--ink); }
 </style>

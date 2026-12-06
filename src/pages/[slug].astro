@@ -14,7 +14,7 @@ import CaseBody from '../components/case/CaseBody.astro';
 import MatchLineNext from '../components/case/MatchLineNext.astro';
 import { cases } from '../content/site';
 import { caseLd, ogImageAlt, ogImagePath } from '../lib/seo';
-import { COVERS, accentStyle, deckOf, nextCase, sheetBySlug } from '../data/sheets';
+import { COVERS, deckOf, nextCase, sheetBySlug } from '../data/sheets';
 import { chrome } from '../data/chrome';
 import { chapterCtxs } from '../lib/blocks-ctx';
 import { keyplan } from '../lib/keyplan';
@@ -42,11 +42,7 @@ const lcpLayer = cover.layers.reduce((a, l) => ((l.pad ?? 0) <= (a.pad ?? 0) ? l
 const lcp = srcOf(lcpLayer.file);
 const chapters = chapterCtxs(cs, sheet.no);
 const stops = keyplan(cs);
-const page: PageMeta = {
-  kind: 'case', sheet: sheet.no, sheetTitle: cs.title, sheetTitleIsHers: true, slug,
-  levels: r.sections.map((s) => ({ id: s.id, label: s.label, elev: s.elev, minutes: s.minutes })),
-  next: { href: next.href, sheet: next.no, title: next.title.text },
-};
+const page: PageMeta = { kind: 'case', slug };
 const jsonLd = caseLd({ slug, title: cs.title, metaTitle: cs.metaTitle, description: deck.text });
 ---
 <Base
@@ -58,7 +54,6 @@ const jsonLd = caseLd({ slug, title: cs.title, metaTitle: cs.metaTitle, descript
   ogImage={ogImagePath(slug)}
   ogImageAlt={ogImageAlt(slug)}
   lcpImage={lcp}
-  accentStyle={accentStyle(slug)}
   jsonLd={jsonLd}
 >
   <article class="case" data-case={slug}>

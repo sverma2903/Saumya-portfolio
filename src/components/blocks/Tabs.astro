@@ -123,7 +123,7 @@ const listLabel = fill(chrome.wp4a.tabs, { fig: ctx.fig ?? '' }).replace(/^,\s*/
   }
   .tabs__tab:focus-visible { outline-offset: calc(var(--s-1) / 2); }
   .tabs__code {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: var(--fs-code-sm);
     font-weight: var(--wt-code-sm);
     letter-spacing: var(--tr-code-sm);
@@ -132,7 +132,7 @@ const listLabel = fill(chrome.wp4a.tabs, { fig: ctx.fig ?? '' }).replace(/^,\s*/
   .tabs__tab[aria-selected='true'] .tabs__code { color: var(--rust); }
   .tabs__fig {
     padding-block-start: var(--s-3);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: var(--fs-code);
     font-weight: var(--wt-code);
     letter-spacing: var(--tr-code);

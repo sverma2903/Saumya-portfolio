@@ -1,16 +1,20 @@
 ---
-/** SkipLink · WP1. The first focusable element on every page; visible on focus; moves focus to #main (SPEC §4.13). */
-import { chrome } from '../../data/chrome';
+/**
+ * SkipLink · v2 WP0 (SPEC-V2 §4.4). The first focusable element on every page: an ink pill at the top left, shown
+ * only while focused; it moves focus to #main.
+ */
+import { ui } from '../../data/ui';
 ---
-<a class="skip t-label-lg" href="#main">{chrome.p0.skip}</a>
+<a class="skip" href="#main">{ui.site.skip}</a>
 <style>
   .skip {
-    position: fixed; z-index: var(--z-skip); inset-block-start: var(--s-2); inset-inline-start: var(--s-2);
-    display: inline-flex; align-items: center; min-block-size: var(--hit); padding-inline: var(--s-4);
-    background: var(--ink); color: var(--paper); border: var(--lw-border) solid var(--ink);
-    text-decoration: none; transform: translateY(calc(-100% - var(--s-4)));
+    position: fixed; z-index: var(--z-skip);
+    top: max(var(--s-3), env(safe-area-inset-top, 0px)); left: max(var(--s-3), env(safe-area-inset-left, 0px));
+    display: inline-flex; align-items: center; height: 44px; padding: 0 20px;
+    border-radius: var(--r-pill); background: var(--ink); color: #fff;
+    font: var(--w-ui) var(--fs-small)/1 var(--sans); text-decoration: none; white-space: nowrap;
+    transform: translateY(calc(-100% - var(--s-6)));
   }
-  .skip:focus, .skip:focus-visible { transform: none; outline: var(--lw-cut) solid var(--focus); outline-offset: var(--s-1); }
-  .skip:hover { color: var(--paper); }
-  @media print { .skip { display: none; } }
+  .skip:focus { transform: none; }
+  .skip:hover { color: #fff; }
 </style>

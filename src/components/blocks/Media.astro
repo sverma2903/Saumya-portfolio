@@ -122,7 +122,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, fig: ctx.fig } : {}
   /* ---------- caption ---------- */
   .fig__cap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
   .fig__no {
-    font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code);
+    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code);
     letter-spacing: var(--tr-code); line-height: var(--lh-code); color: var(--ink-2); font-variant-numeric: tabular-nums;
   }
   .fig__caption {
@@ -132,14 +132,14 @@ const galleryWrapProps = phones ? { variant: 'row' as const, fig: ctx.fig } : {}
   /* inline-block, so its baseline is its text's (it shares the caption row's baseline); ≥ 24px tall (2.5.8) */
   .fig__xref {
     display: inline-block;
-    font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--rust);
+    font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--rust);
     text-decoration: none; min-block-size: var(--s-5);
   }
   .fig__xref :global(svg) { vertical-align: middle; margin-inline-end: var(--s-1); }
   .fig__xref:hover { color: var(--rust-deep); text-decoration: underline; }
   .fig__tag {
     display: inline-block;
-    font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
+    font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity var(--dur-3) var(--ease-ui);
   }
@@ -197,7 +197,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, fig: ctx.fig } : {}
   .gallery--lettered > .gallery__item > .gallery__letter { grid-row: 2; }
   .gallery__item > :global(.plate), .gallery__item > :global(.strip) { inline-size: 100%; }
   .gallery__letter {
-    font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
+    font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--ink-3);
     line-height: 1;
   }
   @media (max-width: 767.98px) {
@@ -229,7 +229,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, fig: ctx.fig } : {}
   .logos__mark > :global(.plate) { inline-size: 100%; }
   .logos__tag {
     position: absolute; inset: var(--s-2) auto auto var(--s-2);
-    font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--print-ink);
+    font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--print-ink);
     line-height: 1;
   }
   @media (max-width: 479.98px) { .logos__tag { inset: var(--s-1) auto auto var(--s-1); } }

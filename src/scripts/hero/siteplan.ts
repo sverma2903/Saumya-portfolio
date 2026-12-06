@@ -287,7 +287,7 @@ async function hero(root: HTMLElement, restOnly: boolean): Promise<void> {
   const dash = dashOf('--dash-center'), hidden = dashOf('--dash-hidden');
   const len = (token: string, dflt: number) => parseFloat(rootCss.getPropertyValue(token)) || dflt;
   const type: Type = {
-    mono: rootCss.getPropertyValue('--font-mono').trim() || 'monospace', code: px('--fs-code'), codeSm: px('--fs-code-sm'),
+    mono: rootCss.getPropertyValue('--font-sans').trim() || 'monospace', code: px('--fs-code'), codeSm: px('--fs-code-sm'),
     dash: dash.length ? dash : [14, 3, 2, 3], hidden: hidden.length ? hidden : [4, 3], lw: { cut: len('--lw-cut', 2), border: len('--lw-border', 1.25), object: len('--lw-object', 1) },
   };
   const readPalette = () => {

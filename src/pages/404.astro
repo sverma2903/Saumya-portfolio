@@ -15,11 +15,12 @@ import DrawingIndex from '../components/home/DrawingIndex.astro';
 import Icon from '../components/symbols/Icon.astro';
 import RevDelta from '../components/symbols/RevDelta.astro';
 import { chrome, narrative } from '../data/chrome';
+import { ui } from '../data/ui';
 import type { PageMeta } from '../lib/page';
 import { CLOUD_NOMINAL, CLOUD_UNIT, cloudPath } from '../lib/revcloud';
 
 const nf = chrome.wp1.notFound;
-const page: PageMeta = { kind: '404', sheet: '404', sheetTitle: chrome.wp1.titleBar.notInSet };
+const page: PageMeta = { kind: '404' };
 const cloud = narrative(nf.cloud);
 const rev = narrative(nf.revFinal);
 // the static clouds (no JS): one per width class, each stretched to its box (the stroke never scales)
@@ -30,7 +31,7 @@ const staticCloud = (k: 'wide' | 'narrow') => {
 const wide = staticCloud('wide');
 const narrow = staticCloud('narrow');
 ---
-<Base title={`${chrome.wp1.titleBar.notInSet} — ${chrome.p0.person}`} description={nf.h1} page={page} noindex>
+<Base title={`${ui.notFound.title} — ${ui.site.person}`} description={ui.notFound.h1} page={page} noindex>
   <section class="nf shell" aria-labelledby="nf-h">
     <div class="nf__head">
       <p class="nf__label t-label-lg"><span class="nf__no">{nf.sheet}</span></p>
@@ -122,7 +123,7 @@ const narrow = staticCloud('narrow');
   }
   .nf__head { display: grid; gap: var(--s-3); }
   .nf__label { margin: 0; color: var(--ink-2); }
-  .nf__no { font-family: var(--font-mono); font-size: var(--fs-label-lg); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--rust); }
+  .nf__no { font-family: var(--font-sans); font-size: var(--fs-label-lg); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--rust); }
   .nf__h {
     margin: 0; font-family: var(--font-serif); font-size: var(--fs-title); font-weight: var(--wt-title);
     line-height: var(--lh-title); letter-spacing: var(--tr-title); text-wrap: balance;
@@ -171,7 +172,7 @@ const narrow = staticCloud('narrow');
   .nf__req[hidden] { display: none; }
   .nf__req-k { color: var(--ink-2); }
   .nf__path {
-    font-family: var(--font-mono); font-size: var(--fs-lede-sm); font-weight: var(--wt-code); letter-spacing: 0; color: var(--ink);
+    font-family: var(--font-sans); font-size: var(--fs-lede-sm); font-weight: var(--wt-code); letter-spacing: 0; color: var(--ink);
     overflow-wrap: anywhere;
   }
 
@@ -184,7 +185,7 @@ const narrow = staticCloud('narrow');
   .nf__tb div + div { border-inline-start: var(--lw-object) solid var(--line-2); }
   .nf__tb dt { color: var(--ink-2); }
   .nf__tb dd { margin: 0; font-family: var(--font-serif); font-size: var(--fs-body); line-height: var(--lh-code); }
-  .nf__tb .nf__code { font-family: var(--font-mono); font-size: var(--fs-body-sm); font-weight: var(--wt-code); color: var(--rust); }
+  .nf__tb .nf__code { font-family: var(--font-sans); font-size: var(--fs-body-sm); font-weight: var(--wt-code); color: var(--rust); }
 
   /* the compact index, then the way back directly under it, then the end sheet at the standard section gap */
   .nf__index { border-block-start: var(--lw-object) solid var(--line-2); }

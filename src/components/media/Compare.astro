@@ -239,10 +239,10 @@ const enlargeLabel = `${fill(m.enlargeLabel, { fig })}${finalTitle ? `: ${stripH
     font-variation-settings: var(--wdth-label); text-transform: uppercase; color: var(--rust);
   }
   .cmp__cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-3); margin: 0; }
-  .cmp__no { font-family: var(--font-mono); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
+  .cmp__no { font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); }
   /* inline-block: its baseline is its text's, so it sits on the FIG number's baseline (an inline-flex box would take
      the arrow's bottom edge as its baseline); ≥ 24px tall for the pointer (2.5.8) */
-  .cmp__xref { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--rust); text-decoration: none; min-block-size: var(--s-5); }
+  .cmp__xref { display: inline-block; font-family: var(--font-sans); font-size: var(--fs-code-sm); letter-spacing: var(--tr-code-sm); color: var(--rust); text-decoration: none; min-block-size: var(--s-5); }
   .cmp__xref :global(svg) { vertical-align: middle; margin-inline-end: var(--s-1); }
   .cmp__xref:hover { color: var(--rust-deep); text-decoration: underline; }
 
