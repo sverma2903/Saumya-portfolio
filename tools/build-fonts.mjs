@@ -83,7 +83,8 @@ import sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 src, dst = sys.argv[1], sys.argv[2]
-t = instancer.instantiateVariableFont(TTFont(src), {'opsz': 36, 'wght': (300, 600)})
+# recalcTimestamp=False keeps head.modified from the source, so reruns are byte-identical (no spurious binary diffs)
+t = instancer.instantiateVariableFont(TTFont(src, recalcTimestamp=False), {'opsz': 36, 'wght': (300, 600)})
 for rec in t['name'].names:
     if rec.nameID in (0, 7, 13, 14):  # copyright, trademark, licence: kept as published
         continue
