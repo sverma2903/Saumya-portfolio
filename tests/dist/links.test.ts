@@ -4,7 +4,6 @@
  *    fragment is an element id on the target page — nav, index rows, Key plan "Go ↓", Decision-schedule sources,
  *    permalink bubbles, match lines, the skip link, the level rail;
  *  · the Framer-era section anchors are all present (§5.2.9);
- *  · every Sheet-list anchor (search-index details and passage shards) lands on an id on its page;
  *  · external links are https, open in a new tab with rel=noopener and the "opens in a new tab" description;
  *  · every `plate-*` view-transition name is unique on its page (inline names and the cards' --_vt).
  */
@@ -107,32 +106,5 @@ describe('legacy anchors (Framer-era section links, §5.2.9)', () => {
     const el = root.querySelector(`[id="${alias}"]`);
     expect(el, `${page}#${alias}`).not.toBeNull();
     if (inside) expect(el!.closest(`#${inside}`), `${page}#${alias} inside #${inside}`).not.toBeNull();
-  });
-});
-
-describe('Sheet list anchors', () => {
-  const main = JSON.parse(fs.readFileSync(path.join(DIST, 'search-index.json'), 'utf8')) as {
-    pages: { href: string; slug?: string; ids?: string[] }[];
-    items: { k: string; p: number; a?: string }[];
-    shards: Record<string, number>;
-  };
-  test('every page entry is a built page (or an external link) and its level ids exist', () => {
-    for (const p of main.pages) {
-      if (/^https:/.test(p.href)) continue;
-      const f = fileFor(p.href);
-      expect(f, p.href).toBeTruthy();
-      for (const id of p.ids ?? []) expect(idsOf(f!).has(id), `${p.href}#${id}`).toBe(true);
-    }
-  });
-  test('every detail anchor exists on its page', () => {
-    const bad = main.items.filter((i) => i.a).filter((i) => !idsOf(fileFor(main.pages[i.p].href)!).has(i.a!));
-    expect(bad.map((i) => `${main.pages[i.p].href}#${i.a}`)).toEqual([]);
-  });
-  test.each(Object.entries(main.shards))('passage shard %s: every anchor exists on its page', (slug, p) => {
-    const shard = JSON.parse(fs.readFileSync(path.join(DIST, 'search-index', `${slug}.json`), 'utf8')) as { items: { a?: string }[] };
-    const ids = idsOf(fileFor(main.pages[p].href)!);
-    const bad = shard.items.filter((i) => i.a && !ids.has(i.a)).map((i) => i.a);
-    expect(bad).toEqual([]);
-    expect(shard.items.length).toBeGreaterThan(20);
   });
 });

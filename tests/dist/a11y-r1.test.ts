@@ -1,28 +1,22 @@
 /**
  * Polish r1 (mobile + a11y) · the static half of the fixes; tools/hit-check.mjs covers the hit-testing half.
  *  - every page's Enlarged detail carries a polite status line (steps between figures are said) and its copy
- *  - every page has the quiet announce region (V / U / palette state changes)
+ *    (v2 WP0 M1: the v1 announce region went with the toast, and the safe-area check moved to pages.test.ts)
  *  - /fun: the narrated video has a visible text alternative under its title block
  *  - /: the live site plan's key hint ships (hidden until the plan is live) with the copy the script wires up
- *  - the viewport meta keeps viewport-fit=cover, and --m carries the safe-area insets (so the cover is safe)
  */
 import { describe, expect, test } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
 import { alt } from '@/data/alt';
 import { load, PAGES } from './helpers';
 
 describe('a11y r1', () => {
-  test.each(PAGES)('%s: detail live region + announce region', (pg) => {
+  test.each(PAGES)('%s: detail live region', (pg) => {
     const { root } = load(pg);
     const dlg = root.querySelector('dialog.detail')!;
     expect(dlg.getAttribute('data-t-live')).toBe('{fig}, {i} of {n}');
     const live = dlg.querySelector('[data-dt-live]')!;
     expect(live.getAttribute('role')).toBe('status');
     expect(live.getAttribute('aria-live')).toBe('polite');
-    const say = root.querySelector('[data-announce]')!;
-    expect(say.getAttribute('role')).toBe('status');
-    expect(say.classList.contains('sr-only')).toBe(true);
   });
 
   test('/fun: the narrated video has a visible description', () => {
@@ -43,12 +37,5 @@ describe('a11y r1', () => {
     expect(hint.hasAttribute('hidden')).toBe(true);
     expect(hint.text).toMatch(/^Arrow keys move the section cut/);
     expect(root.querySelector('[data-plan-status]')!.getAttribute('aria-live')).toBe('polite');
-  });
-
-  test('safe area: viewport-fit=cover, and the layout margin takes the side insets', () => {
-    const { raw } = load('index');
-    expect(raw).toMatch(/viewport-fit=cover/);
-    const css = fs.readdirSync(path.resolve('dist/_astro')).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.resolve('dist/_astro', f), 'utf8')).join('\n') + raw;
-    expect(css).toMatch(/--m:\s*max\(var\(--m0\),\s*env\(safe-area-inset-left,\s*0px\),\s*env\(safe-area-inset-right,\s*0px\)\)/);
   });
 });

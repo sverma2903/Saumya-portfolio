@@ -1,5 +1,6 @@
 /**
- * core/* APIs under a tiny DOM shim (no jsdom dependency): prefs get/set/on + events, keys registerShortcut guards.
+ * core/* APIs under a tiny DOM shim (no jsdom dependency): prefs (motion from the OS: get, on, change dispatch; v2 WP0),
+ * keys registerShortcut guards (v1, until WP0 M2 deletes keys.ts).
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -48,43 +49,58 @@ const key = (k: string, init: Partial<{ metaKey: boolean; ctrlKey: boolean; altK
   return e;
 };
 
-describe('prefs', async () => {
+describe('prefs (v2: motion follows the OS; nothing is stored)', async () => {
+  // a prefers-reduced-motion MediaQueryList the test can flip
+  const mql = Object.assign(new EventTarget(), { matches: false, media: '(prefers-reduced-motion: reduce)' });
+  const queries: string[] = [];
+  Object.assign(globalThis, { matchMedia: (q: string) => { queries.push(q); return mql; } });
+  const flip = (reduce: boolean) => { mql.matches = reduce; mql.dispatchEvent(Object.assign(new Event('change'), { matches: reduce })); };
   const prefs = await import('@/scripts/core/prefs');
-  beforeEach(() => { store.clear(); html.dataset = { motion: 'full', view: 'section', keys: 'on' }; });
-  test('get() reads html[data-*] with defaults', () => {
+  beforeEach(() => { store.clear(); html.dataset = { motion: 'full' }; mql.matches = false; });
+
+  test('get(motion) reads the OS; the v1 keys answer their v1 defaults', () => {
     expect(prefs.get('motion')).toBe('full');
-    expect(prefs.get('theme')).toBe('vellum');
+    mql.matches = true;
+    expect(prefs.get('motion')).toBe('reduce');
+    expect(prefs.motionOK()).toBe(false);
+    expect(queries.every((q) => q === '(prefers-reduced-motion: reduce)')).toBe(true);
     html.dataset.theme = 'dusk';
-    expect(prefs.get('theme')).toBe('dusk');
+    expect(prefs.get('theme')).toBe('vellum');
+    expect(prefs.get('view')).toBe('section');
+    expect(prefs.get('keys')).toBe('on');
   });
-  test('set() persists, writes the dataset and dispatches sv:prefs (+ sv:theme / sv:view)', () => {
+  test('set() is a no-op: no storage, no dataset change, no event', () => {
     const seen: string[] = [];
-    win.addEventListener('sv:prefs', (e) => seen.push(`prefs:${JSON.stringify((e as CustomEvent).detail)}`));
-    win.addEventListener('sv:theme', (e) => seen.push(`theme:${(e as CustomEvent).detail.theme}`));
-    win.addEventListener('sv:view', (e) => seen.push(`view:${(e as CustomEvent).detail.view}`));
-    prefs.set('theme', 'dusk');
+    const h = (e: Event) => seen.push(JSON.stringify((e as CustomEvent).detail));
+    win.addEventListener('sv:prefs', h);
+    prefs.set('motion', 'reduce');
     prefs.set('view', 'plan');
-    expect(store.get('sv:theme')).toBe('dusk');
-    expect(store.get('sv:view')).toBe('plan');
-    expect(html.dataset.theme).toBe('dusk');
-    expect(html.dataset.view).toBe('plan');
-    expect(meta.getAttribute('content')).toBe('#1D1614');
-    expect(seen).toEqual(['prefs:{"key":"theme","value":"dusk"}', 'theme:dusk', 'prefs:{"key":"view","value":"plan"}', 'view:plan']);
+    win.removeEventListener('sv:prefs', h);
+    expect(store.size).toBe(0);
+    expect(html.dataset).toEqual({ motion: 'full' });
+    expect(seen).toEqual([]);
   });
-  test('on() subscribes to one key and unsubscribes', () => {
+  test('initPrefs() keeps html[data-motion] with the OS and dispatches sv:prefs; on() hears it until unsubscribed', () => {
+    const seen: string[] = [];
+    const h = (e: Event) => seen.push(JSON.stringify((e as CustomEvent).detail));
+    win.addEventListener('sv:prefs', h);
     const cb = vi.fn();
     const off = prefs.on('motion', cb);
-    prefs.set('view', 'plan');
-    prefs.set('motion', 'reduce');
+    const other = vi.fn();
+    const offOther = prefs.on('view', other);
+    prefs.initPrefs();
+    flip(true);
+    expect(html.dataset.motion).toBe('reduce');
+    flip(true); // no change, no event
     off();
-    prefs.set('motion', 'full');
+    flip(false);
+    expect(html.dataset.motion).toBe('full');
+    offOther();
+    win.removeEventListener('sv:prefs', h);
     expect(cb).toHaveBeenCalledTimes(1);
     expect(cb).toHaveBeenCalledWith('reduce');
-  });
-  test('set() rejects unknown values; toggle() flips', () => {
-    expect(() => prefs.set('motion', 'slow' as never)).toThrow();
-    expect(prefs.toggle('keys')).toBe('off');
-    expect(html.dataset.keys).toBe('off');
+    expect(other).not.toHaveBeenCalled();
+    expect(seen).toEqual(['{"key":"motion","value":"reduce"}', '{"key":"motion","value":"full"}']);
   });
 });
 

@@ -3,8 +3,6 @@
  * (Behaviour — GIF/video managers, the player, the walkthrough, Compare, the Enlarged detail — is exercised in the
  * browser; tests/dist/wp4b-media.test.ts checks the markup contracts in the built pages.)
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { staging } from '@/data/media-staging';
 import { facts, fileOf } from '@/lib/staging';
@@ -208,15 +206,5 @@ describe('per-file staging decisions checked against her original pages', () => 
     for (const f of ['L2rNvBTpjcL8sFrG805usBfPg.png', 'AsmhYZ4yHfi7hGF0yfEI44gXUY.png', 'nEWiq0mcXzcoXwQIWAaNrTXvA4.png', 'tmypcLaZrlWiXDWV5IsQHRdIIs0.png']) {
       expect(staging[f], f).toMatchObject({ frame: 'print', wide: true });
     }
-  });
-});
-
-describe('tokens the media system draws with (tokens.css)', () => {
-  const css = fs.readFileSync(path.resolve('src/styles/tokens.css'), 'utf8');
-  const rootBlock = css.slice(0, css.indexOf(':root[data-theme="dusk"]'));
-  const duskBlock = css.slice(css.indexOf(':root[data-theme="dusk"]'));
-  test.each(['--bezel', '--bezel-dark', '--white', '--print-ink', '--print-line'])('%s is defined on :root and never themed', (t) => {
-    expect(rootBlock).toMatch(new RegExp(`${t}:\\s*[^;]+;`));
-    expect(duskBlock).not.toMatch(new RegExp(`${t}:`));
   });
 });

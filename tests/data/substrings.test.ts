@@ -1,11 +1,12 @@
 /**
  * The verbatim guard for every string we SELECT from her text (SPEC §8.5): index lines, readouts and their
- * typographic splits, Key-plan overrides, both halves of every decision, and her labels.
+ * typographic splits, Key-plan overrides, both halves of every decision, and her labels; v2: the case list (cases.ts).
  */
 import { describe, expect, test } from 'vitest';
 import fixture from '../fixtures/original-site.json';
 import { cases, labels } from '@/content/site';
 import { sheetRefs, keyplanOverrides } from '@/data/sheets';
+import { caseRefs } from '@/data/cases';
 import { decisions, THREE_CHANGES } from '@/data/decisions';
 import { ROLE_ROWS } from '@/data/roles';
 import { corpus, findBlock, isVerbatim, ref, type CaseSlug } from '@/lib/verbatim';
@@ -28,6 +29,14 @@ describe('sheets.ts VerbatimRefs (index lines, tags, readouts, Key-plan override
       const cs = cases.find((c) => c.slug === slug);
       expect(cs?.sections.some((s) => s.id === sid), k).toBe(true);
     }
+  });
+});
+
+describe('cases.ts VerbatimRefs (v2: titles, lines and tags of the six cases)', () => {
+  const refs = caseRefs();
+  test('there are refs to check', () => expect(refs.length).toBeGreaterThan(20));
+  test.each(refs.map((r) => [r.where, r] as const))('%s', (_, r) => {
+    expect(isVerbatim(r.ref), `${r.ref.src}: "${r.ref.text}"`).toBe(true);
   });
 });
 

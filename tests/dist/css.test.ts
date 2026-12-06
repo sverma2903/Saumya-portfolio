@@ -2,8 +2,8 @@
  * Stylesheets on the built site (SPEC §7.2 · WP7).
  *  · every page's render-blocking CSS (linked sheets + inline <style>, gzip -9 each) is within the 28 KB budget, and
  *    its HTML within §7.2's (home 40, case 60, About / Play and the 404 30 KB gzip);
- *  · the Sheet-list and print sheets never block the first render, and the Enlarged-detail sheet is not linked at all
- *    (scripts/media/detail.ts injects it on first use);
+ *  · the print sheet never blocks the first render, and the Enlarged-detail sheet is not linked at all
+ *    (scripts/media/detail.ts injects it on first use); v2 WP0: there is no Sheet-list sheet;
  *  · each case page carries its own case rules inline (tools/route-css.mjs), naming only components that render on it,
  *    and no built script creates scoped elements (which is what makes that pruning exact).
  */
@@ -43,12 +43,10 @@ describe.each(PAGES)('%s', (page) => {
     expect(gz(load(page).raw) / 1024).toBeLessThanOrEqual(kb);
   });
 
-  test('the Sheet-list and print sheets load without blocking; the detail sheet is lazy', () => {
+  test('the print sheet loads without blocking; the detail sheet is lazy', () => {
     const all = sheets(page);
     const print = all.filter((s) => /\/print\.[^/]+\.css$/.test(s.href));
-    const palette = all.filter((s) => /\/palette\.[^/]+\.css$/.test(s.href));
     expect(print).toEqual([expect.objectContaining({ media: 'print', onload: null })]);
-    expect(palette).toEqual([expect.objectContaining({ media: 'print', onload: "this.media='all'" })]);
     expect(all.some((s) => /\/detail\.[^/]+\.css$/.test(s.href))).toBe(false);
   });
 });

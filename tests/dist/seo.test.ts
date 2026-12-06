@@ -3,7 +3,7 @@
  *  · <title> and meta description per the §7.3 table (her words, tags stripped), unique titles;
  *  · canonical = og:url = the page's clean URL; the 404 has neither, and is noindex;
  *  · Open Graph / Twitter: og:type, og:image = the page's 1200 × 630 share sheet (the PNG exists in dist with that
- *    size), og:image:alt, twitter:card = summary_large_image; theme-color;
+ *    size), og:image:alt, twitter:card = summary_large_image; theme-color (v2: #FFFFFF; chrome words from data/ui);
  *  · JSON-LD parses; Person (/, /about) with name, url, jobTitle, worksFor, alumniOf, sameAs; WebSite on /; each case a
  *    CreativeWork crediting that same Person (@id) + a BreadcrumbList with absolute items;
  *  · sitemap.xml lists exactly the nine canonical URLs; robots.txt allows all and points to it;
@@ -13,8 +13,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { about, cases, home, play } from '@/content/site';
-import { deckOf } from '@/data/sheets';
-import { chrome } from '@/data/chrome';
+import { deckOf } from '@/data/cases';
+import { ui } from '@/data/ui';
 import { stripHtml } from '@/lib/text';
 import { DIST, distExists, load, PAGES } from './helpers';
 import type { CaseSlug, PageKey } from '@/lib/verbatim';
@@ -24,16 +24,16 @@ beforeAll(() => {
 });
 
 const ORIGIN = 'https://www.saumya-verma.com';
-const P = chrome.p0.person;
+const P = ui.site.person;
 const INDEXABLE = PAGES.filter((p) => p !== '404');
 const pathOf = (p: PageKey) => (p === 'index' ? '/' : `/${p}`);
 const meta = (page: PageKey, sel: string) => load(page).root.querySelector(sel)?.getAttribute('content') ?? null;
 
 function expected(page: PageKey): { title: string; description: string } {
-  if (page === 'index') return { title: `${P} — ${chrome.p0.jobTitle}`, description: stripHtml(home.headline) };
-  if (page === 'about') return { title: `${chrome.wp1.titleBar.about} — ${P}`, description: stripHtml(about.headline) };
-  if (page === 'fun') return { title: `${chrome.wp1.titleBar.play} — ${P}`, description: play.sub };
-  if (page === '404') return { title: `${chrome.wp1.titleBar.notInSet} — ${P}`, description: chrome.wp1.notFound.h1 };
+  if (page === 'index') return { title: `${P} — ${ui.site.jobTitle}`, description: stripHtml(home.headline) };
+  if (page === 'about') return { title: `${ui.site.aboutTitle} — ${P}`, description: stripHtml(about.headline) };
+  if (page === 'fun') return { title: `${ui.site.playTitle} — ${P}`, description: play.sub };
+  if (page === '404') return { title: `${ui.notFound.title} — ${P}`, description: ui.notFound.h1 };
   const cs = cases.find((c) => c.slug === page)!;
   return { title: `${cs.metaTitle} — ${P}`, description: deckOf(page as CaseSlug).text };
 }
@@ -56,7 +56,7 @@ describe.each(PAGES)('%s', (page) => {
     const e = expected(page);
     expect(load(page).root.querySelector('title')?.text).toBe(e.title);
     expect(meta(page, 'meta[name=description]')).toBe(e.description);
-    expect(meta(page, 'meta[name=theme-color]')).toBe('#EEEBE3');
+    expect(meta(page, 'meta[name=theme-color]')).toBe('#FFFFFF');
   });
 
   test('canonical, robots and Open Graph / Twitter tags', () => {
@@ -92,6 +92,13 @@ describe.each(PAGES)('%s', (page) => {
     const titles = PAGES.map((p) => load(p).root.querySelector('title')?.text);
     expect(new Set(titles).size).toBe(PAGES.length);
   });
+});
+
+test('v2 page titles (SPEC-V2 §9 WP0): About, Play and the 404 read as plain pages', () => {
+  expect(load('about').root.querySelector('title')?.text).toBe('About — Saumya Verma');
+  expect(load('fun').root.querySelector('title')?.text).toBe('Play — Saumya Verma');
+  expect(load('404').root.querySelector('title')?.text).toBe('Page not found — Saumya Verma');
+  expect(meta('404', 'meta[name=description]')).toBe('Page not found.');
 });
 
 describe('structured data (JSON-LD)', () => {

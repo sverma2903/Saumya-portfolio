@@ -41,7 +41,8 @@ const SAME_TEXT_BY_DESIGN = new Set(['.sheetno']);
 describe('singleton hooks', () => {
   const hooks = singletonHooks();
   test('scripts look up at least the known hooks (the scan works)', () => {
-    for (const h of ['[data-cover]', '[data-vp]', 'dialog.detail', '[data-home-title]']) expect(hooks).toContain(h);
+    // (v2 WP0 M1: '[data-home-title]' went with the v1 title bar)
+    for (const h of ['[data-cover]', '[data-vp]', 'dialog.detail']) expect(hooks).toContain(h);
   });
   test.each(PAGES)('%s: every document.querySelector hook matches at most one element', (page) => {
     const { root } = load(page);
