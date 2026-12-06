@@ -46,8 +46,7 @@ const current = (kind: PageMeta['kind']) => (page.kind === kind ? 'page' : undef
     display: inline-flex; align-items: center; gap: 10px;
     font: var(--w-ui) var(--fs-small)/1.4 var(--sans); letter-spacing: -.005em; color: var(--ink);
   }
-  .nav__brand::before { inset: -10px; }
-  .nav__brand:hover { color: var(--ink); }
+  .nav .nav__brand::before { inset: -10px; } /* 44 × 44 around the bare mark on phones */
   .nav__brand :global(.nav__mark) { color: var(--rust); transition: color var(--dur) var(--ease); }
   .nav__brand:hover :global(.nav__mark) { color: var(--rust-deep); }
 
