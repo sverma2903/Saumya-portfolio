@@ -5,6 +5,8 @@
  * scripts/media/{gif,video,walkthrough,player}.ts through data attributes only.
  *
  *   part="buttons"  Pause/Play (one toggle; its label and icon follow the state) · Restart · [Mute/Unmute] · [Enlarge]
+ *                   (v2 WP0 M2: named from ui.media; the group is "Walkthrough", the Enlarge button takes the plate's
+ *                   enlarge label. WP4 reduces this to one pause button, SPEC-V2 §6.3)
  *   part="progress" a 2px rust hairline whose length is the loop's progress (CSS animation for GIFs, whose duration is
  *                   the file's known length from media-staging; driven from currentTime for videos)
  *
@@ -14,23 +16,23 @@
  * Every button is data-js-only (no JS → the plain <noscript> media, which the browser controls itself).
  */
 import Icon from '../symbols/Icon.astro';
-import { chrome, fill } from '../../data/chrome';
+import { ui } from '../../data/ui';
 interface Props {
   part?: 'buttons' | 'progress';
   variant?: 'bar' | 'overlay' | 'below';
-  /** 'FIG. 5.1' — names the Enlarge button and the group */
-  fig?: string;
+  /** the plate's enlarge label (SPEC-V2 §6.1): names the Enlarge button */
+  label?: string;
   enlarge?: boolean;
   audio?: boolean;
   /** loop length in seconds (the progress hairline) */
   secs?: number;
   class?: string;
 }
-const { part = 'buttons', variant = 'overlay', fig, enlarge = false, audio = false, secs, class: cls } = Astro.props;
-const m = chrome.wp4b.media;
+const { part = 'buttons', variant = 'overlay', label, enlarge = false, audio = false, secs, class: cls } = Astro.props;
+const m = { ...ui.media, ...ui.media.v1 };
 ---
 {part === 'buttons' ? (
-  <span class:list={['mc', `mc--${variant}`, cls]} data-mc data-js-only role="group" aria-label={fig ?? m.walkthrough}>
+  <span class:list={['mc', `mc--${variant}`, cls]} data-mc data-js-only role="group" aria-label={m.walkthrough}>
     <button type="button" class="mc__b mc__toggle" data-mc-toggle aria-label={m.pause} data-label-play={m.play} data-label-pause={m.pause}>
       <Icon name="pause" class="mc__i mc__i--pause" /><Icon name="play" class="mc__i mc__i--play" />
     </button>
@@ -40,8 +42,8 @@ const m = chrome.wp4b.media;
         <Icon name="sound-off" class="mc__i mc__i--off" /><Icon name="sound-on" class="mc__i mc__i--on" />
       </button>
     )}
-    {enlarge && fig && (
-      <button type="button" class="mc__b" data-mc-enlarge aria-label={fill(m.enlargeLabel, { fig })}><Icon name="enlarge" class="mc__i" /></button>
+    {enlarge && label && (
+      <button type="button" class="mc__b" data-mc-enlarge aria-label={label}><Icon name="enlarge" class="mc__i" /></button>
     )}
   </span>
 ) : (

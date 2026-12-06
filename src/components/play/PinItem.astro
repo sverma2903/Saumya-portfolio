@@ -7,16 +7,17 @@
  *    border and the sheet, never on her pixels
  *   · the media, per board.ts: a phone video sized by height (Conversense `phone-video`, Teachable `bezel-dark`),
  *     ExpressLanes at 1.2× in its 1:1 stage, Orbit's backdrop + laptop layered, Educademy as it is
- *   · a mini title block: her title (Newsreader 420), her tag (label), the link (label, rust): Devpost ↗ /
- *     Open sheet A-105 → / Open sheet A-106 → (chrome) — and no award styling on any tag
- *   · every plate is an Enlarged-detail figure, FIG. 1–5 (the detail panel cites her title through `capId`)
+ *   · a mini title block: her title — a link where she gave an href (Devpost ↗, /orbit, /educademy; v2 WP0 M2: no
+ *     separate "Open sheet" line, SPEC-V2 §5.4) — and her tag; no award styling on any tag
+ *   · every plate opens in the lightbox, named "Enlarge image, {her title}" (the panel cites her title, `capId`)
  * The two videos are managed by the media system (WP4b's Plate + video.ts): Conversense's Pause; Teachable's
  * "Play · 0:48 · sound", then Pause / Mute / Restart. Its unplayed screen is a phone that is off, tinted here by her
  * stage colour (--plate-screen-off). (Integration: the P0-Plate fallback player, scripts/play/pinboard.ts, is retired.)
  */
 import type { Media } from '../../lib/blocks';
 import { alt } from '../../data/alt';
-import { chrome, fill } from '../../data/chrome';
+import { ui } from '../../data/ui';
+import { enlargeLabel } from '../../lib/blocks-ctx';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { externalAttrs, isExternal } from '../../lib/rich';
 import Plate from '../media/Plate.astro';
@@ -28,7 +29,6 @@ interface Props {
   n: number;
 }
 const { item, n } = Astro.props;
-const p = chrome.wp6.play;
 const first = item.media[0];
 const top = item.media[item.media.length - 1];
 const conf = PINS[fileOf(first)];
@@ -38,13 +38,11 @@ const video = ft.kind === 'video';
 const id = `pin-${n}`;
 /** the narrated video (sound): its description, visible on demand under the title block (a11y r1) */
 const narrated = video && !!stagingOf(top).video?.audio;
-const fig = { no: fill(p.fig, { n }).toUpperCase(), capId: `${id}-t` };
+const fig = { label: enlargeLabel({ context: item.title }), capId: `${id}-t` };
 const a = alt(fileOf(top));
 const frame = stagingOf(top).frame;
 const da = video ? deviceAspect(ft.w, ft.h, frame === 'bezel-dark' ? BEZEL.ring : 0) : undefined;
-const link = item.href
-  ? { href: item.href, label: isExternal(item.href) ? p.devpost : item.href === '/orbit' ? p.openA105 : item.href === '/educademy' ? p.openA106 : undefined, ext: isExternal(item.href) }
-  : undefined;
+const ext = isExternal(item.href);
 /** a plain-colour stage tints the unplayed screen (a phone that is off, catching the room's colour) */
 const flatTone = /^#[0-9a-f]{3,8}$/i.test(item.tone) ? item.tone : undefined;
 const layers = conf.kind === 'layered' ? [{ ...first, fit: 'fill' as const }, { ...top, pad: conf.pad }] : item.media;
@@ -56,29 +54,26 @@ const layers = conf.kind === 'layered' ? [{ ...first, fit: 'fill' as const }, { 
     <div class="pin__stage" style={`background: ${item.tone}${flatTone ? `; --_tone: ${flatTone}` : ''}${conf.device ? `; --_dh: ${conf.device * 100}%` : ''}`}>
       {conf.kind === 'device' && (
         <div class="pin__device" style={`--_da: ${da}`}>
-          <Plate layers={item.media} alt={a} fig={fig} class="pin__plate" />
+          <Plate layers={item.media} alt={a} enlarge={fig} class="pin__plate" />
         </div>
       )}
       {conf.kind === 'scaled' && (
-        <Plate layers={item.media} stage={item.tone} aspect={conf.box} alt={a} fig={fig} priority="high" class="pin__plate pin__plate--scaled" />
+        <Plate layers={item.media} stage={item.tone} aspect={conf.box} alt={a} enlarge={fig} priority="high" class="pin__plate pin__plate--scaled" />
       )}
       {conf.kind === 'layered' && (
-        <Plate layers={layers} stage={item.tone} aspect={conf.box} alt={a} fig={fig} class="pin__plate" />
+        <Plate layers={layers} stage={item.tone} aspect={conf.box} alt={a} enlarge={fig} class="pin__plate" />
       )}
-      {conf.kind === 'natural' && <Plate layers={item.media} alt={a} fig={fig} class="pin__plate" />}
+      {conf.kind === 'natural' && <Plate layers={item.media} alt={a} enlarge={fig} class="pin__plate" />}
     </div>
   </div>
   <div class="pin__tb">
-    <h2 class="pin__t" id={fig.capId} data-v>{item.title}</h2>
+    <h2 class="pin__t" id={fig.capId} data-v>{item.href
+      ? <a class="pin__a" href={item.href} {...(ext ? externalAttrs(item.href) : {})}>{item.title}{ext && <Icon name="arrow-up-right" />}</a>
+      : item.title}</h2>
     <p class="pin__tag t-label" data-v>{item.tag}</p>
-    {link?.label && (
-      <a class="pin__link t-label" href={link.href} {...(link.ext ? externalAttrs(link.href) : {})}>
-        <span>{link.label}</span><Icon name={link.ext ? 'arrow-up-right' : 'arrow-right'} size={14} />
-      </a>
-    )}
     {narrated && a && (
       <details class="pin__vt">
-        <summary class="pin__vt-s t-label">{p.videoText}</summary>
+        <summary class="pin__vt-s t-label">{ui.play.videoText}</summary>
         <p class="pin__vt-p">{a}</p>
       </details>
     )}

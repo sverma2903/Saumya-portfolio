@@ -5,9 +5,9 @@
  *     pixels already decoded never wait: a cached image is marked ready at once, with no fade)
  *   · hands every managed GIF/video plate to gif.ts / video.ts (plates hosted by a walkthrough are left to it)
  *   · the controls: Pause/Play, Restart, Mute, "Play · 0:48 · sound", Enlarge — one delegated click listener
- *   · Enlarged detail: [data-fig] plate buttons and the Enlarge control → openDetail (detail-open.ts: import('./detail')
- *     on first use — the viewer and panzoom are lazy — then open). `sv:fig-open` (the I key, the home Viewport's ⤢) is
- *     answered by detail-open.ts itself, which DetailViewer loads on every page
+ *   · the lightbox: button.plate__open[data-enlarge] and the Enlarge control → openDetail (detail-open.ts:
+ *     import('./detail') on first use — the viewer and panzoom are lazy — then open). `sv:fig-open` is answered by
+ *     detail-open.ts itself, which DetailViewer loads on every page
  *   · a plate inside a link or button (a home card) can't carry controls (no nested interactive elements), so it is
  *     marked data-still: its GIF shows the poster frame and its video the first frame — nothing loops that can't be
  *     paused (WCAG 2.2.2); the moving original lives, with its controls, on the case page
@@ -15,7 +15,6 @@
  */
 import { $$, ready } from '../core/dom';
 import { openDetail } from './detail-open';
-import { registerShortcut } from '../core/keys';
 import { manageGif, restartGif, toggleGif, isManagedGif, mountAllForPrint } from './gif';
 import { manageVideo, restartVideo, toggleVideo, playWithSound, toggleMute, isManagedVideo, attachAllForPrint } from './video';
 import { inInteractive, setState } from './state';
@@ -60,12 +59,12 @@ function init(root: ParentNode = document): void {
 document.addEventListener('click', (e) => {
   const t = e.target instanceof Element ? e.target : null;
   if (!t) return;
-  const btn = t.closest<HTMLElement>('[data-mc-toggle], [data-mc-restart], [data-mc-mute], [data-mc-sound], [data-mc-enlarge], [data-fig]');
+  const btn = t.closest<HTMLElement>('[data-mc-toggle], [data-mc-restart], [data-mc-mute], [data-mc-sound], [data-mc-enlarge], .plate__open[data-enlarge]');
   if (!btn) return;
   const plate = btn.closest<HTMLElement>('[data-plate]');
   // walkthrough stages handle their own controls (they are not a single plate)
-  if (!plate || btn.closest('[data-walk-stage], [data-player]') && !btn.matches('[data-fig]')) return;
-  if (btn.matches('[data-fig], [data-mc-enlarge]')) { openDetail(plate, btn); return; }
+  if (!plate || btn.closest('[data-walk-stage], [data-player]') && !btn.matches('.plate__open[data-enlarge]')) return;
+  if (btn.matches('.plate__open[data-enlarge], [data-mc-enlarge]')) { openDetail(plate, btn); return; }
   if (btn.matches('[data-mc-sound]')) { playWithSound(plate); return; }
   if (btn.matches('[data-mc-mute]')) { toggleMute(plate); return; }
   const restart = btn.matches('[data-mc-restart]');
@@ -73,41 +72,15 @@ document.addEventListener('click', (e) => {
   else if (isManagedVideo(plate)) (restart ? restartVideo : toggleVideo)(plate);
 });
 
-// ---------- Enlarged detail (lazy) ----------
+// ---------- the lightbox (lazy) ----------
 // the opener and the page-wide `sv:fig-open` listener live in detail-open.ts, which DetailViewer loads on every page
-// (the home Viewport's ⤢ has no <Plate> to bring this module along)
+// (v2 WP0 M2: the I shortcut is gone with core/keys.ts; only native keys remain, SPEC-V2 §4.4)
 export { openDetail };
-
-/**
- * I: the figure nearest the viewport centre (WP1 registers the same key through sv:fig-open; either path lands here).
- * Candidates are the visible Enlarge triggers: every plate's cover button, and a sticky walkthrough's stage button
- * (its stacked plates are hidden then; the stage opens the active step's figure).
- */
-function nearestTrigger(): HTMLElement | null {
-  const mid = innerHeight / 2;
-  let best: { el: HTMLElement; d: number } | null = null;
-  for (const b of $$<HTMLElement>('main :is([data-fig], [data-walk-stage] [data-mc-enlarge])')) {
-    const r = b.getBoundingClientRect();
-    if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-    // a walkthrough stage's button is small: measure its stage instead
-    const box = b.closest<HTMLElement>('[data-walk-stage]')?.getBoundingClientRect() ?? r;
-    const d = Math.abs(box.top + box.height / 2 - mid);
-    if (!best || d < best.d) best = { el: b, d };
-  }
-  return best?.el ?? null;
-}
-registerShortcut('i', ['case', 'about', 'play'], () => {
-  const b = nearestTrigger();
-  if (!b) return;
-  if (b.closest('[data-walk-stage]')) { b.click(); return; } // walkthrough.ts opens the active step's own figure
-  const plate = b.closest<HTMLElement>('[data-plate]');
-  if (plate) openDetail(plate, plate.querySelector<HTMLElement>('[data-mc-enlarge]') ?? b);
-});
 
 // ---------- print: frames, never voids ----------
 addEventListener('beforeprint', () => {
   // lazy stills that were never scrolled near would print as empty mats
-  for (const img of $$<HTMLImageElement>(':is([data-plate], [data-compare]) img[loading="lazy"]')) img.loading = 'eager';
+  for (const img of $$<HTMLImageElement>('[data-plate] img[loading="lazy"]')) img.loading = 'eager';
   mountAllForPrint();
   attachAllForPrint();
   for (const v of $$<HTMLElement>('[data-ph-host][data-state="idle"], [data-ph-host][data-state="parked"]')) v.dataset.state = 'ready';

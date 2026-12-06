@@ -1,24 +1,19 @@
 ---
 /**
- * /cloudflare … /educademy · Sheets A-101…A-106 · WP5 (SPEC §5.2).
- * Order: CaseHeader (the 6-second layer) → KeyPlan + DecisionSchedule (the 60-second layer) → CaseBody (the Levels
- * rail + her chapters, SM4/SM5) → MatchLineNext → the End sheet ("Let's build the next one together!", Base).
- * One module (scripts/case/index.ts) drives Levels, Plan view and citations; it is rendered after the article so no
- * <script> ever sits between two blocks (the §6.1 rhythm is sibling-based).
+ * /cloudflare … /educademy · v2 (SPEC-V2 §5.2; WP0 M2 stripped it, WP3 owns it).
+ * Order: CaseHeader (her eyebrow, title, deck, meta, CTA; her cover) → CaseBody (her chapters) → Next → the footer
+ * ("Let's build the next one together!", Base). One module (scripts/case/index.ts) runs after the article, so no
+ * <script> ever sits between two blocks (the rhythm is sibling-based).
  */
 import Base from '../layouts/Base.astro';
 import CaseHeader from '../components/case/CaseHeader.astro';
-import KeyPlan from '../components/case/KeyPlan.astro';
-import DecisionSchedule from '../components/case/DecisionSchedule.astro';
 import CaseBody from '../components/case/CaseBody.astro';
-import MatchLineNext from '../components/case/MatchLineNext.astro';
+import Next from '../components/case/Next.astro';
 import { cases } from '../content/site';
 import { caseLd, ogImageAlt, ogImagePath } from '../lib/seo';
-import { COVERS, deckOf, nextCase, sheetBySlug } from '../data/sheets';
-import { chrome } from '../data/chrome';
+import { COVERS, deckOf } from '../data/cases';
+import { ui } from '../data/ui';
 import { chapterCtxs } from '../lib/blocks-ctx';
-import { keyplan } from '../lib/keyplan';
-import { reading } from '../lib/reading';
 import { srcOf } from '../lib/staging';
 import type { CaseStudy } from '../lib/blocks';
 import type { CaseSlug } from '../lib/verbatim';
@@ -30,23 +25,18 @@ export function getStaticPaths() {
 interface Props { cs: CaseStudy }
 const { cs } = Astro.props;
 const slug = cs.slug as CaseSlug;
-const sheet = sheetBySlug(slug);
-const r = reading(cs);
 const deck = deckOf(slug);
-const next = sheetBySlug(nextCase(slug));
 const cover = COVERS[slug];
 // the preloaded image is the layer the browser takes as the LCP: the largest on screen (the least inset), which for
-// Orbit's two-layer cover is the full-width backdrop, not the laptop above it (that one is already fetchpriority=high
-// in Plate, so both halves of the cover load first). WP7: unpreloaded, the backdrop was only requested after layout.
+// Orbit's two-layer cover is the full-width backdrop, not the laptop above it (that one is fetchpriority=high in Plate)
 const lcpLayer = cover.layers.reduce((a, l) => ((l.pad ?? 0) <= (a.pad ?? 0) ? l : a));
 const lcp = srcOf(lcpLayer.file);
-const chapters = chapterCtxs(cs, sheet.no);
-const stops = keyplan(cs);
+const chapters = chapterCtxs(cs);
 const page: PageMeta = { kind: 'case', slug };
 const jsonLd = caseLd({ slug, title: cs.title, metaTitle: cs.metaTitle, description: deck.text });
 ---
 <Base
-  title={`${cs.metaTitle} — ${chrome.p0.person}`}
+  title={`${cs.metaTitle} — ${ui.site.person}`}
   description={deck.text}
   page={page}
   canonicalPath={`/${slug}`}
@@ -57,14 +47,11 @@ const jsonLd = caseLd({ slug, title: cs.title, metaTitle: cs.metaTitle, descript
   jsonLd={jsonLd}
 >
   <article class="case" data-case={slug}>
-    <CaseHeader cs={cs} sheetNo={sheet.no} reading={r} deck={deck.text} cover={cover} />
-    <KeyPlan stops={stops} seconds={r.sections.map((s) => s.sec)} sheetNo={sheet.no} minutes={r.minutes} />
-    <DecisionSchedule cs={cs} />
-    <CaseBody cs={cs} chapters={chapters} reading={r} sheetNo={sheet.no} next={{ href: next.href, no: next.no, title: next.title.text }} />
-    <MatchLineNext next={next} />
+    <CaseHeader cs={cs} deck={deck.text} cover={cover} />
+    <CaseBody cs={cs} chapters={chapters} />
+    <Next slug={slug} />
   </article>
   <script>
     import '../scripts/case/index';
   </script>
 </Base>
-

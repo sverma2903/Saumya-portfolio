@@ -16,25 +16,25 @@
  *     than it was drawn
  *   · scans `RNUtuB` `DkdSjN` `uEhkOC` on paper mounts (--plate, 16px, hairline); photos `JDDLKV` `TewBJL` `UwqDbC`
  *     `L6lUNQ` as prints (8px --plate border, --shadow-plate)
- *   · each opens in the Enlarged detail at full resolution (FIG. 4.1–4.7)
- *   · the narrative caption "The linework on the cover sheet is drawn in this hand." renders only once approved (§8.9)
+ *   · each opens in the lightbox at full resolution (v2: named "Enlarge image, Sketching (i of 7)")
  */
 import { about } from '../../content/site';
 import { alt } from '../../data/alt';
-import { narrative, chrome, fill } from '../../data/chrome';
+import { enlargeLabel } from '../../lib/blocks-ctx';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
-import { slugify } from '../../lib/text';
+import { slugify, stripHtml } from '../../lib/text';
 import Plate from '../media/Plate.astro';
 import LoveTitle from './LoveTitle.astro';
 const s = about.loves.sketching;
 const id = slugify(s.title); // 'sketching'
-const cap = narrative(chrome.wp6.about.sketchCaption);
 
 /** flat scans get a paper mount; photographs of the sketchbook hang as prints (media audit §4.7) */
 const MOUNTED = new Set(['RNUtuBnvNm3fdod5f4EpHfqBE.png', 'DkdSjNwt9pSYJCwdEdmmN1Gic8.png', 'uEhkOCukMrK1gyMJTTyB3rNCTYA.png']);
 const pieces = s.sketches.map((m, i) => {
   const file = fileOf(m);
-  return { m, file, a: facts(m).aspect, mount: MOUNTED.has(file), cap: stagingOf(m).cap, no: fill(chrome.wp6.about.fig, { d: 4, n: i + 1 }).toUpperCase() };
+  // each opens in the lightbox, named by her love's title (SPEC-V2 §6.1): "Enlarge image, Sketching (1 of 7)"
+  const label = enlargeLabel({ context: stripHtml(s.title), i, n: s.sketches.length });
+  return { m, file, a: facts(m).aspect, mount: MOUNTED.has(file), cap: stagingOf(m).cap, label };
 });
 type Piece = (typeof pieces)[number];
 
@@ -61,7 +61,7 @@ const rowH = hang(rows.map((r) => r.flat()));
 const grpH = hang(groups);
 ---
 <article class="love" id={id} aria-labelledby={`${id}-h`}>
-  <LoveTitle n={4} id={id} title={s.title} />
+  <LoveTitle id={id} title={s.title} />
   <p class="love__p" data-v set:html={s.text} />
   <div class="salon">
     <div class="salon__hang">
@@ -71,7 +71,7 @@ const grpH = hang(groups);
             <div class="salon__grp" style={`--hn: ${grpH[groups.indexOf(g)]}`}>
               {g.map((p) => (
                 <figure class:list={['sk', p.mount ? 'sk--mount' : 'sk--print']} style={`--a: ${r5(p.a)}`}>
-                  <Plate layers={[p.m]} alt={alt(p.file)} frame="bare" fig={{ no: p.no }} class="sk__plate" />
+                  <Plate layers={[p.m]} alt={alt(p.file)} frame="bare" enlarge={{ label: p.label }} class="sk__plate" />
                 </figure>
               ))}
             </div>
@@ -79,7 +79,6 @@ const grpH = hang(groups);
         </div>
       ))}
     </div>
-    {cap && <p class="salon__cap t-caption">{cap}</p>}
   </div>
 </article>
 <style>

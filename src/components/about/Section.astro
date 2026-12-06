@@ -21,11 +21,14 @@ interface Props {
 const { id, label, class: cls } = Astro.props;
 ---
 <section class:list={['absec', cls]} id={id} aria-labelledby={`${id}-h`}>
-  <h2 class="absec__h t-label-lg" id={`${id}-h`} data-v>{label}</h2>
+  <h2 class="absec__h" id={`${id}-h`} data-v>{label}</h2>
   <slot />
 </section>
 <style>
   .absec {
+    /* v2 WP0 M2: the v1 page margins, in v2 terms, until WP5 rewrites the page */
+    --m: var(--gutter);
+    --maxw: calc(var(--wrap) + 2 * var(--gutter));
     --rail: clamp(184px, 14vw, 224px);
     --notes: clamp(208px, 17vw, 280px);
     --gap: clamp(32px, 3vw, 56px);
@@ -40,11 +43,9 @@ const { id, label, class: cls } = Astro.props;
     align-content: start;
     padding-block-end: var(--s-10);
   }
-  /* the sheet division is the label's top rule: a hairline across the drawing area (rail → notes), never the paper */
   .absec__h {
     grid-column: rail-start / notes-end;
-    padding-block-start: var(--s-5);
-    border-block-start: var(--lw-object) solid var(--line-2);
+    font-size: var(--fs-small); font-weight: var(--w-ui);
     color: var(--ink-2);
     margin-block-end: var(--s-8);
   }
@@ -61,6 +62,6 @@ const { id, label, class: cls } = Astro.props;
       grid-template-columns: [full-start] var(--m) [rail-start rail-end text-start] minmax(0, 1fr) [text-end notes-start notes-end] var(--m) [full-end];
       padding-block-end: var(--s-9);
     }
-    .absec__h { padding-block-start: var(--s-4); margin-block-end: var(--s-6); }
+    .absec__h { margin-block-end: var(--s-6); }
   }
 </style>

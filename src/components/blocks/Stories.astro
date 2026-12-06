@@ -1,13 +1,7 @@
 ---
 /**
- * Stories · WP4a (SPEC §6.2 `stories`): PFF's user stories as occupant data sheets. 4-up at ≥ 1280 (wide), 2 at
- * 768–1279, 1 on phones (avatar beside the title there, to keep each sheet compact).
- * Each sheet: --sheet ground, --line-2 frame; her avatar (816px PNG with its own baked circle) at 112px; her title
- * (h{hl}, Newsreader 440); a ruled <dl> of her rows — keys "As a" / "I want to" / "So that" in label caps (her short
- * labels; the DOM text is hers), values in Newsreader ≈ 17px.
- * Each key is her source HTML ("<strong>As a</strong>,": her bold lead-in and her comma, pff.ts), rendered as is, so
- * both are part of her guarded text and read by assistive tech (polish r1; they were a chrome span before).
- * Avatars are not figures (not enlargeable). Plan view: omitted by the Chapter (counted as a user-story set).
+ * Stories · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). PFF's user stories: a 2 × 2 grid (1-up on phones) of --tint cards, her
+ * avatar uncropped, her title, and her rows as a two-column list ("As a," keys are her HTML, rendered as is).
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
@@ -18,87 +12,34 @@ const { block, ctx } = Astro.props;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
 ---
 <div {...blkAttrs('stories', ctx)}>
-  <div class="blk__main">
-    <ul class="stories" role="list">
-      {block.items.map((it) => {
-        const file = fileOf(it.img);
-        return (
-          <li class="story">
-            <div class="story__head">
-              <img class="story__avatar" src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" />
-              <Tag class="story__t" data-v>{it.title}</Tag>
-            </div>
-            <dl class="story__rows">
-              {it.rows.map(([k, v]) => (
-                <div class="story__row">
-                  <dt class="story__k" data-v set:html={k} />
-                  <dd class="story__v" data-v>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
-  </div>
+  <ul class="stories" role="list">
+    {block.items.map((it) => {
+      const file = fileOf(it.img);
+      return (
+        <li class="story">
+          <img class="story__avatar" src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" />
+          <Tag class="story__t" data-v>{it.title}</Tag>
+          <dl class="story__rows">
+            {it.rows.map(([k, v]) => (
+              <div class="story__row">
+                <dt class="story__k" data-v set:html={k} />
+                <dd class="story__v" data-v>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      );
+    })}
+  </ul>
 </div>
 <style>
-  .stories {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--s-4);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  @media (max-width: 1279.98px) { .stories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); } }
-  @media (max-width: 767.98px) { .stories { grid-template-columns: minmax(0, 1fr); } }
-
-  .story {
-    display: flex;
-    flex-direction: column;
-    padding: var(--s-5) var(--s-5) var(--s-4);
-    background: var(--sheet);
-    border: var(--lw-object) solid var(--line-2);
-  }
-  .story__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); }
-  .story__avatar { inline-size: calc(var(--s-10) - var(--s-4)); block-size: auto; }   /* 112px */
-  .story__t {
-    font-family: var(--font-serif);
-    font-size: var(--fs-body);
-    font-weight: var(--wt-h);
-    line-height: var(--lh-lede);
-    letter-spacing: var(--tr-lede);
-    color: var(--ink);
-  }
-  .story__rows { margin-block-start: var(--s-4); }
-  .story__row {
-    padding-block: var(--s-3);
-    border-block-start: var(--lw-object) solid var(--line-1);
-  }
-  .story__row:last-child { padding-block-end: 0; }
-  .story__k {
-    font-family: var(--font-sans);
-    font-size: var(--fs-label);
-    font-weight: var(--wt-label);
-    line-height: var(--lh-label);
-    letter-spacing: var(--tr-label);
-    font-variation-settings: var(--wdth-label);
-    text-transform: uppercase;
-    color: var(--ink-2);
-  }
-  /* her bold lead-in ("<strong>As a</strong>,"), her comma after it */
-  .story__k :global(strong) { color: inherit; }
-  .story__v {
-    margin: var(--s-1) 0 0;
-    font-family: var(--font-serif);
-    font-size: var(--fs-body-sm);
-    line-height: var(--lh-caption);
-    color: var(--ink);
-    text-wrap: pretty;
-  }
-  @media (max-width: 767.98px) {
-    .story__head { flex-direction: row; align-items: center; }
-    .story__avatar { inline-size: var(--s-9); }     /* 96px beside the title */
-  }
+  .stories { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); }
+  .story { display: grid; align-content: start; gap: var(--s-4); padding: 28px; border-radius: var(--r); background: var(--tint); }
+  .story__avatar { inline-size: 64px; block-size: 64px; object-fit: contain; }
+  .story__t { font-size: 1.125rem; font-weight: var(--w-head); line-height: 1.35; }
+  .story__rows { display: grid; gap: var(--s-3); }
+  .story__row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--s-3); }
+  .story__k { color: var(--ink); }
+  .story__v { margin: 0; color: var(--ink-2); }
+  @media (max-width: 639.98px) { .stories { grid-template-columns: minmax(0, 1fr); } }
 </style>

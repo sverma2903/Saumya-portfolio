@@ -1,11 +1,12 @@
 ---
-/** Spacer · WP4a (SPEC §6.2 `spacer`). A 64px band of vellum; purely spatial (aria-hidden). Plan view: omit. */
+/** Spacer · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). 64 px of space (40 on phones). Nothing drawn. */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
 interface Props { block: Extract<Block, { t: 'spacer' }>; ctx: BlockCtx }
 const { ctx } = Astro.props;
 ---
-<div {...blkAttrs('spacer', ctx)} aria-hidden="true"><div class="blk__main spacer"></div></div>
+<div {...blkAttrs('spacer', ctx)} aria-hidden="true"></div>
 <style>
-  .spacer { block-size: var(--s-8); }
+  div { block-size: var(--s-8); }
+  @media (max-width: 639.98px) { div { block-size: 40px; } }
 </style>

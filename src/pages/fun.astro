@@ -1,18 +1,16 @@
 ---
 /**
- * /fun · Sheet C-100 · OWNER: WP6 (SPEC §5.4).
- *   PlayHeader  C-100 ─── PLAY · her headline ✦ · her sub-line
- *   PinBoard    her five items, in her order, pinned as prints on their own stages (two rows on the 12-column grid)
- *   Crossword   LEGEND · DATA / DESIGN / NERDS — her tile grid as the sheet's legend: the grid, its WORDS and
- *               MATERIALS keys, and Re-lay tiles
- * then the End sheet ("I'd love to connect with you!", Base). LCP = ExpressLanes (§7.2), preloaded.
+ * /fun · v2 WP5 owns it (SPEC-V2 §5.4; WP0 M2 removed the sheet number, FIG labels and the crossword legend — her
+ * tiles are the home hero now).
+ *   PlayHeader  her headline ✦ · her sub-line
+ *   PinBoard    her five items, in her order, on their own stages
+ * then the footer ("I'd love to connect with you!", Base). LCP = ExpressLanes, preloaded.
  */
 import Base from '../layouts/Base.astro';
 import PlayHeader from '../components/play/PlayHeader.astro';
 import PinBoard from '../components/play/PinBoard.astro';
-import Crossword from '../components/play/Crossword.astro';
 import { play } from '../content/site';
-import { chrome } from '../data/chrome';
+import { ui } from '../data/ui';
 import type { PageMeta } from '../lib/page';
 import { ogImageAlt, ogImagePath } from '../lib/seo';
 
@@ -20,7 +18,7 @@ const page: PageMeta = { kind: 'play' };
 const lcp = play.items[1].media[0].src; // ExpressLanes (§7.2)
 ---
 <Base
-  title={`${chrome.wp1.titleBar.play} — ${chrome.p0.person}`}
+  title={`${ui.site.playTitle} — ${ui.site.person}`}
   description={play.sub}
   page={page}
   canonicalPath="/fun"
@@ -30,5 +28,4 @@ const lcp = play.items[1].media[0].src; // ExpressLanes (§7.2)
 >
   <PlayHeader />
   <PinBoard />
-  <Crossword />
 </Base>

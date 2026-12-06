@@ -15,7 +15,7 @@ const id = slugify(md.title); // 'meditation'
 const w = stagingOf(md.img).cap ?? facts(md.img).w; // 200 (media-staging cap for this 512px file)
 ---
 <article class="love love--still" id={id} aria-labelledby={`${id}-h`} data-still>
-  <LoveTitle n={3} id={id} title={md.title} />
+  <LoveTitle id={id} title={md.title} />
   <div class="still">
     <div class="still__img" style={`--_w: ${w}px`}><Plate layers={[md.img]} alt={alt(fileOf(md.img))} frame="bare" /></div>
     <p class="still__p" data-v set:html={md.text} />

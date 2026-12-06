@@ -13,10 +13,11 @@
  * Each phone is clipped to its device silhouette (media-staging `outline`); nothing else of her GIFs is touched.
  */
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
+import { stripHtml } from '../../lib/text';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
-import { STAGES } from '../../data/sheets';
+import { STAGES } from '../../data/cases';
 import { alt } from '../../data/alt';
 import Plate from './Plate.astro';
 import MediaControls from './MediaControls.astro';
@@ -32,6 +33,8 @@ const dark = hex ? (() => { const n = parseInt(hex, 16); const [r, g, b] = [n >>
 const widest = Math.max(...blocks.map((b) => facts(b.media[0]).aspect));
 const first = blocks[0].media[0];
 const firstSecs = stagingOf(first).gif?.secs ?? 10;
+// each step's enlarge label (SPEC-V2 §6.1): her step title as context (the figure numbers are gone)
+const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stripHtml(b.title) : ctxs[i].context }, { capId: b.title ? `${ctxs[i].id}-t` : undefined }));
 ---
 <div class:list={['blk', 'blk--run', 'is-wide', 'wkp', { 'wkp--dark': dark }]} data-block="run" data-renderer="phone" data-plan="keep" style={`--_w: ${Math.round(widest * 10000) / 10000}`}>
   <div class="blk__main wkp__grid" data-walk>
@@ -51,9 +54,8 @@ const firstSecs = stagingOf(first).gif?.secs ?? 10;
             </div>
             <figure class="wkp__fig">
               <div class="wkp__panel">
-                <Plate layers={[mm]} alt={alt(fileOf(mm))} fig={ctx.fig ? { no: ctx.fig, capId: titleId } : undefined} describedBy={textId} />
+                <Plate layers={[mm]} alt={alt(fileOf(mm))} enlarge={enl[i]} describedBy={textId} />
               </div>
-              {ctx.fig && <figcaption class="wkp__no" data-chrome>{ctx.fig}</figcaption>}
             </figure>
           </li>
         );
@@ -68,8 +70,7 @@ const firstSecs = stagingOf(first).gif?.secs ?? 10;
       </div>
       <div class="wkp__below">
         <MediaControls part="progress" variant="below" secs={firstSecs} />
-        <MediaControls variant="below" fig={ctxs[0]?.fig} enlarge={!!ctxs[0]?.fig} />
-        <p class="wkp__no" data-walk-fig data-chrome aria-live="off">{ctxs[0]?.fig}</p>
+        <MediaControls variant="below" label={enl[0]?.label} enlarge={!!enl[0]} />
       </div>
     </div>
   </div>

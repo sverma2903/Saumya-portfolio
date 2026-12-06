@@ -1,119 +1,82 @@
 ---
 /**
- * Chapter · WP5. One level of the case (SPEC §5.2.3): <section id={her section id}> with its legacy anchors, the
- * section mark (bubbles 02 / A-101, the dash-dot cut line, her label as h2, LEVEL 02 · +00:36 · ≈ 2 MIN), then her
- * blocks — single blocks through <Block>, feature runs through <FeatureRun> (lib/features.ts groups), and every run
- * of consecutive Plan-view omissions coalesced into one counted break line (<OmitRun>, SM5c).
+ * Chapter · v2 WP0 M2 (SPEC-V2 §5.2; WP3 owns). One full-width <section class="chapter" id={her section id}> per
+ * section of hers: its legacy anchors, her label as the h2 (15 px Inter 500 ink-2; visually hidden when it repeats her
+ * first `h`), then her blocks — single blocks through <Block>, feature runs through <FeatureRun> (lib/features.ts).
  *
- * A chapter is its OWN grid with the same tracks as .case-body (text | gap | notes), not a subgrid: content-visibility
- * applies layout containment, and an element with layout containment cannot be a subgrid (P0-NOTES §7.1). Blocks
- * inside stay subgrid rows of the chapter, so notes still align beside their block. Below 1280 the chapter keeps a
- * grid too: the text column is held at the reading measure and wide blocks take the whole column.
- * Chapters after the first skip rendering off-screen (content-visibility: auto; find-in-page and anchors still work).
+ * The chapter is a content grid, so every track shares one centre line (§5.2): prose, stats, callouts and CTAs sit in
+ * the measure (700), media and cards in the figure column (880, `is-figure`), and whatever resolveWide() promotes on
+ * the wide track (1120, `is-wide`). Space only — no rules, numbers, bubbles or minutes. Chapters after the first skip
+ * rendering off-screen (content-visibility: auto), sized by data/chapter-heights.json (WP3 regenerates it).
  */
 import type { CaseStudy } from '../../lib/blocks';
 import type { ChapterCtx } from '../../lib/blocks-ctx';
-import type { SectionReading } from '../../lib/reading';
-import { omitLabel } from '../../lib/planview';
+import { stripHtml } from '../../lib/text';
 import Block from '../blocks/Block.astro';
 import FeatureRun from '../blocks/FeatureRun.astro';
-import SectionMark from './SectionMark.astro';
-import OmitRun from './OmitRun.astro';
 import LegacyAnchors from './LegacyAnchors.astro';
 import heights from '../../data/chapter-heights.json';
-interface Props { cs: CaseStudy; chapter: ChapterCtx; level: SectionReading; sheetNo: string }
-const { cs, chapter, level, sheetNo } = Astro.props;
-/** polish r1: the chapter's measured height per grid range and view (tools/chapter-heights.mjs), as the placeholder
- *  size of an off-screen chapter (contain-intrinsic-size below), so a first visit's page is (about) its real height */
+interface Props { cs: CaseStudy; chapter: ChapterCtx }
+const { cs, chapter } = Astro.props;
 const hs = (heights as Record<string, Record<string, Record<string, number>> | string>)[cs.slug];
 const h = typeof hs === 'object' ? hs[chapter.section.id] : undefined;
-const cis = h ? Object.entries(h).map(([k, px]) => `--cis-${k}: ${px}px`).join('; ') : undefined;
-const { section, ctxs, plan, groups } = chapter;
-type Item = { kind: 'block'; i: number } | { kind: 'run'; renderer: 'phone' | 'player'; indices: number[] } | { kind: 'omit'; indices: number[] };
-const items: Item[] = [];
-for (const g of groups) {
-  if (g.kind === 'run') { items.push({ kind: 'run', renderer: g.renderer, indices: g.indices }); continue; }
-  const last = items[items.length - 1];
-  if (plan[g.index].mode === 'omit') {
-    if (last && last.kind === 'omit') last.indices.push(g.index);
-    else items.push({ kind: 'omit', indices: [g.index] });
-  } else items.push({ kind: 'block', i: g.index });
-}
-const counted = (indices: number[]) => indices.some((i) => Object.values(plan[i].omitted ?? {}).some((n) => (n ?? 0) > 0));
+const cis = h ? (['xl', 'l', 'm', 's'] as const).filter((k) => h[k]).map((k) => `--cis-${k}: ${h[k]}px`).join('; ') : undefined;
+const { section, ctxs, groups } = chapter;
+const firstH = section.blocks.find((b) => b.t === 'h');
+const hidden = !!firstH && firstH.t === 'h' && stripHtml(firstH.text) === stripHtml(section.label);
 ---
 <section id={section.id} class="chapter" aria-labelledby={`${section.id}-h`} data-chapter={chapter.index} style={cis}>
   <LegacyAnchors slug={cs.slug} sectionId={section.id} />
-  <SectionMark index={chapter.index} id={section.id} label={section.label} sheet={sheetNo} elev={level.elev} minutes={level.minutes} />
-  {items.map((it, k) =>
-    it.kind === 'block' ? (
-      <Block block={section.blocks[it.i]} ctx={ctxs[it.i]} />
-    ) : it.kind === 'run' ? (
-      <FeatureRun blocks={it.indices.map((i) => section.blocks[i]) as never} ctxs={it.indices.map((i) => ctxs[i])} renderer={it.renderer} />
-    ) : (
-      <OmitRun id={`${section.id}-omit-${k}`} label={counted(it.indices) ? omitLabel(it.indices.map((i) => plan[i])) : null}>
-        {it.indices.map((i) => <Block block={section.blocks[i]} ctx={ctxs[i]} />)}
-      </OmitRun>
-    ),
+  <h2 id={`${section.id}-h`} class:list={['chapter__label', 'label', { vh: hidden }]} tabindex="-1" data-v>{section.label}</h2>
+  {groups.map((g) =>
+    g.kind === 'run'
+      ? <FeatureRun blocks={g.indices.map((i) => section.blocks[i]) as never} ctxs={g.indices.map((i) => ctxs[i])} renderer={g.renderer} />
+      : <Block block={section.blocks[g.index]} ctx={ctxs[g.index]} />,
   )}
 </section>
 
 <style>
-  /* The chapter's box runs from the gutter beside the rail to the page edge, so everything a block hangs into the
-     gutter (leaders, keynote tags, the citation bracket) or bleeds to the edge stays inside it: content-visibility
-     paint-contains the box and would clip it otherwise. Its tracks repeat .case-body's (the side margin via cqi,
-     .case-body being the size container), so text and notes sit exactly on the page grid. */
   .chapter {
     position: relative;
-    grid-column: gutter-start / full-end;
     display: grid;
     grid-template-columns:
-      [gutter-start] minmax(var(--gap), 1fr)
-      [text-start] minmax(0, var(--measure)) [text-end] minmax(var(--gap), 1fr)
-      [notes-start] var(--notes) [notes-end]
-      max(var(--m), calc((100cqi - var(--maxw)) / 2 + var(--m))) [full-end];
+      [full-start] minmax(var(--gutter), 1fr)
+      [wide-start] minmax(0, calc((var(--wrap) - var(--figure)) / 2))
+      [figure-start] minmax(0, calc((var(--figure) - var(--measure)) / 2))
+      [measure-start] min(var(--measure), 100% - 2 * var(--gutter)) [measure-end]
+      minmax(0, calc((var(--figure) - var(--measure)) / 2)) [figure-end]
+      minmax(0, calc((var(--wrap) - var(--figure)) / 2)) [wide-end]
+      minmax(var(--gutter), 1fr) [full-end];
     align-content: start;
-    margin-block-start: var(--space-chapter);
-    /* anchors (#empathize, legacy aliases, J/K) land with the section mark a breath below the bar */
-    scroll-margin-block-start: var(--s-5);
-    /* belt and braces for engines that honour it: nothing a block draws just outside the box is clipped */
-    overflow-clip-margin: var(--s-7);
+    margin-block-start: var(--s-10);
   }
-  /* the placeholder of a chapter not yet rendered: its measured height for this grid range and view (--cis-*, set on the
-     element from data/chapter-heights.json); `auto` = once rendered, its real height is remembered */
+  .chapter:first-of-type { margin-block-start: var(--s-9); }
+  .chapter > :global(*) { grid-column: measure; min-inline-size: 0; }
+  .chapter > :global(.is-figure) { grid-column: figure; }
+  .chapter > :global(.is-wide) { grid-column: wide; }
+  .chapter > :global(.legacy-anchor) { grid-column: auto; }
+
+  /* rhythm (§6), sibling-based: grid items keep their own margins, so only margin-block-start is set */
+  .chapter > :global(* + *) { margin-block-start: var(--s-5); }
+  .chapter > :global(.chapter__label) { margin-block-start: 0; }
+  .chapter > :global(.blk--h) { margin-block-start: var(--s-9); }
+  .chapter > :global(:is(.chapter__label, .blk--callout) + .blk--h) { margin-block-start: var(--s-8); }
+  .chapter > :global(.chapter__label.vh + .blk--h) { margin-block-start: 0; }
+  .chapter > :global(.blk--h + *) { margin-block-start: var(--s-4); }
+  .chapter > :global(.blk--h3) { margin-block-start: var(--s-8); }
+  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats, .blk--run)),
+  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats, .blk--run) + *) { margin-block-start: var(--s-7); }
+  .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-9); }
+
   .chapter:not(:first-of-type) { content-visibility: auto; contain-intrinsic-size: auto var(--_cis, 1400px); }
   .chapter { --_cis: var(--cis-xl); }
-  :global(html[data-view='plan']) .chapter { --_cis: var(--cis-pxl); }
-  @media (max-width: 1279.98px) {
-    .chapter { --_cis: var(--cis-l); }
-    :global(html[data-view='plan']) .chapter { --_cis: var(--cis-pl); }
-  }
-  @media (max-width: 1023.98px) {
-    .chapter { --_cis: var(--cis-m); }
-    :global(html[data-view='plan']) .chapter { --_cis: var(--cis-pm); }
-  }
-  @media (max-width: 767.98px) {
-    .chapter { --_cis: var(--cis-s); }
-    :global(html[data-view='plan']) .chapter { --_cis: var(--cis-ps); }
-  }
-  /* while a citation or J/K lands (cite.ts), every chapter renders, so the target's real position is known before the
-     page moves and the chapters in between keep their true (remembered) height afterwards */
-  :global(html[data-landing]) .chapter { content-visibility: visible; }
-  /* 1024–1279 and below: one text column held at the reading measure; wide blocks (figures, schedules, runs,
-     section marks) take the whole column; notes fold under their block (base.css) */
-  @media (max-width: 1279.98px) {
-    .chapter {
-      grid-template-columns: [gutter-start] var(--gap) [text-start] minmax(0, var(--measure)) [text-end] minmax(0, 1fr) [notes-start notes-end] var(--m) [full-end];
-    }
-    .chapter > :global(.blk.is-wide),
-    .chapter > :global(.omit-run > .omit-run__body > .blk.is-wide) { grid-column: text-start / notes-end; }
-  }
-  @media (max-width: 1023.98px) {
-    .chapter {
-      grid-column: full-start / full-end;
-      grid-template-columns: [full-start] var(--m) [gutter-start text-start] minmax(0, var(--measure)) [text-end] minmax(0, 1fr) [notes-start notes-end] var(--m) [full-end];
-    }
-  }
-  @media (max-width: 767.98px) {
-    .chapter { margin-block-start: var(--s-9); scroll-margin-block-start: var(--s-3); }
+  @media (max-width: 1279.98px) { .chapter { --_cis: var(--cis-l); } }
+  @media (max-width: 960px) { .chapter { --_cis: var(--cis-m); } }
+  @media (max-width: 639.98px) {
+    .chapter { --_cis: var(--cis-s); margin-block-start: var(--s-8); }
+    .chapter:first-of-type { margin-block-start: var(--s-8); }
+    .chapter > :global(.blk--h) { margin-block-start: 72px; }
+    .chapter > :global(.blk--h3) { margin-block-start: var(--s-7); }
+    .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-8); }
   }
 </style>

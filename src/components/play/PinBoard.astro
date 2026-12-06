@@ -12,7 +12,7 @@
 import { play } from '../../content/site';
 import PinItem from './PinItem.astro';
 ---
-<div class="board shell">
+<div class="board wrap">
   <span id="projects" class="board__alias" aria-hidden="true"></span>
   <ul class="board__list" role="list">
     {play.items.map((it, i) => <PinItem item={it} n={i + 1} />)}

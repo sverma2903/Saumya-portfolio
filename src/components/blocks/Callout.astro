@@ -1,59 +1,26 @@
 ---
 /**
- * Callout · WP4a (SPEC §6.2 `callout`, SM6b). title === 'Update' → the Revision cloud. Otherwise a General note: a
- * --lw-border ink box, her title in --fs-label-lg rust, her lede in Newsreader 420 at ≈ 20px (ink), her html in
- * --fs-body (ink-2). role="note", named by her title. Plan view: keep.
+ * Callout · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). The note: <aside class="note"> on --tint, named by her title. Her title
+ * (13 px Inter 600 rust-deep), her lede (18 px Inter 500 ink) and her html (15 px ink-2). No border, cloud, bar or icon.
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
-import RevisionCloud from './RevisionCloud.astro';
+import { stripHtml } from '../../lib/text';
 interface Props { block: Extract<Block, { t: 'callout' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
-const tid = `${ctx.id}-title`;
 ---
-{block.title === 'Update' ? (
-  <RevisionCloud block={block} ctx={ctx} />
-) : (
-  <div {...blkAttrs('callout', ctx, 'note')}>
-    <div class="blk__main callout" role="note" aria-labelledby={tid}>
-      <p class="callout__t" id={tid} data-v>{block.title}</p>
-      <p class="callout__lede" data-v set:html={rich(block.lede)} />
-      <p class="callout__html" data-v set:html={rich(block.html)} />
-    </div>
-  </div>
-)}
+<div {...blkAttrs('callout', ctx)}>
+  <aside class="note" aria-label={stripHtml(block.title)}>
+    <p class="note__t" data-v>{block.title}</p>
+    <p class="note__lede" data-v set:html={rich(block.lede)} />
+    <p class="note__html" data-v set:html={rich(block.html)} />
+  </aside>
+</div>
 <style>
-  .callout {
-    padding: var(--s-4) var(--s-5) var(--s-5);
-    border: var(--lw-border) solid var(--ink);
-    background: var(--sheet);
-  }
-  .callout__t {
-    font-family: var(--font-sans);
-    font-size: var(--fs-label-lg);
-    font-weight: var(--wt-label-lg);
-    line-height: var(--lh-label-lg);
-    letter-spacing: var(--tr-label-lg);
-    font-variation-settings: var(--wdth-label);
-    text-transform: uppercase;
-    color: var(--rust);
-  }
-  .callout__lede {
-    margin-block-start: var(--s-2);
-    font-family: var(--font-serif);
-    font-size: var(--fs-body);
-    font-weight: var(--wt-index);
-    line-height: var(--lh-lede);
-    color: var(--ink);
-    text-wrap: pretty;
-  }
-  .callout__html {
-    margin-block-start: var(--s-2);
-    font-family: var(--font-serif);
-    font-size: var(--fs-body);
-    line-height: var(--lh-body);
-    color: var(--ink-2);
-    text-wrap: pretty;
-  }
+  .note { display: grid; gap: var(--s-2); padding: 26px 30px; border-radius: var(--r); background: var(--tint); }
+  .note__t { font-size: var(--fs-label); font-weight: var(--w-head); line-height: 1.3; color: var(--rust-deep); }
+  .note__lede { font-size: 1.125rem; font-weight: var(--w-ui); line-height: 1.45; color: var(--ink); }
+  .note__html { font-size: var(--fs-small); line-height: 1.55; color: var(--ink-2); }
+  @media (max-width: 639.98px) { .note { padding: 22px; } }
 </style>

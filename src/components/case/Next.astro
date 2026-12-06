@@ -1,0 +1,27 @@
+---
+/**
+ * Next · v2 WP0 M2 stub (SPEC-V2 §5.2; WP3 builds it out with the next case's card media). The way on from a case:
+ * "Next" (chrome), her next case's title as the link, and her line for it. Next = nextCase (her order, cycling); the
+ * title and line come from data/cases.ts. Hook: [data-next].
+ */
+import { caseEntry, nextCase } from '../../data/cases';
+import { ui } from '../../data/ui';
+import { keepCompounds } from '../../lib/typeset';
+import type { CaseSlug } from '../../lib/verbatim';
+interface Props { slug: CaseSlug }
+const { slug } = Astro.props;
+const next = caseEntry(nextCase(slug));
+---
+<section class="next wide-col" data-next aria-labelledby="next-h">
+  <p class="eyebrow next__eyebrow">{ui.case.next}</p>
+  <h2 class="h2 next__title" id="next-h"><a class="next__link" href={next.href} data-v set:html={keepCompounds(next.title.text)} /></h2>
+  <p class="next__line body" data-v>{next.line.text}</p>
+</section>
+<style>
+  .next { margin-block-start: var(--s-10); display: grid; gap: var(--s-3); justify-items: start; }
+  .next__eyebrow { letter-spacing: 0; }
+  .next__title :global(.nobr) { white-space: nowrap; }
+  .next__link { color: var(--ink); text-decoration: none; }
+  .next__link:hover { text-decoration: underline 1px; text-underline-offset: .18em; text-decoration-color: rgb(18 18 18 / .35); color: var(--ink); }
+  .next__line { max-inline-size: 34em; }
+</style>

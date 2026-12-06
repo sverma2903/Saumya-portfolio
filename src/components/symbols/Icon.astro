@@ -6,13 +6,13 @@
  *
  * v2 set: arrow-right · arrow-left · arrow-down · arrow-up-right · play · pause · sound-on · sound-off · close ·
  *         chevron-left · chevron-right
- * LEGACY: v1 drawings still referenced by v1 components until their owners rewrite or delete them (WP0 M2: approx,
- *         ellipsis, return, drag; WP4: enlarge, restart, fit, plus, minus). Do not use them in new code.
+ * LEGACY: v1 drawings still referenced by the v1 media system until WP4 rewrites it (enlarge, restart, fit, plus,
+ *         minus). Do not use them in new code.
  */
 export type IconName =
   | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'arrow-up-right'
   | 'play' | 'pause' | 'sound-on' | 'sound-off' | 'close' | 'chevron-left' | 'chevron-right';
-type LegacyIconName = 'approx' | 'ellipsis' | 'return' | 'drag' | 'enlarge' | 'restart' | 'fit' | 'plus' | 'minus';
+type LegacyIconName = 'enlarge' | 'restart' | 'fit' | 'plus' | 'minus';
 interface Props {
   name: IconName | LegacyIconName;
   /** px; default 0.78em */
@@ -34,10 +34,6 @@ const P: Record<IconName | LegacyIconName, { d: string; fill?: boolean }> = {
   'chevron-left': { d: 'M15 4.5 7.5 12l7.5 7.5' },
   'chevron-right': { d: 'M9 4.5l7.5 7.5L9 19.5' },
   // LEGACY (see the header)
-  approx: { d: 'M4.5 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0M4.5 15c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0' },
-  ellipsis: { d: 'M4.3 12a1.45 1.45 0 1 0 2.9 0 1.45 1.45 0 1 0-2.9 0zM10.55 12a1.45 1.45 0 1 0 2.9 0 1.45 1.45 0 1 0-2.9 0zM16.8 12a1.45 1.45 0 1 0 2.9 0 1.45 1.45 0 1 0-2.9 0z', fill: true },
-  return: { d: 'M6 3.5V12a4 4 0 0 0 4 4h10.5M15.5 11l5 5-5 5' },
-  drag: { d: 'M3.5 12h17M7.5 8l-4 4 4 4M16.5 8l4 4-4 4' },
   enlarge: { d: 'M14 3.5h6.5V10M20.5 3.5 13 11M10 20.5H3.5V14M3.5 20.5 11 13' },
   restart: { d: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 3.5v3.7h3.7' },
   fit: { d: 'M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15' },

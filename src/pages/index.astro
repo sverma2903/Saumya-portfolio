@@ -1,21 +1,35 @@
 ---
 /**
- * / · Sheet A-000 · OWNER: WP3 (composes; WP2 owns CoverSheet). P0 minimal: CoverSheet stub + DrawingIndex stub.
+ * / · v2 WP0 M2 stub (SPEC-V2 §5.1, §9 WP0 M2; WP2 builds the home). <Hero/> (WP1), then section#work with her Framer
+ * anchor #projects, her "Selected Projects ↓" (h2), and a plain list of her four selected projects — her title as the
+ * link, her line, her eyebrow · date — each with her card cover and logo (alt drafts), unstyled. Then her two further
+ * projects (Orbit, Educademy) with their Play titles, her line, Context · Timeline and thumbnails, in a list named "More
+ * projects" for assistive tech. Every string of hers is [data-v]; every string is from data/cases.ts or content/site.ts.
+ * A GIF cover is a managed <Plate> (its poster, a Pause button, nothing loaded until it nears the viewport), never a
+ * looping <img>.
  */
 import Base from '../layouts/Base.astro';
-import CoverSheet from '../components/home/CoverSheet.astro';
-import DrawingIndex from '../components/home/DrawingIndex.astro';
-import { home } from '../content/site';
+import Hero from '../components/hero/Hero.astro';
+import Plate from '../components/media/Plate.astro';
+import { home, labels } from '../content/site';
+import { caseEntries } from '../data/cases';
+import { ui } from '../data/ui';
+import { alt } from '../data/alt';
 import { ogImageAlt, ogImagePath, personLd, websiteLd } from '../lib/seo';
-import { chrome } from '../data/chrome';
+import { fileOf, srcOf } from '../lib/staging';
 import { stripHtml } from '../lib/text';
+import { kindOf } from '../components/media/media-lib';
+import type { Media } from '../lib/blocks';
 import type { PageMeta } from '../lib/page';
 
 const page: PageMeta = { kind: 'home' };
 const description = stripHtml(home.headline);
+const selected = caseEntries.filter((e) => e.group === 'selected');
+const further = caseEntries.filter((e) => e.group === 'further');
+const img = (m: Media) => ({ src: srcOf(fileOf(m)), width: m.w, height: m.h, alt: alt(fileOf(m)) });
 ---
 <Base
-  title={`${chrome.p0.person} — ${chrome.p0.jobTitle}`}
+  title={`${ui.site.person} — ${ui.site.jobTitle}`}
   description={description}
   page={page}
   canonicalPath="/"
@@ -23,6 +37,45 @@ const description = stripHtml(home.headline);
   ogImageAlt={ogImageAlt('index')}
   jsonLd={[personLd(), websiteLd()]}
 >
-  <CoverSheet />
-  <DrawingIndex />
+  <Hero />
+  <section id="work" class="work wrap" aria-labelledby="work-h">
+    <span id="projects" data-alias-of="work"></span>
+    <h2 id="work-h" class="label" data-v>{labels.selected}</h2>
+    <ul class="work__list" role="list">
+      {selected.map((e) => (
+        <li class="work__item">
+          {e.card && (kindOf(e.card.cover) === 'gif'
+            ? <Plate layers={[e.card.cover]} alt={alt(fileOf(e.card.cover))} frame="bare" enlarge={false} class="work__cover" />
+            : <img class="work__cover" {...img(e.card.cover)} loading="lazy" decoding="async" />)}
+          {e.card && <img class="work__logo" {...img(e.card.logo)} loading="lazy" decoding="async" />}
+          <h3 class="title"><a href={e.href} data-v>{e.title.text}</a></h3>
+          <p class="body" data-v>{e.line.text}</p>
+          <p class="work__meta">{e.tags.map((t, i) => <>{i > 0 && <span data-chrome aria-hidden="true"> · </span>}<span data-v>{t.text}</span></>)}</p>
+        </li>
+      ))}
+    </ul>
+    <ul class="work__list work__list--more" role="list" aria-label={ui.home.more}>
+      {further.map((e) => (
+        <li class="work__item">
+          {e.mini?.layers.map((l) => <img class="work__thumb" {...img(l)} loading="lazy" decoding="async" />)}
+          <h3 class="title"><a href={e.href} data-v>{e.title.text}</a></h3>
+          <p class="body" data-v>{e.line.text}</p>
+          <p class="work__meta">{e.tags.map((t, i) => <>{i > 0 && <span data-chrome aria-hidden="true"> · </span>}<span data-v>{t.text}</span></>)}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
 </Base>
+<style>
+  .work { padding-block-start: var(--s-6); }
+  .work__list { margin: var(--s-6) 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-9) var(--s-7); }
+  .work__list--more { margin-block-start: var(--s-10); }
+  .work__item { display: grid; align-content: start; gap: var(--s-3); min-inline-size: 0; }
+  .work__item :global(.work__cover) { inline-size: 100%; block-size: auto; border-radius: var(--r); }
+  .work__logo { block-size: 28px; inline-size: auto; max-inline-size: 60%; object-fit: contain; object-position: left; margin-block-start: var(--s-3); }
+  .work__thumb { inline-size: 184px; block-size: auto; border-radius: var(--r-sm); }
+  .work__item a { color: var(--ink); text-decoration: none; }
+  .work__item a:hover { text-decoration: underline 1px; text-underline-offset: .18em; }
+  .work__meta { font-size: var(--fs-label); font-weight: var(--w-ui); color: var(--ink-3); }
+  @media (max-width: 960px) { .work__list { grid-template-columns: minmax(0, 1fr); gap: var(--s-8); } }
+</style>

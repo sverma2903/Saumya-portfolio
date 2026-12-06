@@ -14,16 +14,18 @@
  *   C-100  her Play headline + sub-line · ExpressLanes, scaled inside its #f2f2f2 stage so only that uniform margin is
  *          cut (the §6.4 exception Play already uses; the laptop's measured bounding box stays whole)
  * No photos of minors: Educademy uses its phone cover.
+ *
+ * v2 WP0 M2: compile fixes only (WP6 rewrites this page to the white composition, SPEC-V2 §4.4, §9 WP6): the site plan
+ * (SitePlanFallback), the bubble, the sheet numbers and the v1 data modules are gone. Home shows her headline and
+ * sub-line alone; the words come from content/site.ts, data/cases.ts and data/ui.
  */
 import { Font } from 'astro:assets';
 import '../../styles/tokens.css';
 import '../../styles/base.css';
-import SitePlanFallback from '../../components/home/SitePlanFallback.astro';
 import Mark from '../../components/symbols/Mark.astro';
-import Bubble from '../../components/symbols/Bubble.astro';
 import { about, cases, home, play } from '../../content/site';
-import { COVERS, STAGES, deckOf, sheetBySlug, sheets } from '../../data/sheets';
-import { chrome } from '../../data/chrome';
+import { COVERS, deckOf } from '../../data/cases';
+import { ui } from '../../data/ui';
 import { layerBox, boxStyle } from '../../components/home/plate-box';
 import { LAPTOP_BBOX } from '../../components/play/board';
 import { facts, srcOf, stagingOf } from '../../lib/staging';
@@ -39,7 +41,7 @@ export function getStaticPaths() {
 }
 
 const page = Astro.params.page as OgPage;
-const o = chrome.wp7.og;
+const domain = new URL(Astro.site ?? 'https://www.saumya-verma.com').host.replace(/^www\./, '');
 const TITLE_PHRASES: Record<string, readonly string[]> = {
   cloudflare: ['Cloudflare R2', 'Object Storage'],
   pff: ['approval chain', 'federally funded', 'emergency spending'],
@@ -48,7 +50,6 @@ const TITLE_PHRASES: Record<string, readonly string[]> = {
 };
 
 interface Layer { src: string; style: string; frame?: number }
-let sheet = '';
 let eyebrow = '';
 let titleHtml = '';
 let deckHtml = '';
@@ -57,25 +58,20 @@ let layers: Layer[] = [];
 let kind: 'case' | 'home' | 'about' | 'play' = 'case';
 if (page === 'index') {
   kind = 'home';
-  sheet = 'A-000';
-  eyebrow = chrome.wp1.titleBar.coverSheet;
   // as on the cover sheet (CoverSheet.astro): her compounds never break at their hyphen; text unchanged
   const nb = (html: string, w: string) => html.replace(w, `<span class="nobr">${w}</span>`);
   titleHtml = nb(nb(withoutOrnament(home.headline), 'AI-assisted'), '<em>product designer</em>');
   deckHtml = nb(home.sub, 'front-end');
 } else if (page === 'about') {
   kind = 'about';
-  sheet = 'B-100';
-  eyebrow = chrome.wp1.titleBar.about;
+  eyebrow = ui.site.aboutTitle;
   titleHtml = about.headline;
-  const plate = sheets.find((x) => x.no === 'B-100')?.plate;
   const f = facts(about.portrait.src.split('/').pop()!);
-  stage = STAGES.about;
-  layers = [{ src: f.src, style: boxStyle(layerBox(f.w / f.h, 1.6, plate?.layers[0].pad ?? 6)) }];
+  stage = 'var(--tint)';
+  layers = [{ src: f.src, style: boxStyle(layerBox(f.w / f.h, 1.6, 6)) }];
 } else if (page === 'fun') {
   kind = 'play';
-  sheet = 'C-100';
-  eyebrow = chrome.wp1.titleBar.play;
+  eyebrow = ui.site.playTitle;
   titleHtml = withoutOrnament(play.headline);
   deckHtml = play.sub;
   // ExpressLanes: scale so the laptop's measured bounding box fills 86% of the 16:10 plate's height, centred — only
@@ -96,9 +92,7 @@ if (page === 'index') {
 } else {
   const slug = page as CaseSlug;
   const cs = cases.find((c) => c.slug === slug)!;
-  const s = sheetBySlug(slug);
   const cover = COVERS[slug];
-  sheet = s.no;
   eyebrow = cs.eyebrow;
   titleHtml = keepPhrases(cs.title, TITLE_PHRASES[slug] ?? []);
   deckHtml = deckOf(slug).text;
@@ -116,7 +110,7 @@ if (page === 'index') {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=1200" />
     <meta name="robots" content="noindex" />
-    <title>OG · {page}</title>
+    <title>{`OG · ${page}`}</title>
     <link rel="icon" href="data:," />
     <Font cssVariable="--font-serif" />
     <Font cssVariable="--font-sans" />
@@ -125,14 +119,12 @@ if (page === 'index') {
     <main class="og">
       <div class="og__main">
         <div class="og__text" data-og-fit>
-          <p class="og__eyebrow t-label-lg"><span class="og__no">{sheet}</span><span class="og__sep" aria-hidden="true"></span><span>{eyebrow}</span></p>
+          {eyebrow && <p class="og__eyebrow t-label-lg"><span>{eyebrow}</span></p>}
           <h1 class="og__title" set:html={titleHtml} />
           {deckHtml && <p class="og__deck" set:html={deckHtml} />}
         </div>
         <figure class="og__fig">
-          {kind === 'home' ? (
-            <div class="og__plan"><SitePlanFallback /></div>
-          ) : (
+          {kind === 'home' ? null : (
             <div class="og__plate" style={`background: ${stage}`}>
               {layers.map((l) => (
                 l.frame != null
@@ -141,16 +133,12 @@ if (page === 'index') {
               ))}
             </div>
           )}
-          {kind === 'case' && (
-            <figcaption class="og__cap"><Bubble n="0" sheet={sheet} /><span class="t-label">{o.cover}</span></figcaption>
-          )}
         </figure>
       </div>
       <footer class="og__tb">
-        <span class="og__tb-c og__tb-c--brand"><Mark size={22} strokeWidth={1.25} /><span class="t-label-lg">{chrome.p0.person}</span></span>
-        <span class="og__tb-c t-label">{chrome.p0.jobTitle}</span>
-        <span class="og__tb-c"><span class="t-label">{o.sheetKey}</span><span class="og__tb-v">{sheet}</span></span>
-        <span class="og__tb-c og__tb-c--url"><span class="og__tb-v">{chrome.wp1.print.domain}</span></span>
+        <span class="og__tb-c og__tb-c--brand"><Mark size={22} strokeWidth={1.25} /><span class="t-label-lg">{ui.site.person}</span></span>
+        <span class="og__tb-c t-label">{ui.site.jobTitle}</span>
+        <span class="og__tb-c og__tb-c--url"><span class="og__tb-v">{domain}</span></span>
       </footer>
     </main>
     <script is:inline>

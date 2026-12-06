@@ -1,0 +1,28 @@
+---
+/**
+ * Hero · v2 WP0 M2 stub (SPEC-V2 §3.5, §8.3; WP1 builds the monolith). No props. It renders the final markup of her
+ * headline and sub-line — section.hero[data-hero], the h1 (her headline, her ✦ drawn by Ornament, "AI-assisted" kept
+ * whole) and the sub — with an empty stage. WP1 fills `.hero__stage` (canvas, FlatTiles, the press button) and styles it.
+ */
+import { home } from '../../content/site';
+import { rich } from '../../lib/rich';
+import { splitOrnament } from '../../lib/text';
+import Ornament from '../symbols/Ornament.astro';
+const head = splitOrnament(home.headline);
+// presentation only: her compound never breaks at its hyphen (textContent unchanged)
+const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assisted</span>');
+---
+<section class="hero" aria-labelledby="hero-h" data-hero>
+  <div class="wrap hero__copy">
+    <h1 class="display" id="hero-h" data-v><Fragment set:html={headline} />{head.ornament && <Fragment> <Ornament /></Fragment>}</h1>
+    <p class="hero__sub" data-v set:html={rich(home.sub)} />
+  </div>
+  <div class="hero__stage" data-hero-stage data-state="loading"></div>
+</section>
+<style>
+  .hero { padding-block: var(--s-9) var(--s-8); }
+  .hero__copy { display: grid; gap: var(--s-5); }
+  .hero h1 { max-inline-size: 11.2em; }
+  .hero h1 :global(mark:not(.orn)) { color: var(--rust); }
+  .hero__sub { max-inline-size: 34em; font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2); }
+</style>

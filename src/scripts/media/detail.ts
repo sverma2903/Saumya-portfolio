@@ -127,7 +127,8 @@ function fromPlate(plate: HTMLElement): Item {
     file: plate.dataset.file ?? '',
     fmt,
     size: plate.dataset.size ?? '',
-    fig: plate.dataset.figNo ?? '',
+    // v2 WP0 M2: no figure numbers; the heading is the plate's enlarge label (SPEC-V2 §6.1) until WP4's lightbox
+    fig: plate.querySelector('.plate__open[data-enlarge]')?.getAttribute('aria-label') ?? '',
     alt: (media?.getAttribute('alt') ?? media?.getAttribute('aria-label') ?? '') || '',
     cap: () => {
       if (capSrc) { const f = document.createDocumentFragment(); for (const n of capSrc.childNodes) f.append(n.cloneNode(true)); return f; }
@@ -164,8 +165,8 @@ function fromForeign(el: Element): Item | null {
 
 function collect(el: Element): { list: Item[]; at: number } {
   const plate = el.closest<HTMLElement>('[data-plate]');
-  if (plate && plate.closest('main') && plate.dataset.figNo) {
-    const plates = [...document.querySelectorAll<HTMLElement>('main [data-plate][data-fig-no]')].filter((p) => p.querySelector('[data-fig]'));
+  if (plate && plate.closest('main') && plate.querySelector('.plate__open[data-enlarge]')) {
+    const plates = [...document.querySelectorAll<HTMLElement>('main [data-plate]')].filter((p) => p.querySelector('.plate__open[data-enlarge]'));
     const list = plates.map(fromPlate);
     const at = Math.max(0, plates.indexOf(plate));
     return { list, at };
@@ -493,7 +494,7 @@ dlg?.addEventListener('close', () => {
   const plate = items[idx]?.plate;
   items = [];
   const back = trigger && trigger.isConnected && trigger.getClientRects().length ? trigger
-    : plate?.querySelector<HTMLElement>('[data-mc-enlarge]') ?? plate?.querySelector<HTMLElement>('[data-fig]') ?? null;
+    : plate?.querySelector<HTMLElement>('[data-mc-enlarge]') ?? plate?.querySelector<HTMLElement>('.plate__open[data-enlarge]') ?? null;
   back?.focus({ preventScroll: true });
   trigger = null;
 });

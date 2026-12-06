@@ -39,11 +39,10 @@ function wire(grid: HTMLElement): void {
   const viewStyleOf = (i: number) => plates[i]?.querySelector<HTMLElement>('.plate__view')?.getAttribute('style') ?? '';
 
   function label(i: number) {
-    const fig = plates[i]?.dataset.figNo ?? '';
-    if (figLabel) figLabel.textContent = fig;
+    // v2 WP0 M2: no figure numbers; the stage's Enlarge takes the active step's enlarge label
+    if (figLabel) figLabel.textContent = '';
     const lbl = plates[i]?.querySelector<HTMLElement>('.plate__open')?.getAttribute('aria-label');
     if (enlarge && lbl) enlarge.setAttribute('aria-label', lbl);
-    stage.querySelector('[data-mc]')?.setAttribute('aria-label', fig);
     stage.style.setProperty('--_secs', secsOf(i));
   }
 

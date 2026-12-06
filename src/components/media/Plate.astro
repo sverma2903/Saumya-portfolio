@@ -4,33 +4,31 @@
  * complete one. Her files are shown byte-for-byte: a plate only FRAMES them (mats, bezels, a browser bar, a stage),
  * never filters, re-encodes, crops (beyond the documented §6.4 exceptions) or covers them at rest.
  *
- * interface PlateProps {
+ * Props (SPEC-V2 §8.4: WP0 M2 set the contract and every call site; WP4 implements it):
  *   layers: LayerMedia[];       // bottom → top (Orbit: backdrop, laptop); a layer may carry its own pad/fit
  *   stage?: string;             // CSS background (her stage)
  *   aspect?: number;            // box w/h; default = first layer's native aspect
- *   fit?: 'contain' | 'fill';   // 'fill' only for a layer whose native aspect == box aspect
+ *   fit?: 'contain' | 'fill' | 'cover' | 'shot';   // 'cover' and 'shot' exist only for her card fits (site.ts `fit`)
  *   pad?: number;               // % inset for contained layers (stage margin)
  *   frame?: Frame;              // default: media-staging.ts, else 'plate'
- *   vt?: string;                // view-transition-name (on the root)
- *   dims?: boolean;             // hover/focus dimension strings (covers only)
  *   priority?: 'high' | 'auto' | 'lazy';
- *   fig?: { no: string; caption?: string; capId?: string };  // the Enlarged-detail trigger + figure meta
  *   alt: string;                // data/alt.ts; '' only for decorative duplicates
- *   // WP4b additions (all optional; existing callers are unaffected)
- *   controls?: boolean;         // GIF/video controls (default on, except decorative bare plates: alt '' + no fig/dims)
+ *   controls?: boolean;         // GIF/video controls (default on)
  *   loop?: boolean;             // videos loop as ambient (default); the walkthrough player passes false
  *   managed?: boolean;          // false → the page-wide GIF/video managers leave it to its host (the walkthroughs)
- *   describedBy?: string;       // id of her adjacent text: the recording's text alternative (§7.1, 1.2.1)
- *   zoom?: 'deep' | 'soft';     // overrides the staging zoom (a media block's own `zoom: true` → 'deep': 1:1 emphasised)
+ *   describedBy?: string;       // id of her adjacent text: the recording's text alternative (1.2.1)
+ *   zoom?: 'deep' | 'soft';     // overrides the staging zoom (a media block's own `zoom: true` → 'deep')
  *   class?: string;
- * }
+ *   enlarge?: { label: string; caption?: string; capId?: string } | false;   // the lightbox trigger (§6.1 label)
+ *   still?: boolean;            // show the still; never renders controls; plays only via [data-hover-play] (WP4)
+ *   (removed in v2: vt, dims, fig)
  *
- * DOM (the hooks scripts/media/* and the Enlarged detail read):
- *   .plate[data-plate data-file data-kind data-state data-fig-no data-cap-id data-zoom data-native data-fmt data-size data-src-orig]
+ * DOM (the hooks scripts/media/* and the lightbox read; SPEC-V2 §8.4 stable hooks):
+ *   .plate[data-plate data-file data-kind data-state data-cap-id data-zoom data-native data-fmt data-size data-src-orig]
  *     [browser → .brw: bar (controls + loop hairline) + view window]
  *     .plate__mat          the frame surround: plate hairline · print border · "before" surround · device bezel
  *       .plate__view       the exact aspect box ([data-ph-host data-state]); stage colour; placeholder, media, poster canvas
- *       button.plate__open [data-fig] the Enlarged-detail trigger over the media
+ *       button.plate__open[data-enlarge][aria-label] the lightbox trigger over the media
  *     controls · hairline  outside the view (the hover overlay on bare/plain plates is the one exception, per §6.3)
  *   GIFs and videos never carry `src` in the HTML (except the page's LCP plate): the managers mount them from data-src.
  *   Each has a <noscript> twin with a real src.
@@ -38,17 +36,15 @@
 import type { Media } from '../../lib/blocks';
 import type { Frame } from '../../data/media-staging';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
-import { chrome, fill as fillTpl } from '../../data/chrome';
-import { stripHtml } from '../../lib/text';
+import { fill as fillTpl, ui } from '../../data/ui';
 import { rich } from '../../lib/rich';
 import FrameBrowser from './Frame.astro';
 import Placeholder from './Placeholder.astro';
 import MediaControls from './MediaControls.astro';
-import DimString from './DimString.astro';
 import Icon from '../symbols/Icon.astro';
 import { clock, containRect, enlargeable, factAttrs, kindOf, r4, wantsPlaceholder } from './media-lib';
 
-export type LayerMedia = Media & { pad?: number; fit?: 'contain' | 'fill' };
+export type LayerMedia = Media & { pad?: number; fit?: 'contain' | 'fill' | 'cover' };
 
 /** Frames that are a DEVICE around her screen (a bezel, or the clip that removes a baked white canvas). */
 const DEVICE_FRAMES: Frame[] = ['phone', 'phone-baked', 'phone-video', 'bezel-dark'];
@@ -62,13 +58,10 @@ interface Props {
   layers: LayerMedia[];
   stage?: string;
   aspect?: number;
-  fit?: 'contain' | 'fill';
+  fit?: 'contain' | 'fill' | 'cover' | 'shot';
   pad?: number;
   frame?: Frame;
-  vt?: string;
-  dims?: boolean;
   priority?: 'high' | 'auto' | 'lazy';
-  fig?: { no: string; caption?: string; capId?: string };
   alt: string;
   controls?: boolean;
   loop?: boolean;
@@ -76,11 +69,14 @@ interface Props {
   describedBy?: string;
   zoom?: 'deep' | 'soft';
   class?: string;
+  enlarge?: { label: string; caption?: string; capId?: string } | false;
+  still?: boolean;
 }
 const {
-  layers, stage, aspect, fit = 'contain', pad = 0, frame, vt, dims = false, priority = 'lazy', fig, alt,
-  loop = true, managed = true, describedBy, zoom, class: cls,
+  layers, stage, aspect, fit = 'contain', pad = 0, frame, priority = 'lazy', enlarge, alt,
+  loop = true, managed = true, describedBy, zoom, class: cls, still = false,
 } = Astro.props;
+const fig = enlarge || undefined;
 
 const first = layers[0];
 const top = layers[layers.length - 1];
@@ -104,13 +100,13 @@ const cap = !staged ? stTop.cap : undefined;
 const loading = priority === 'lazy' ? 'lazy' : 'eager';
 const canEnlarge = !!fig && enlargeable(top);
 // every GIF/video carries Pause (WCAG 2.2.2), decorative duplicates included; inside a link or button (a home card)
-// plates.ts removes the controls and the managers keep that media still instead (it never loops unstoppably)
-const controls = moving && (Astro.props.controls ?? true);
+// plates.ts removes the controls and the managers keep that media still instead (it never loops unstoppably).
+// A `still` plate never renders controls (it plays only via [data-hover-play], WP4).
+const controls = moving && !still && (Astro.props.controls ?? true);
 const ctlVariant: 'bar' | 'below' | 'overlay' = matFrame === 'browser' ? 'bar' : matFrame === 'phone-baked' ? 'below' : 'overlay';
 const secs = stTop.gif?.secs ?? stTop.video?.secs;
-const m = chrome.wp4b.media;
-const soundLabel = audio ? fillTpl(m.playSound, { t: clock(secs ?? 0) }) : '';
-// its drawn units ("Play", "0:48", "sound"): ▶ draws "Play"; "0:48 · sound" is the line under it (polish r1)
+const soundLabel = audio ? fillTpl(ui.media.playWithSound, { t: clock(secs ?? 0) }) : '';
+// the drawn units under ▶ (v1 split "Play · 0:48 · sound"); the v2 name is one phrase, so nothing is drawn under it
 const soundUnits = soundLabel ? soundLabel.split(' · ') : [];
 
 // ---- the view: the exact aspect box (staged: the stage box; natural: the file itself) ----
@@ -158,15 +154,12 @@ const devStyle = devInStage
 
 const rootStyle = [
   cap ? `max-inline-size: ${cap}px` : '',
-  vt ? `view-transition-name: ${vt}` : '',
   secs ? `--_secs: ${secs}s` : '',
 ].filter(Boolean).join('; ');
 
-// the Enlarge name is the figure number plus her caption when there is one — never the alt text, which the image
-// itself carries (alt drafts run to several sentences; a button name repeating them would be read out twice) (WP7)
-const enlargeLabel = fig
-  ? fillTpl(m.enlargeLabel, { fig: fig.no }) + (fig.caption ? `: ${stripHtml(fig.caption)}` : '')
-  : undefined;
+// the enlarge name (§6.1, built by the caller): her caption, or "Enlarge image, {context}" — never the alt text, which
+// the image itself carries (alt drafts run to several sentences; a button name repeating them would be read out twice)
+const enlargeLabel = fig ? fig.label : undefined;
 // the drafting X: heavy media only. A bare staged plate (a cover) never gets one: its stage IS its loading state;
 // transparent files never get one (it would show through them)
 const showPh = !(staged && matFrame === 'bare') && layers.some((l) => wantsPlaceholder(l));
@@ -181,15 +174,12 @@ const layerStyle = (layer: LayerMedia): string | undefined => {
   if (!staged || (devInStage && layer === top)) return undefined;
   const lp = layer.pad ?? pad;
   const lf = layer.fit ?? fit;
-  return `inset: ${lp}%; inline-size: ${100 - 2 * lp}%; block-size: ${100 - 2 * lp}%; object-fit: ${lf === 'fill' ? 'fill' : 'contain'}`;
+  // 'shot' (the Cloudflare card) is WP4's to draw; until then it is contained
+  return `inset: ${lp}%; inline-size: ${100 - 2 * lp}%; block-size: ${100 - 2 * lp}%; object-fit: ${lf === 'fill' ? 'fill' : lf === 'cover' ? 'cover' : 'contain'}`;
 };
 const topStyle = layerStyle(top);
-// the dimension strings measure the TOP layer's rendered box, in % of the view
-const dimRect = staged ? containRect(ft.aspect, viewAspect, top.pad ?? pad) : { l: 0, t: 0, w: 100, h: 100 };
 const lcpGif = priority === 'high' && kindOf(top) === 'gif';
 
-const Wrap = dims ? DimString : Fragment;
-const wrapProps = dims ? { part: 'wrap' as const } : {};
 const Win = matFrame === 'browser' ? FrameBrowser : Fragment;
 const Dev = devInStage ? 'span' : Fragment;
 const rootAttrs = {
@@ -198,16 +188,15 @@ const rootAttrs = {
   'data-kind': motionKind,
   'data-state': moving ? 'idle' : undefined,
   'data-managed': managed ? undefined : 'host',
-  'data-fig-no': fig?.no,
+  'data-still': still ? '' : undefined,
   'data-cap-id': fig?.capId,
   'data-zoom': zoom ?? stTop.zoom,
   ...factAttrs(ft),
 };
 ---
-<Wrap {...wrapProps}>
-  <div class:list={['plate', `plate--${matFrame}`, `plate--${motionKind}`, devInStage && `plate--dev-${device}`, { 'plate--staged': staged, 'plate--natural': !staged, 'plate--sound': audio }, cls]} style={rootStyle || undefined} {...rootAttrs}>
+<div class:list={['plate', `plate--${matFrame}`, `plate--${motionKind}`, devInStage && `plate--dev-${device}`, { 'plate--staged': staged, 'plate--natural': !staged, 'plate--sound': audio }, cls]} style={rootStyle || undefined} {...rootAttrs}>
     <Win>
-      {controls && ctlVariant === 'bar' && <MediaControls slot="tools" variant="bar" fig={fig?.no} enlarge={canEnlarge} audio={audio} />}
+      {controls && ctlVariant === 'bar' && <MediaControls slot="tools" variant="bar" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
       {controls && ctlVariant === 'bar' && secs && <MediaControls slot="progress" part="progress" variant="bar" secs={secs} />}
       <div class="plate__mat" style={matStyle}>
         <div class="plate__view" style={viewStyle} data-ph-host={devInStage ? undefined : ''} data-state={moving && !devInStage ? 'idle' : undefined}>
@@ -274,24 +263,22 @@ const rootAttrs = {
               </span>
             </button>
           )}
-          {dims && <DimString part="lines" rect={dimRect} w={ft.w} h={ft.h} />}
         </div>
-        {controls && ctlVariant === 'overlay' && <MediaControls variant="overlay" fig={fig?.no} enlarge={canEnlarge} audio={audio} />}
+        {controls && ctlVariant === 'overlay' && <MediaControls variant="overlay" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
         {canEnlarge && (
-          <button type="button" class="plate__open" data-fig data-js-only aria-label={enlargeLabel} tabindex={coverHidden ? '-1' : undefined} aria-hidden={coverHidden ? 'true' : undefined} data-cover-until-played={coverUntilPlayed ? '' : undefined}></button>
+          <button type="button" class="plate__open" data-enlarge data-js-only aria-label={enlargeLabel} tabindex={coverHidden ? '-1' : undefined} aria-hidden={coverHidden ? 'true' : undefined} data-cover-until-played={coverUntilPlayed ? '' : undefined}></button>
         )}
       </div>
     </Win>
     {controls && ctlVariant !== 'bar' && secs && <MediaControls part="progress" variant={ctlVariant} secs={secs} />}
-    {controls && ctlVariant === 'below' && <MediaControls variant="below" fig={fig?.no} enlarge={canEnlarge} audio={audio} />}
+    {controls && ctlVariant === 'below' && <MediaControls variant="below" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
     {fig?.caption && !fig.capId && <template data-cap set:html={rich(fig.caption)} />}
     {/* the module script renders where it is written (once per page): inside the root, so it never becomes a sibling
        that breaks the `+` spacing rules between blocks */}
     <script>
       import '../../scripts/media/plates';
     </script>
-  </div>
-</Wrap>
+</div>
 <style>
   .plate { position: relative; min-inline-size: 0; }
   .plate__view > :global(.ph.ph--save) { display: none; }

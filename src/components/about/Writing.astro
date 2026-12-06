@@ -22,7 +22,7 @@ const w = about.loves.writing;
 const id = slugify(w.title); // 'blog-writing'
 ---
 <article class="love" id={id} aria-labelledby={`${id}-h`}>
-  <LoveTitle n={2} id={id} title={w.title} />
+  <LoveTitle id={id} title={w.title} />
   <div class="love__body">
     <p class="love__p" data-v set:html={w.text} />
     <p class="love__p" data-v set:html={rich(w.published)} />

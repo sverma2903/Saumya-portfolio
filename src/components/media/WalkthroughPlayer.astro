@@ -15,12 +15,12 @@
  * Videos keep preload="none" until selected.
  */
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { fileOf } from '../../lib/staging';
 import { pad2 } from '../../lib/text';
 import { alt } from '../../data/alt';
-import { chrome } from '../../data/chrome';
+import { ui } from '../../data/ui';
 import Plate from './Plate.astro';
 
 interface Props { blocks: Extract<Block, { t: 'feature' }>[]; ctxs: BlockCtx[] }
@@ -29,7 +29,7 @@ const BOX = 2876 / 2046; // the common frame box (4 of the 5 files are 1.406–1
 ---
 <div class="blk blk--run is-wide wkpl" data-block="run" data-renderer="player" data-plan="keep">
   <div class="blk__main wkpl__grid" data-player style={`--n: ${blocks.length}`}>
-    <div class="wkpl__tabs" data-player-tabs data-label={chrome.wp4b.media.walkthrough}>
+    <div class="wkpl__tabs" data-player-tabs data-label={ui.media.v1.walkthrough}>
       {blocks.map((b, i) => {
         const ctx = { ...ctxs[i], inRun: true };
         return (
@@ -50,12 +50,11 @@ const BOX = 2876 / 2046; // the common frame box (4 of the 5 files are 1.406–1
             aspect={BOX}
             frame="browser"
             alt={alt(fileOf(mm))}
-            fig={ctx.fig ? { no: ctx.fig, capId: b.lede ? `${ctx.id}-x` : undefined } : undefined}
+            enlarge={enlargeOf(ctx, { capId: b.lede ? `${ctx.id}-x` : undefined, i, n: blocks.length })}
             managed={false}
             loop={false}
             describedBy={b.lede ? `${ctx.id}-x` : undefined}
           />
-          {ctx.fig && <p class="wkpl__no" data-chrome>{ctx.fig}</p>}
         </div>
       );
     })}

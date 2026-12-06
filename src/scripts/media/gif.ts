@@ -20,7 +20,7 @@
 import { observe, viewportMargin } from '../core/io';
 import { motionOK, saveData } from '../core/dom';
 import { on as onPref } from '../core/prefs';
-import { chrome } from '../../data/chrome';
+import { ui } from '../../data/ui';
 import { phNote, setState } from './state';
 import { isHeld, onHold } from './hold';
 import { frameStream, peek } from './bytes';
@@ -180,7 +180,7 @@ function showPaused(g: Gif): void {
   freeze(g.img, g.canvas);
   if (g.img.getAttribute('src')) g.img.removeAttribute('src');
   setState(g.plate, 'paused');
-  phNote(g.plate, hasPoster(g) || (g.canvas && !g.canvas.hidden) ? '' : chrome.wp4b.media.paused);
+  phNote(g.plate, hasPoster(g) || (g.canvas && !g.canvas.hidden) ? '' : ui.media.v1.paused);
   void posterPlate(g.plate);
 }
 
@@ -237,7 +237,7 @@ function evaluate(): void {
     else if (st === 'idle' || st === 'parked') {
       // Motion off / paused before it ever played: its poster, never the motion
       setState(g.plate, 'paused');
-      phNote(g.plate, hasPoster(g) ? '' : chrome.wp4b.media.paused);
+      phNote(g.plate, hasPoster(g) ? '' : ui.media.v1.paused);
       void posterPlate(g.plate);
     }
   }

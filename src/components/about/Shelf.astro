@@ -8,13 +8,13 @@
  *   · a CSS spine beside each cover (::before, 12px, shaded from the book's own colour: #a79483 · #6f9dac · #a07c5a,
  *     read from the covers in the media audit) and a page edge (::after) — both outside her pixels
  *   · the shelf board is drawn as a section: an ink line with a hatched cut below it
- *   · hover / focus lifts a book 4px with --shadow-lift; a click opens it in the Enlarged detail (FIG. 1.1–1.3)
+ *   · hover / focus lifts a book 4px with --shadow-lift; a click opens it in the lightbox (v2: named "Enlarge image, Historical Fiction (i of 3)")
  */
 import { about } from '../../content/site';
 import { alt } from '../../data/alt';
-import { chrome, fill } from '../../data/chrome';
+import { enlargeLabel } from '../../lib/blocks-ctx';
 import { facts, fileOf } from '../../lib/staging';
-import { slugify } from '../../lib/text';
+import { slugify, stripHtml } from '../../lib/text';
 import Plate from '../media/Plate.astro';
 import LoveTitle from './LoveTitle.astro';
 const f = about.loves.fiction;
@@ -25,18 +25,19 @@ const SPINE: Record<string, string> = {
   'ELriPrXDt52v8CseD2JrDCpM.jpg': '#6f9dac',
   'uWV8s87snrPxhjrBBSr2Y3boI.jpeg': '#a07c5a',
 };
-const books = f.books.map((b, i) => ({ b, file: fileOf(b), a: facts(b).aspect, no: fill(chrome.wp6.about.fig, { d: 1, n: i + 1 }).toUpperCase() }));
+// each cover opens in the lightbox, named by her love's title (SPEC-V2 §6.1): "Enlarge image, Historical Fiction (1 of 3)"
+const books = f.books.map((b, i) => ({ b, file: fileOf(b), a: facts(b).aspect, label: enlargeLabel({ context: stripHtml(f.title), i, n: f.books.length }) }));
 /** Σ of the covers' aspects: the height at which the row exactly fills a narrow column (see --_fit below) */
 const sumA = Math.round(books.reduce((t, { a }) => t + a, 0) * 1e5) / 1e5;
 ---
 <article class="love" id={id} aria-labelledby={`${id}-h`}>
-  <LoveTitle n={1} id={id} title={f.title} />
+  <LoveTitle id={id} title={f.title} />
   <p class="love__p" data-v set:html={f.text} />
   <div class="shelf" style={`--_sa: ${sumA}; --_gn: ${books.length - 1}`}>
     <ul class="shelf__row" role="list">
-      {books.map(({ b, file, a, no }) => (
+      {books.map(({ b, file, a, label }) => (
         <li class="book" style={`--a: ${a}; --_spine: ${SPINE[file] ?? 'var(--clay)'}`}>
-          <Plate layers={[b]} alt={alt(file)} frame="bare" fig={{ no }} class="book__cover" />
+          <Plate layers={[b]} alt={alt(file)} frame="bare" enlarge={{ label }} class="book__cover" />
         </li>
       ))}
     </ul>

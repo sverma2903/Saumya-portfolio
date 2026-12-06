@@ -15,4 +15,34 @@ export const media = {
   prev: 'Previous image',
   next: 'Next image',
   live: 'Image {i} of {n}',
+  /**
+   * INTERIM (WP0 M2 → WP4): the words of v1 media controls and lightbox parts that v2 removes (Restart, the strip's
+   * Enlarge button, the walkthrough group name, the "Paused" label, the lightbox's file facts, zoom and
+   * speed tools). They moved here from the retired data/chrome.ts so the v1 media system keeps working, unchanged,
+   * until WP4 rewrites it. WP4 deletes this block together with those parts.
+   */
+  v1: {
+    restart: 'Restart',
+    paused: 'Paused',
+    walkthrough: 'Walkthrough',
+    enlarge: 'Enlarge',
+    fileInfo: 'File info',
+    file: 'File',
+    native: 'Native',
+    size: 'Size',
+    zoom: 'Zoom',
+    fit: 'Fit',
+    oneToOne: '1:1',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    speed: 'Speed',
+    slow: '0.5×',
+    normal: '1×',
+    seek: 'Position',
+    esc: 'Esc',
+    details: 'Details',
+    count: '{i} / {n}',
+    px: '{w} × {h} px',
+    back: 'Back to {where}',
+  },
 };

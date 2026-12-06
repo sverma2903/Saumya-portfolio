@@ -15,7 +15,7 @@
 import { $$, motionOK, ready, saveData, slowLink } from '../core/dom';
 import { observe, viewportMargin } from '../core/io';
 import { on as onPref } from '../core/prefs';
-import { chrome } from '../../data/chrome';
+import { ui } from '../../data/ui';
 import { openDetail } from './plates';
 import { phNote, setState } from './state';
 import { freezePlate, pausePlate, posterPlate } from './gif';
@@ -76,7 +76,7 @@ function wire(root: HTMLElement): void {
     if (gifs[i]!.getAttribute('src')) { stop(i); return; }
     if (plates[i].dataset.state !== 'paused') {
       setState(plates[i], 'paused');
-      if (!plates[i].querySelector<HTMLCanvasElement>('canvas.plate__poster')?.dataset.pw) phNote(plates[i], chrome.wp4b.media.paused);
+      if (!plates[i].querySelector<HTMLCanvasElement>('canvas.plate__poster')?.dataset.pw) phNote(plates[i], ui.media.v1.paused);
     }
     void posterPlate(plates[i]);
   }

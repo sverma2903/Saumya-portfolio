@@ -1,129 +1,43 @@
 ---
 /**
- * Insights · WP4a (SPEC §6.2 `insights`, PFF Test): one row per insight within the wide area — her text in 7/12
- * (a keynote tag 01 — hanging in the gutter at ≥ 1600px, where it clears the Levels rail by ≥ 16px, inset beside her
- * title below that —, her title in Newsreader 440, her sub in italic ink-2, her items as a leader list) beside her
- * evidence crop in 5/12, on a plate (staging caps). The crops are ONE figure (FIG. c.n), lettered a b c; each opens in
- * Enlarged detail. Rows are ruled. Below 1024 a row stacks: her text, then the crop at full width (capped), because a
- * 5/12 crop of a UI screenshot is an unreadable thumbnail on a tablet.
- * Plan view: title + sub only (items and crops are .plan-hide).
+ * Insights · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). One row per insight: her text (title, sub, items as a list) beside her
+ * evidence image (enlargeable, named by her insight title); stacked below 961. No keynote tags, rules or letters.
  */
-import LeaderList from './LeaderList.astro';
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeLabel, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { fileOf } from '../../lib/staging';
-import { pad2 } from '../../lib/text';
 import { alt } from '../../data/alt';
 interface Props { block: Extract<Block, { t: 'insights' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
-let k = 0;
-const rows = block.items.map((it, i) => {
-  const letter = it.img ? (ctx.figLetters?.[k++] ?? '') : '';
-  return { it, i, fig: it.img && ctx.fig ? `${ctx.fig}${letter}` : undefined };
-});
 ---
 <div {...blkAttrs('insights', ctx)}>
-  <div class="blk__main">
-    <ol class="insights" role="list">
-      {rows.map(({ it, i, fig }) => (
-        <li class:list={['insight', { 'insight--img': !!it.img }]}>
-          <div class="insight__text">
-            <span class="insight__no" aria-hidden="true" data-chrome>{pad2(i + 1)}</span>
-            <Tag class="insight__t" data-v set:html={rich(it.title)} />
-            {it.sub && <p class="insight__sub" data-v set:html={rich(it.sub)} />}
-            <LeaderList items={it.items.map((x) => rich(x))} size="sm" class="insight__items plan-hide" />
+  <ol class="insights" role="list">
+    {block.items.map((it, i) => (
+      <li class:list={['insight', { 'insight--img': !!it.img }]}>
+        <div class="insight__text">
+          <Tag class="insight__t" id={`${ctx.id}-i${i}`} data-v set:html={rich(it.title)} />
+          {it.sub && <p class="insight__sub" data-v set:html={rich(it.sub)} />}
+          {it.items.length > 0 && <ul class="insight__items" role="list">{it.items.map((x) => <li data-v set:html={rich(x)} />)}</ul>}
+        </div>
+        {it.img && (
+          <div class="insight__fig">
+            <Plate layers={[it.img]} alt={alt(fileOf(it.img))} enlarge={{ label: enlargeLabel({ context: it.title }), capId: `${ctx.id}-i${i}` }} />
           </div>
-          {it.img && (
-            <figure class="insight__fig plan-hide">
-              <Plate layers={[it.img]} alt={alt(fileOf(it.img))} fig={fig ? { no: fig } : undefined} />
-              {fig && <figcaption class="insight__cap" data-chrome>{fig}</figcaption>}
-            </figure>
-          )}
-        </li>
-      ))}
-    </ol>
-  </div>
+        )}
+      </li>
+    ))}
+  </ol>
 </div>
 <style>
-  .insights { list-style: none; margin: 0; padding: 0; }
-  .insight {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    column-gap: var(--s-7);
-    align-items: start;
-    padding-block: var(--s-6);
-    border-block-start: var(--lw-object) solid var(--line-2);
-  }
-  .insight:first-child { padding-block-start: var(--s-5); }
-  .insight:last-child { border-block-end: var(--lw-object) solid var(--line-2); }
-  .insight__text { position: relative; min-inline-size: 0; }
-  .insight__no {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-start: calc(0.5 * var(--fs-lede-sm) * var(--lh-lede) - var(--s-3));   /* centred on her title's first line */
-    display: grid;
-    place-items: center;
-    inline-size: calc(var(--s-5) + var(--s-1));   /* 28 × 24, the keynote tag */
-    block-size: var(--s-5);
-    border: var(--lw-object) solid var(--ink);
-    background: var(--sheet);
-    font-family: var(--font-sans);
-    font-size: var(--fs-code);
-    font-weight: var(--wt-code);
-    line-height: 1;
-    letter-spacing: var(--tr-code);
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-  .insight__t, .insight__sub, .insight__text :global(.insight__items) { margin-inline-start: calc(var(--s-5) + var(--s-1) + var(--s-4)); }
-  .insight__t {
-    font-family: var(--font-serif);
-    font-size: var(--fs-lede-sm);
-    font-weight: var(--wt-h);
-    line-height: var(--lh-lede);
-    letter-spacing: var(--tr-index);
-    color: var(--ink);
-    text-wrap: balance;
-  }
-  .insight__sub {
-    margin-block-start: var(--s-1);
-    font-family: var(--font-serif);
-    font-size: var(--fs-body);
-    font-style: italic;
-    line-height: var(--lh-lede);
-    color: var(--ink-2);
-    text-wrap: pretty;
-  }
-  .insight__text :global(.insight__items) { margin-block-start: var(--s-4); }
-  .insight__fig { display: grid; gap: var(--s-2); justify-items: start; min-inline-size: 0; }
-  .insight__fig :global(.plate) { inline-size: 100%; }
-  .insight__cap {
-    font-family: var(--font-sans);
-    font-size: var(--fs-code);
-    font-weight: var(--wt-code);
-    line-height: var(--lh-code);
-    letter-spacing: var(--tr-code);
-    color: var(--ink-3);
-  }
-  /* ≥ 1600: the keynote tag hangs in the gutter (as the keynotes in List.astro: 4–8px from her title, ≥ 16px clear of
-     the sticky Levels rail), so her title aligns with the text above. Below that it sits inset, beside her title. */
-  @media (min-width: 1600px) {
-    .insight__no { inset-inline-start: calc(-1 * min(var(--s-5) + var(--s-1) + var(--s-2), var(--gap, var(--s-7)) - var(--s-4))); }
-    .insight__t, .insight__sub, .insight__text :global(.insight__items) { margin-inline-start: 0; }
-  }
-  /* < 1024: a row stacks — her text, then the evidence crop across the column (capped, so a tall crop stays a crop) */
-  @media (max-width: 1023.98px) {
-    .insight { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-5); padding-block: var(--s-5); }
-    .insight__fig { max-inline-size: calc(var(--s-10) * 3 + var(--s-6) + var(--s-1)); }   /* 420px, the staging cap */
-  }
-  @media (max-width: 767.98px) {
-    /* phones: the tag stands above the title, so her text keeps the full measure */
-    .insight__no { position: static; margin-block-end: var(--s-3); }
-    .insight__t, .insight__sub, .insight__text :global(.insight__items) { margin-inline-start: 0; }
-  }
-  :global(html[data-view='plan']) .insight { grid-template-columns: minmax(0, 1fr); }
+  .insights { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-8); }
+  .insight { display: grid; gap: var(--s-6); align-items: center; }
+  .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
+  .insight__text { display: grid; gap: var(--s-3); align-content: start; }
+  .insight__t { font-size: 1.25rem; font-weight: var(--w-head); line-height: 1.35; color: var(--ink); }
+  .insight__sub { color: var(--ink-2); }
+  .insight__items { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--s-2); color: var(--ink-2); }
+  @media (max-width: 960px) { .insight--img { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } }
 </style>

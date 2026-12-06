@@ -27,6 +27,9 @@ export const altDrafts: Record<string, string> = {
   // A-102 · Cover · cover · also cloudflare, pff
   'NfispiNGsXrWqGyPllkA6wjliKo.png':
     'A phone screen and a desktop screen from the mission assignment tool. The phone lists mission assignments for Hurricane Helene with amounts, dates and status tags (Draft, In Review, Returned, Rejected, Approved). The desktop greets “Hello Sarah,” above a table of assigned tasks with status tags and a row of quick actions.',
+  // A-102 home card (v2): her card composite (the cover's two screens on her pale green gradient)
+  'J2cpNxdkMPJ3EZmGxbCpvSfe6E.png':
+    'A phone screen and a desktop screen from the mission assignment tool on a pale green-grey gradient. The phone lists mission assignments for Hurricane Helene with amounts, dates and status tags (Draft, In Review, Returned, Rejected, Approved) above a “Create MA” button. The desktop greets “Hello Sarah,” above a table of assigned tasks with status tags and a row of quick actions.',
   // A-102 card logo (inside the card link: rendered decorative)
   'LLwKJhf5XlV3SWhOs3xldIRQFA.png':
     'PFF LLC logo: a yellow and black “pff” monogram beside “LLC”, with the tagline “bridging the gap”.',

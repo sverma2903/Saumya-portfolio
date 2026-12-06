@@ -7,6 +7,7 @@
  *  - GIF posters are the frame shown while a GIF is paused or under reduced motion, so each is a COMPLETE,
  *    representative state (never half-typed text, never mid-transition), checked by eye on contact sheets:
  *      xVY62d 330  the Integrations graph with the Queue connected (the workflow's outcome; 150 was a dropdown mid-pick)
+ *              still 0: its home card's still (v2 WP0 M2, SPEC-V2 §5.1), the opening frame
  *      0JYHrp 190  the Create Account API Token form, name typed in full
  *      aOQ6T1 135  "Delete bucket-123?" — empty + delete in a single action (100 was a hover)
  *      0lWQvX 210  the Mission Assignment form after Upload to Auto-Fill (100 was the empty form)
@@ -76,7 +77,7 @@ const O_n8B6Uj = '84.22% 0.5%, 88.83% 1.36%, 90.29% 2.1%, 91.5% 2.35%, 91.99% 2.
 
 export const staging: Record<string, Staging> = {
   // ── browser frame (chrome-less desktop captures) ──
-  'xVY62d93p5rA2uqmmKmIQwjR8I.gif': { frame: 'browser', gif: { secs: 27.7, frames: 346, poster: 330 } },
+  'xVY62d93p5rA2uqmmKmIQwjR8I.gif': { frame: 'browser', gif: { secs: 27.7, frames: 346, poster: 330, still: 0 } },
   '0JYHrpqh8iEliclxggLD75ZEjk0.gif': { frame: 'browser', gif: { secs: 34.4, frames: 430, poster: 190 } },
   'aOQ6T1UV764GiQaZId5sGFokWHg.gif': { frame: 'browser', gif: { secs: 18.2, frames: 227, poster: 135 } },
   '0lWQvXlWN92Ca4YkYqStcDEKY.gif': { frame: 'browser', gif: { secs: 17.5, frames: 219, poster: 210 } },

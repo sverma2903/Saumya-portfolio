@@ -1,12 +1,10 @@
 ---
 /**
- * /about · Sheet B-100 · OWNER: WP6 (SPEC §5.3).
- *   AboutHeader   B-100 ─── ABOUT · her headline · Architecture Portfolio ↗ · her portrait with its compass construction
- *   Story         "My Story ↓" · her three paragraphs as clauses B-100.1–.3
- *   Things I love "Things I love ↓" · four details, bubbles 1–4 / B-100:
- *                 Historical Fiction (the shelf) · Blog & Writing (the reference list) · Meditation (the still field) ·
- *                 Sketching (the salon)
- * then the End sheet ("I'd love to connect with you!", Base). LCP = the portrait (preloaded, fetchpriority=high).
+ * /about · v2 WP5 owns it (SPEC-V2 §5.3; WP0 M2 removed the sheet number, clause numbers, bubbles and FIG labels).
+ *   AboutHeader   her headline · Architecture Portfolio ↗ · her portrait
+ *   Story         "My Story ↓" · her three paragraphs
+ *   Things I love "Things I love ↓" · Historical Fiction · Blog & Writing · Meditation · Sketching
+ * then the footer ("I'd love to connect with you!", Base). LCP = the portrait (preloaded, fetchpriority=high).
  */
 import Base from '../layouts/Base.astro';
 import AboutHeader from '../components/about/AboutHeader.astro';
@@ -18,14 +16,14 @@ import Meditation from '../components/about/Meditation.astro';
 import Salon from '../components/about/Salon.astro';
 import { about, labels } from '../content/site';
 import { ogImageAlt, ogImagePath, personLd } from '../lib/seo';
-import { chrome } from '../data/chrome';
+import { ui } from '../data/ui';
 import { slugify, stripHtml } from '../lib/text';
 import type { PageMeta } from '../lib/page';
 
 const page: PageMeta = { kind: 'about' };
 ---
 <Base
-  title={`${chrome.wp1.titleBar.about} — ${chrome.p0.person}`}
+  title={`${ui.site.aboutTitle} — ${ui.site.person}`}
   description={stripHtml(about.headline)}
   page={page}
   canonicalPath="/about"

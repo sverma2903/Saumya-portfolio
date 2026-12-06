@@ -9,11 +9,9 @@
  *
  * So, once the page is idle, each chapter that is still skipped renders for one frame — one chapter per idle period,
  * ≈ 1–40 ms of layout on a 4× throttled CPU, far below the fold so nothing paints — which is when the browser records
- * its `auto` remembered size; then it skips again. Afterwards every placeholder is the chapter's real height, exactly
- * as after a landing (cite.ts, which renders every chapter at once). A view switch changes the heights, so the chapters
- * learn again. Images stay lazy: a chapter far below the viewport is out of their loading distance.
+ * its `auto` remembered size; then it skips again. Afterwards every placeholder is the chapter's real height.
+ * Images stay lazy: a chapter far below the viewport is out of their loading distance.
  */
-import { listen } from '../core/bus';
 import { idle } from '../core/dom';
 
 const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -28,7 +26,7 @@ function learn(): void {
   const id = ++run;
   const queue = Array.from(document.querySelectorAll<HTMLElement>('main section.chapter')).filter((c) => getComputedStyle(c).contentVisibility === 'auto');
   const next = async (): Promise<void> => {
-    if (id !== run) return; // a newer pass (a view switch) took over
+    if (id !== run) return; // a newer pass took over
     const c = queue.shift();
     if (!c) return;
     if (skipped(c)) {
@@ -45,5 +43,4 @@ export function initSizes(): void {
   if (!CSS.supports('content-visibility', 'auto')) return;
   if (document.readyState === 'complete') learn();
   else addEventListener('load', () => learn(), { once: true });
-  listen('sv:view', () => learn());
 }

@@ -5,8 +5,8 @@
  * warm-black stage, pan/zoom to 1:1, and a title-block panel with the file's facts — "Original file · unaltered".
  *
  * This file is only the static shell (no JS or CSS cost until first use); scripts/media/detail.ts (lazy, with panzoom
- * and src/styles/detail.css) fills it on open. Opened from any [data-fig] plate button, the Enlarge control, the I key, or `sv:fig-open` (the home
- * Viewport's ⤢). showModal() makes the page inert; Esc closes; focus returns to the trigger.
+ * and src/styles/detail.css) fills it on open. Opened from any plate's button.plate__open[data-enlarge], the Enlarge
+ * control, or `sv:fig-open`. showModal() makes the page inert; Esc closes; focus returns to the trigger.
  *
  *   ┌──────────────────────────────── stage (--detail-bg) ────────────┬── panel (--sheet, a title block) ──┐
  *   │                                                                   │ FIG. 4.7                    12 / 31 │
@@ -20,12 +20,13 @@
  * Mobile (and portrait tablets): full screen; the panel is a bottom sheet collapsed to a 72px handle (FIG + the
  * caption's first line) that expands to 50vh; swipe left/right steps figures at fit scale.
  */
-import { chrome } from '../../data/chrome';
+import { ui } from '../../data/ui';
 import Icon from '../symbols/Icon.astro';
-const d = chrome.wp4b.detail;
-const m = chrome.wp4b.media;
+// v2 WP0 M2: the words come from ui.media (the v1 parts WP4 removes keep theirs in ui.media.v1 until then)
+const m = { ...ui.media, ...ui.media.v1 };
+const d = m;
 ---
-<dialog class="detail" data-dialog="detail" aria-labelledby="dt-fig" aria-describedby="dt-cap" data-t-count={d.count} data-t-px={d.px} data-t-back={d.back} data-t-live={d.live}>
+<dialog class="detail" data-dialog="detail" aria-labelledby="dt-fig" aria-describedby="dt-cap" data-t-count={d.count} data-t-px={d.px} data-t-back={d.back} data-t-live={m.live}>
   <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-dt-live></p>
   <div class="dt" data-dt>
     <div class="dt__stage" data-dt-stage>
@@ -58,7 +59,7 @@ const m = chrome.wp4b.media;
         </header>
         <p class="dt__ctx" data-dt-ctx hidden></p>
         <div class="dt__cap" id="dt-cap" data-dt-cap></div>
-        <a class="dt__back" data-dt-back href="#main"><Icon name="return" size={14} /><span data-dt-back-t></span></a>
+        <a class="dt__back" data-dt-back href="#main"><span data-dt-back-t></span></a>
         <details class="dt__info">
           <summary class="dt__info-s">{d.fileInfo}</summary>
           <dl class="dt__facts">
@@ -91,11 +92,11 @@ const m = chrome.wp4b.media;
         </div>
 
         <div class="dt__nav">
-          <button type="button" class="dt__b" data-dt-act="prev"><Icon name="arrow-left" size={15} />{d.prev}</button>
-          <button type="button" class="dt__b" data-dt-act="next">{d.next}<Icon name="arrow-right" size={15} /></button>
+          <button type="button" class="dt__b" data-dt-act="prev"><Icon name="arrow-left" size={15} />{m.prev}</button>
+          <button type="button" class="dt__b" data-dt-act="next">{m.next}<Icon name="arrow-right" size={15} /></button>
         </div>
       </div>
-      <button type="button" class="dt__close" data-dt-act="close" aria-label={d.close} aria-keyshortcuts="Escape"><Icon name="close" size={15} /><span>{d.close}</span><kbd aria-hidden="true">{d.esc}</kbd></button>
+      <button type="button" class="dt__close" data-dt-act="close" aria-label={m.close} aria-keyshortcuts="Escape"><Icon name="close" size={15} /><span>{m.close}</span><kbd aria-hidden="true">{d.esc}</kbd></button>
     </aside>
   </div>
 </dialog>
