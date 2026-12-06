@@ -5,7 +5,6 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "astro dev",
-    "gen": "node tools/siteplan-svg.mjs",
     "build": "astro build",
     "preview": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
@@ -15,7 +14,7 @@
     "check": "npm run typecheck && npm run test && npm run build && npm run test:dist",
     "shoot": "node tools/shoot.mjs",
     "og": "node tools/og.mjs",
-    "fonts": "node tools/subset-fonts.mjs",
+    "fonts": "node tools/build-fonts.mjs",
     "qa:axe": "node tools/axe.mjs",
     "qa:passes": "node tools/passes.mjs",
     "qa:vitals": "node tools/vitals.mjs",
@@ -26,13 +25,15 @@
     "qa:smoke": "node tools/smoke.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
-    "@fontsource-variable/newsreader": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/source-serif-4": "5.3.1",
     "@panzoom/panzoom": "^4.6.2",
-    "astro": "^7.3.5"
+    "astro": "^7.3.5",
+    "gifuct-js": "2.1.2",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/three": "0.187.0",
     "axe-core": "^4.13.0",
     "node-html-parser": "^9.0.4",
     "typescript": "^7.0.2",
