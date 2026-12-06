@@ -5,6 +5,25 @@
  * Every selector sits under .detail (the one <dialog class="detail">): the viewer's .dt / .dt__* names are also used by
  * the case pages' detail titles (Heading.astro), whose scoped styles must never meet these.
  */
+  /* ---------- v2 WP0 interim: the v1 tokens this viewer reads ----------
+     v2 WP0 replaced tokens.css wholesale, so the v1 tokens below no longer exist globally. Until WP4 rewrites this file
+     (SPEC-V2 §6.2: the ground becomes white at 96%), they are restored here at their v1 values, scoped to the dialog and
+     its backdrop, so the v1 viewer keeps a ground, a scrim and its type. WP4 deletes this block. */
+  .detail, .detail::backdrop {
+    --detail-bg: #16110e; --scrim: rgb(22 17 14 / .64); --sheet: #f5f3ee; --plate: #fbfaf7; --blush: #f2dacd;
+    --focus: var(--rust); --line-2: rgb(33 30 25 / .30); --line-3: rgb(33 30 25 / .55);
+    --print-ink: #655f54; --print-line: rgb(33 30 25 / .30);
+    --lw-cut: 2px; --lw-border: 1.25px; --lw-object: 1px; --lw-dim: 1px;
+    --hit: 44px; --r-1: 2px; --r-dot: 999px; --z-raised: 1;
+    --fs-code: .75rem; --lh-code: 1.3; --tr-code: .04em; --wt-code: 500; --fs-code-sm: .71875rem; --tr-code-sm: .04em;
+    --tr-label: .12em; --wt-label: 560; --fs-label-lg: .8125rem; --tr-label-lg: .1em; --wt-label-lg: 560;
+    --wdth-label: "wdth" 85;
+    --fs-body-sm: clamp(1rem, .977rem + .095vw, 1.0625rem); --lh-body-sm: 1.55; --lh-lede-sm: 1.35;
+    --ease-pen: cubic-bezier(.2, .7, .1, 1); --ease-ui: cubic-bezier(.2, .8, .2, 1);
+    --dur-1: 120ms; --dur-2: 180ms; --dur-3: 280ms;
+  }
+  :root[data-motion='reduce'] .detail { --dur-1: .01ms; --dur-2: .01ms; --dur-3: .01ms; }
+
   /* ---------- the dialog: full viewport, top layer, a warm-black light table ---------- */
   .detail {
     position: fixed; inset: 0;

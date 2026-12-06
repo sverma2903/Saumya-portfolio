@@ -5,15 +5,17 @@
    · the hero prints her flat tiles instead of the canvas;
    · an external pill prints its address after its label;
    · figures, media and notes never split across pages.
+   This sheet is linked before the bundled screen CSS (tokens.css, base.css), so every override that is not
+   !important is prefixed with `html` to outrank the screen rule it replaces (one more type selector, same order).
    ========================================================================== */
 @page { size: A4; margin: 16mm 14mm 18mm; }
 
 @media print {
-  :root { --gutter: 0px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html:root { --gutter: 0px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { background: #fff !important; }
-  body { color: #000; }
-  :is(.wrap, .measure, .figure-col, .wide-col) { max-width: none; padding-inline: 0; }
-  :is(.deck, .body, .body-md, .label, .eyebrow) { color: #000; }
+  html body { color: #000; }
+  html :is(.wrap, .measure, .figure-col, .wide-col) { max-width: none; padding-inline: 0; }
+  html :is(.deck, .body, .body-md, .label, .eyebrow) { color: #000; }
 
   /* chrome that never prints */
   .skip, .nav__links, .foot__links, dialog, [data-js-only], [data-print='hide'],
@@ -24,7 +26,7 @@
   .hero__stage .flat { display: grid !important; }
 
   /* links: an external pill carries its address */
-  .pill { height: auto; padding: 0; border: 0; border-radius: 0; }
+  html .pill { height: auto; padding: 0; border: 0; border-radius: 0; }
   a.pill[href^='http']::after {
     content: ' (' attr(href) ')';
     font-weight: var(--w-body); overflow-wrap: anywhere;
