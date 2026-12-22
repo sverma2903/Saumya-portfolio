@@ -92,10 +92,10 @@ function levelOf(el: Element): { href: string; text: string } | null {
   // to (article#historical-fiction…, her h3) rather than the band around it (integration: WP6 review note)
   const sec = el.closest<HTMLElement>('article[id][aria-labelledby], section[id]');
   const block = el.closest<HTMLElement>('.blk[id], [id].blk--run') ?? el.closest<HTMLElement>('[id]');
-  const sheet = document.querySelector('.sheetno')?.textContent?.trim() ?? '';
+  // v2 WP0 M2: no sheet numbers; the way back names her chapter (or love) only
   const label = sec ? (document.getElementById(`${sec.id}-h`)?.textContent ?? sec.querySelector('h2')?.textContent ?? '').trim() : '';
   if (!block && !sec) return null;
-  const text = [sheet, label].filter(Boolean).join(' · ');
+  const text = label;
   return text ? { href: `#${(block ?? sec)!.id}`, text } : null;
 }
 

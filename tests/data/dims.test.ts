@@ -1,5 +1,5 @@
 /**
- * Every media file referenced in src/content and sheets.ts exists in public/media (or is the one remote file) and has
+ * Every media file referenced in src/content and cases.ts (the cover plates) exists in public/media (or is the one remote file) and has
  * dims; dims equal the real pixel size (images: header parse; MP4: tkhd box). 221 local files + 1 remote.
  */
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import dimsJson from '@/data/dims.json';
 import { about, cases, play, selected } from '@/content/site';
-import { sheets } from '@/data/sheets';
+import { COVERS } from '@/data/cases';
 import { staging } from '@/data/media-staging';
 import { REMOTE_FILES, fileOf } from '@/lib/staging';
 import type { Block, Media } from '@/lib/blocks';
@@ -35,7 +35,7 @@ const referenced = new Set<string>([
   about.portrait, ...about.loves.fiction.books, about.loves.meditation.img, ...about.loves.sketching.sketches,
 ].map((m) => (typeof m === 'string' ? m : fileOf(m))));
 play.items.forEach((i) => i.media.forEach((m) => referenced.add(fileOf(m))));
-sheets.forEach((s) => s.plate?.layers.forEach((l) => referenced.add(l.file)));
+Object.values(COVERS).forEach((p) => p.layers.forEach((l) => referenced.add(l.file)));
 
 /** Native size from the file header (PNG, GIF, JPEG, WEBP) or the MP4 tkhd box. */
 function readSize(file: string): [number, number] | null {

@@ -16,14 +16,16 @@ beforeAll(() => {
   if (!distExists()) throw new Error('dist/ is missing — run `npm run build` first.');
 });
 
-/** Media of the original site that the new set does not reference, each with its reason. Anything else is a bug. */
+/**
+ * Media of the original site that the new set may leave unreferenced, each with its reason. Anything else is a bug.
+ * v2 WP0 M2: the home stub references her PFF card composite again (J2cpNx…), so the check is `unused ⊆ known`;
+ * WP6 restores the equality without J2cpNx… (SPEC-V2 §9 WP6, §10).
+ */
 const KNOWN_UNREFERENCED: Record<string, string> = {
-  'WKmuyMvjduOuoF05gjcNfzXln2E.png': 'LinkedIn icon → text link in the end sheet',
-  'ur8o0yFJsLgAIUCuBKNHru1N4.png': 'mail icon → text link in the end sheet',
+  'WKmuyMvjduOuoF05gjcNfzXln2E.png': 'LinkedIn icon → text link in the footer',
+  'ur8o0yFJsLgAIUCuBKNHru1N4.png': 'mail icon → text link in the footer',
   'GhlckHHGZtYCWRi9keJEdPMrnI.png': 'PFF flat-gradient backdrop → identical CSS gradient (SPEC §6.4 exception 5, owner note §8.9)',
-  // WP3: the index uses the 16:10 case cover plate (the same box as the case header, so the "cut to sheet" morph is
-  // seamless); her four home-card logos ARE placed (Viewport title block ≥ 1024, card logo chip < 1024).
-  'J2cpNxdkMPJ3EZmGxbCpvSfe6E.png': 'PFF home-card composite = NfispiNG… on GhlckHHG…; superseded by the 16:10 cover plate (WP3; owner note)',
+  'J2cpNxdkMPJ3EZmGxbCpvSfe6E.png': 'PFF home-card composite = NfispiNG… on GhlckHHG… (v2: her home card again; WP6 removes this entry)',
 };
 
 describe.each(Object.keys(pages))('%s', (page) => {
@@ -42,7 +44,7 @@ describe.each(Object.keys(pages))('%s', (page) => {
   });
 });
 
-test('original media: only the documented exceptions are unreferenced', () => {
+test('original media: only the documented exceptions may be unreferenced', () => {
   const used = new Set<string>();
   for (const page of Object.keys(pages)) {
     const raw = load(page as PageKey).raw;
@@ -51,5 +53,5 @@ test('original media: only the documented exceptions are unreferenced', () => {
   }
   const orig = new Set(Object.values(pages).flatMap((p) => p.media));
   const unused = [...orig].filter((f) => !used.has(f)).sort();
-  expect(unused).toEqual(Object.keys(KNOWN_UNREFERENCED).sort());
+  expect(unused.filter((f) => !(f in KNOWN_UNREFERENCED))).toEqual([]);
 });

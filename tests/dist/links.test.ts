@@ -101,7 +101,7 @@ describe('legacy anchors (Framer-era section links, §5.2.9)', () => {
     }
   });
   // polish r1: her Framer ids that are not in a case chapter
-  test.each([['index', 'projects', 'index'], ['fun', 'projects', null]] as const)('%s#%s', (page, alias, inside) => {
+  test.each([['index', 'projects', 'work'], ['fun', 'projects', null]] as const)('%s#%s', (page, alias, inside) => {
     const { root } = load(page as PageKey);
     const el = root.querySelector(`[id="${alias}"]`);
     expect(el, `${page}#${alias}`).not.toBeNull();

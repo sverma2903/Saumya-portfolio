@@ -1,7 +1,8 @@
 /**
  * WP4b · the media system's markup contracts in the built pages (run after `astro build`).
- * Loading policy (§6.3/§7.2), no-JS twins, the section cut, the Highlights player, the phone walkthroughs, the
- * Enlarged detail's facts.
+ * Loading policy (§6.3/§7.2), no-JS twins, the Highlights player, the phone walkthroughs, the strips, and the lightbox.
+ * v2 WP0 M2: the section cut (Compare) and the figure-facts checks are gone with those parts; the lightbox checks from
+ * integration.test.ts and a11y-r1.test.ts moved here (SPEC-V2 §10). WP4 replaces this file with media.test.ts.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { distExists, load, PAGES } from './helpers';
@@ -47,32 +48,14 @@ describe.each(PAGES)('%s · media loading policy', (page) => {
       expect(img.getAttribute('alt'), img.getAttribute('src') ?? img.getAttribute('data-src') ?? '').not.toBe('');
     }
   });
-
-  test('every numbered figure carries the Enlarged-detail facts (native px, real format, size)', () => {
-    const { root } = load(page);
-    for (const p of root.querySelectorAll('[data-plate][data-fig-no]')) {
-      expect(p.getAttribute('data-native'), p.getAttribute('data-file') ?? '').toMatch(/^\d+×\d+$/);
-      expect(p.getAttribute('data-fmt')).toMatch(/^(PNG|JPG|GIF|WEBP|MP4|SVG)$/);
-      expect(p.getAttribute('data-size')).toMatch(/^[\d.]+ (B|KB|MB)$/);
-    }
-  });
 });
 
-describe('the section cut A–A (Cloudflare W4)', () => {
-  test('one compare: a labelled native range at 42 %, a JS-only Loupe toggle, both files present', () => {
+describe('Cloudflare W4 (v2: no section cut)', () => {
+  test('her final screen is a normal feature figure; the wireframe still renders where she placed it', () => {
     const { root } = load('cloudflare');
-    const cmp = root.querySelectorAll('[data-compare]');
-    expect(cmp).toHaveLength(1);
-    const range = cmp[0].querySelector('input[type=range]')!;
-    expect(range.getAttribute('value')).toBe('42');
-    expect(range.getAttribute('aria-label')).toBeTruthy();
-    expect(range.getAttribute('oninput')).toContain('--x'); // works before (and without) the module
-    const mode = cmp[0].querySelector('[data-compare-mode]')!;
-    expect(mode.getAttribute('aria-pressed')).toBe('false');
-    expect(mode.hasAttribute('data-js-only')).toBe(true);
-    const imgs = cmp[0].querySelectorAll('img').map((i) => i.getAttribute('src'));
-    expect(imgs).toContain('/media/lR8M0Y29rJGG4GIE3nmmHsmo08.jpg');
-    expect(imgs).toContain('/media/iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg');
+    expect(root.querySelectorAll('[data-compare]')).toHaveLength(0);
+    expect(root.querySelector('[data-block="feature"] [data-plate][data-file="lR8M0Y29rJGG4GIE3nmmHsmo08.jpg"]')).toBeTruthy();
+    expect(root.querySelector('[data-plate][data-file="iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg"]')).toBeTruthy();
   });
 });
 
@@ -109,16 +92,48 @@ describe('phone walkthroughs', () => {
   });
 });
 
-describe('the Enlarged detail dialog', () => {
-  test('a labelled, described native dialog with facts, zoom and navigation', () => {
+describe('the lightbox dialog', () => {
+  test('a labelled, described native dialog with navigation and close', () => {
     const { root } = load('cloudflare');
     const d = root.querySelector('dialog.detail')!;
     expect(d.getAttribute('aria-labelledby')).toBe('dt-fig');
     expect(d.getAttribute('aria-describedby')).toBe('dt-cap');
-    for (const act of ['fit', 'one', 'in', 'out', 'prev', 'next', 'close']) {
-      expect(d.querySelector(`[data-dt-act="${act}"]`), act).toBeTruthy();
+    for (const act of ['prev', 'next', 'close']) expect(d.querySelector(`[data-dt-act="${act}"]`), act).toBeTruthy();
+  });
+
+  // moved from a11y-r1.test.ts (v2 WP0 M2): every page's lightbox carries a polite status line (steps are said)
+  test.each(PAGES)('%s: the lightbox live region', (pg) => {
+    const { root } = load(pg);
+    const dlg = root.querySelector('dialog.detail')!;
+    expect(dlg.getAttribute('data-t-live')).toBe('Image {i} of {n}');
+    const live = dlg.querySelector('[data-dt-live]')!;
+    expect(live.getAttribute('role')).toBe('status');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+  });
+
+  // moved from integration.test.ts (v2 WP0 M2)
+  test.each(PAGES)('%s: the page loads the lightbox opener (sv:fig-open listener) through DetailViewer', (page) => {
+    const { root } = load(page);
+    expect(root.querySelectorAll('dialog.detail[data-dialog="detail"]')).toHaveLength(1);
+    const scripts = root.querySelectorAll('script[type="module"]').map((s) => s.getAttribute('src') ?? '');
+    expect(scripts.some((s) => /DetailViewer/.test(s))).toBe(true);
+  });
+
+  // moved from integration.test.ts (v2 WP0 M2). One keyboard Enlarge per plate: the controls' Enlarge where the
+  // controls show, else the trigger over the media. The narrated video (Teachable) shows only its play button before
+  // its first play, so its trigger is the Enlarge until then (video.ts hands the role to the controls on first play).
+  test.each(PAGES)('%s: every enlargeable plate starts with exactly one Enlarge in the tab order', (page) => {
+    const { root } = load(page);
+    for (const p of root.querySelectorAll('[data-plate]')) {
+      const cover = p.querySelector('button.plate__open[data-enlarge]');
+      if (!cover) continue;
+      const file = p.getAttribute('data-file') ?? '';
+      const inTabOrder = cover.getAttribute('tabindex') !== '-1' && cover.getAttribute('aria-hidden') !== 'true';
+      const controlsEnlarge = !!p.querySelector('[data-mc-enlarge]');
+      const soundFirst = !!p.querySelector('[data-mc-sound]');
+      expect(inTabOrder, file).toBe(!controlsEnlarge || soundFirst);
+      expect(cover.hasAttribute('data-cover-until-played'), file).toBe(controlsEnlarge && soundFirst);
     }
-    expect(d.querySelector('dl')).toBeTruthy();
   });
 });
 
@@ -129,14 +144,14 @@ describe('mobile strips', () => {
     expect(strip).toBeTruthy();
     expect(strip.querySelectorAll('.gallery--phones [data-plate]')).toHaveLength(6);
     expect(strip.querySelector('[data-strip-enlarge]')).toBeNull();
-    expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toMatch(/^FIG\. \d+\.\d+, scrollable$/);
+    expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toBeTruthy(); // her nearest heading
   });
   test('the Cloudflare configuration-flow diagram is an image strip with a labelled Enlarge button', () => {
     const { root } = load('cloudflare');
     const plate = root.querySelector('[data-plate][data-file="WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg"]')!;
     const strip = plate.closest('[data-strip]')!;
     expect(strip.classList.contains('strip--image')).toBe(true);
-    expect(strip.querySelector('[data-strip-enlarge]')?.getAttribute('aria-label')).toMatch(/^Enlarge FIG\. \d+\.\d+/);
+    expect(strip.querySelector('[data-strip-enlarge]')?.getAttribute('aria-label')).toMatch(/^Enlarge(: | image, )/);
     expect(plate.getAttribute('data-fmt')).toBe('PNG'); // a .jpg name, PNG bytes: the detail reports the truth
   });
 });
