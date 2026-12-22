@@ -7,7 +7,9 @@
  *
  *   scrollY   wheel-scroll this many px before the shot (drives scroll handlers like a user would)
  *   w h       viewport (default 1440 × 900)
- *   full      1 → full-page (scrolls through first so lazy media loads, then back to top)
+ *   full      1 → full-page (scrolls through first so lazy media loads, then back to top). Chromium leaves
+ *             `content-visibility: auto` subtrees (case chapters) unpainted in a full-page capture, so a full shot
+ *             forces them visible first (v2 WP0 M2)
  *   --reduced the OS asks for reduced motion (prefers-reduced-motion: reduce; v2 has no site motion switch)
  *   --report  print console errors/warnings, failed requests, and the loaded font faces (document.fonts:
  *             family, style, weight range)
@@ -163,6 +165,7 @@ export async function shoot(opts) {
   await pg.waitForTimeout(1500);
   if (+scrollY) { await pg.mouse.move(w / 2, h / 2); await pg.mouse.wheel(0, +scrollY); await pg.waitForTimeout(2500); }
   if (full) {
+    await pg.addStyleTag({ content: '*{content-visibility:visible!important}' });
     const H = await pg.evaluate(() => document.body.scrollHeight);
     for (let y = 0; y < H; y += 600) { await pg.mouse.wheel(0, 600); await pg.waitForTimeout(120); }
     await pg.waitForTimeout(1500);
