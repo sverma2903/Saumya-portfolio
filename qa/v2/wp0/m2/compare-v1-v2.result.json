@@ -1,0 +1,993 @@
+{
+  "v1": "/home/user/v2-wt/v1-ref/dist",
+  "v2": "/home/user/Saumya-portfolio/dist",
+  "pages": {
+    "404": {
+      "text": {
+        "checked": 14,
+        "samePage": 12,
+        "moved": [
+          {
+            "piece": "Selected Projects",
+            "to": [
+              "index"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 2,
+        "samePage": 2,
+        "moved": [],
+        "missing": []
+      },
+      "links": {
+        "checked": 4,
+        "samePage": 3,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "index": {
+      "text": {
+        "checked": 73,
+        "samePage": 39,
+        "moved": [
+          {
+            "piece": "Cloudflare has since introduced bulk emptying and folder deletion.",
+            "to": [
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "~60%",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "reduction in time spent creating a mission assignment",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "15 minutes → ~6 minutes",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "reduction in navigation time across 10 common searches",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "~ 600 K",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "industry users impacted (state and federal Resource Center)",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "in-depth faculty interviews",
+            "to": [
+              "orbit"
+            ]
+          },
+          {
+            "piece": "participatory design sessions",
+            "to": [
+              "orbit"
+            ]
+          },
+          {
+            "piece": "~ 320 M",
+            "to": [
+              "educademy"
+            ]
+          },
+          {
+            "piece": "learners and students in India adversely affected by the pandemic",
+            "to": [
+              "educademy"
+            ]
+          },
+          {
+            "piece": "I blend business thinking, psychology, and systems design to create experiences that move metrics.",
+            "to": [
+              "about"
+            ]
+          },
+          {
+            "piece": "Hackathons & side quests that didn't make the case study cut",
+            "to": [
+              "fun"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          },
+          {
+            "piece": "Role",
+            "to": [
+              "cloudflare",
+              "pff",
+              "csbs",
+              "u-up"
+            ]
+          },
+          {
+            "piece": "Sole designer, Mar 2026",
+            "to": [
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "Team",
+            "to": [
+              "cloudflare",
+              "pff",
+              "csbs",
+              "u-up",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "1 Designer",
+            "to": [
+              "cloudflare",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Skills",
+            "to": [
+              "cloudflare",
+              "pff",
+              "csbs",
+              "u-up"
+            ]
+          },
+          {
+            "piece": "User Research, Design System, Prototyping",
+            "to": [
+              "cloudflare",
+              "pff"
+            ]
+          },
+          {
+            "piece": "Product Designer, Sep 2025 - May 2026",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "1 PM, 3 Designers, 1 UX Researcher",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "User Research, Design System, Prototyping, User Testing",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "15 minutes",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "~6 minutes",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "piece": "UX Designer, May - Dec 2025",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "1 Designer, 1 Research Lead, 1 PM",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "User Research, Journey Mapping, Competitive Analysis, Presentation",
+            "to": [
+              "csbs"
+            ]
+          },
+          {
+            "piece": "UX Designer, 48 hours",
+            "to": [
+              "u-up"
+            ]
+          },
+          {
+            "piece": "Jay Moon, Min Kyung Jeong, Bill Guo",
+            "to": [
+              "u-up"
+            ]
+          },
+          {
+            "piece": "User Research, Competitive Analysis, Prototyping, Presentation",
+            "to": [
+              "u-up"
+            ]
+          },
+          {
+            "piece": "Timeline",
+            "to": [
+              "csbs",
+              "orbit",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Context",
+            "to": [
+              "csbs",
+              "orbit",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Builder by default. If something makes me curious, I usually end up prototyping it, whether or not there's a reason to.",
+            "to": [
+              "fun"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 15,
+        "samePage": 11,
+        "moved": [
+          {
+            "file": "ynF3JX3AYbXmF5u4ZKwl04aGc.png",
+            "to": [
+              "cloudflare"
+            ]
+          },
+          {
+            "file": "NfispiNGsXrWqGyPllkA6wjliKo.png",
+            "to": [
+              "pff"
+            ]
+          },
+          {
+            "file": "J07qObGcr5c64oNlhZc7sblQE.png",
+            "to": [
+              "educademy"
+            ]
+          },
+          {
+            "file": "GHjG21Lo2f64p4k0y3obKTFGgck.mp4",
+            "to": [
+              "fun"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 4,
+        "samePage": 3,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "about": {
+      "text": {
+        "checked": 31,
+        "samePage": 25,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Simplifying Faculty Workload Management",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "u-up",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 14,
+        "samePage": 14,
+        "moved": [],
+        "missing": []
+      },
+      "links": {
+        "checked": 9,
+        "samePage": 9,
+        "moved": [],
+        "missing": []
+      }
+    },
+    "fun": {
+      "text": {
+        "checked": 32,
+        "samePage": 25,
+        "moved": [
+          {
+            "piece": "G",
+            "to": [
+              "index",
+              "about",
+              "cloudflare",
+              "pff",
+              "csbs",
+              "u-up",
+              "orbit",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "N",
+            "to": [
+              "index",
+              "about",
+              "404",
+              "cloudflare",
+              "pff",
+              "csbs",
+              "u-up",
+              "orbit",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 7,
+        "samePage": 7,
+        "moved": [],
+        "missing": []
+      },
+      "links": {
+        "checked": 5,
+        "samePage": 4,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "cloudflare": {
+      "text": {
+        "checked": 153,
+        "samePage": 147,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Simplifying Faculty Workload Management",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "u-up",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 34,
+        "samePage": 33,
+        "moved": [
+          {
+            "file": "NfispiNGsXrWqGyPllkA6wjliKo.png",
+            "to": [
+              "pff"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 6,
+        "samePage": 5,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "pff": {
+      "text": {
+        "checked": 168,
+        "samePage": 162,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Simplifying Faculty Workload Management",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "u-up",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 44,
+        "samePage": 43,
+        "moved": [
+          {
+            "file": "hc5LSNViBiB98sAACx272BNZYw.gif",
+            "to": [
+              "index",
+              "csbs"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 6,
+        "samePage": 5,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "csbs": {
+      "text": {
+        "checked": 174,
+        "samePage": 169,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "Simplifying Faculty Workload Management",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "u-up",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 29,
+        "samePage": 28,
+        "moved": [
+          {
+            "file": "y8vKVnSvce5bLvmSJjZXBbMPNWU.png",
+            "to": [
+              "index",
+              "u-up"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 4,
+        "samePage": 3,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "u-up": {
+      "text": {
+        "checked": 107,
+        "samePage": 101,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 27,
+        "samePage": 25,
+        "moved": [
+          {
+            "file": "IJYwPa4qI0oYO2wGbVxyxwzlZOM.png",
+            "to": [
+              "index",
+              "fun",
+              "orbit"
+            ]
+          },
+          {
+            "file": "T8tenCXKluVSCNxnIJ2yBvycmw.jpg",
+            "to": [
+              "index",
+              "fun",
+              "orbit"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 6,
+        "samePage": 5,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "orbit": {
+      "text": {
+        "checked": 176,
+        "samePage": 171,
+        "moved": [
+          {
+            "piece": "Cloudflare R2 Redesign",
+            "to": [
+              "index",
+              "404",
+              "educademy"
+            ]
+          },
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 52,
+        "samePage": 51,
+        "moved": [
+          {
+            "file": "J07qObGcr5c64oNlhZc7sblQE.png",
+            "to": [
+              "educademy"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 6,
+        "samePage": 5,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    },
+    "educademy": {
+      "text": {
+        "checked": 91,
+        "samePage": 85,
+        "moved": [
+          {
+            "piece": "Auditable Approvals for Emergency Spending",
+            "to": [
+              "index",
+              "404",
+              "cloudflare"
+            ]
+          },
+          {
+            "piece": "NMLS Resource Center Redesign",
+            "to": [
+              "index",
+              "404",
+              "pff",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Winner, CMU XHacks",
+            "to": [
+              "index",
+              "404",
+              "csbs"
+            ]
+          },
+          {
+            "piece": "Simplifying Faculty Workload Management",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "u-up",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Simplifying E-learning for COVID-era",
+            "to": [
+              "index",
+              "fun",
+              "404",
+              "orbit"
+            ]
+          },
+          {
+            "piece": "Architecture Portfolio",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "media": {
+        "checked": 30,
+        "samePage": 29,
+        "moved": [
+          {
+            "file": "ynF3JX3AYbXmF5u4ZKwl04aGc.png",
+            "to": [
+              "cloudflare"
+            ]
+          }
+        ],
+        "missing": []
+      },
+      "links": {
+        "checked": 4,
+        "samePage": 3,
+        "moved": [
+          {
+            "href": "https://issuu.com/saumyaverma7/docs/convert-jpg-to-pdf.net_2023-12-20_13-53-53_compres",
+            "to": [
+              "about"
+            ]
+          }
+        ],
+        "missing": []
+      }
+    }
+  },
+  "totals": {
+    "text": 1019,
+    "media": 254,
+    "links": 54,
+    "moved": 103,
+    "missing": 0
+  },
+  "missing": []
+}

@@ -27,7 +27,7 @@ interface Props { blocks: Extract<Block, { t: 'feature' }>[]; ctxs: BlockCtx[] }
 const { blocks, ctxs } = Astro.props;
 const BOX = 2876 / 2046; // the common frame box (4 of the 5 files are 1.406–1.408:1; HuYD94 is 1.380 → 0.9% side mats)
 ---
-<div class="blk blk--run is-wide wkpl" data-block="run" data-renderer="player" data-plan="keep">
+<div class="blk blk--run is-wide wkpl" data-block="run" data-renderer="player">
   <div class="blk__main wkpl__grid" data-player style={`--n: ${blocks.length}`}>
     <div class="wkpl__tabs" data-player-tabs data-label={ui.media.v1.walkthrough}>
       {blocks.map((b, i) => {

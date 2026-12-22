@@ -36,7 +36,7 @@ const firstSecs = stagingOf(first).gif?.secs ?? 10;
 // each step's enlarge label (SPEC-V2 §6.1): her step title as context (the figure numbers are gone)
 const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stripHtml(b.title) : ctxs[i].context }, { capId: b.title ? `${ctxs[i].id}-t` : undefined }));
 ---
-<div class:list={['blk', 'blk--run', 'is-wide', 'wkp', { 'wkp--dark': dark }]} data-block="run" data-renderer="phone" data-plan="keep" style={`--_w: ${Math.round(widest * 10000) / 10000}`}>
+<div class:list={['blk', 'blk--run', 'is-wide', 'wkp', { 'wkp--dark': dark }]} data-block="run" data-renderer="phone" style={`--_w: ${Math.round(widest * 10000) / 10000}`}>
   <div class="blk__main wkp__grid" data-walk>
     <ol class="wkp__steps" role="list">
       {blocks.map((b, i) => {
