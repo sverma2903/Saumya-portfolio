@@ -50,7 +50,7 @@ const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stri
             <div class="wkp__text" id={textId}>
               {b.title && <Tag class="wkp__title" id={titleId} data-v><LegacyAnchors inline slug={ctx.slug} sectionId={titleId!} /><Fragment set:html={rich(b.title)} /></Tag>}
               {b.lede && <p class="wkp__lede" data-v set:html={rich(b.lede)} />}
-              {b.html && <p class="wkp__html plan-hide" data-v set:html={rich(b.html)} />}
+              {b.html && <p class="wkp__html" data-v set:html={rich(b.html)} />}
             </div>
             <figure class="wkp__fig">
               <div class="wkp__panel">

@@ -28,6 +28,8 @@ export interface BlockCtx {
   inRun?: boolean;              // member of a FeatureRun (WalkthroughPhone / WalkthroughPlayer)
   /** her nearest preceding `h` in the chapter (stripped), else the chapter label: the enlarge labels' context (§6.1) */
   context: string;
+  /** a media block's pan-strip region names, keyed by stripsOf() ('row', or the item index): unique on the page */
+  strips?: Record<string, string>;
 }
 
 /** Wide resolution (v1 logic, kept): explicit, staging, auto-promotion, and the always-wide block types. */
@@ -68,7 +70,7 @@ export interface ChapterCtx {
 /** Build every chapter's block contexts for a case. */
 export function chapterCtxs(cs: CaseStudy): ChapterCtx[] {
   const usedHeadingIds = new Set<string>();
-  return cs.sections.map((section, index) => {
+  const chapters = cs.sections.map((section, index): ChapterCtx => {
     let seenH = false;
     let context = stripHtml(section.label);
     const ctxs = section.blocks.map((b, i): BlockCtx => {
@@ -91,6 +93,43 @@ export function chapterCtxs(cs: CaseStudy): ChapterCtx[] {
     });
     return { section, index, ctxs, groups: groupFeatures(section.blocks) };
   });
+  nameStrips(chapters);
+  return chapters;
+}
+
+/** A pan strip a media block renders (Media.astro): 'row' for a gallery of phones, else the index of an item staged `strip`. */
+export type StripKey = 'row' | number;
+
+export function stripsOf(b: Block): StripKey[] {
+  if (b.t !== 'media' || b.frame === 'soft') return [];
+  const keys: StripKey[] = [];
+  if (b.items.length > 1 && b.items.every((mm) => stagingOf(mm).frame === 'phone')) keys.push('row');
+  b.items.forEach((mm, i) => { if (stagingOf(mm).strip) keys.push(i); });
+  return keys;
+}
+
+/**
+ * Every strip's region name on the page (each is a focusable named region while it scrolls, so the names must be
+ * unique): stripLabel() of her caption or context, plus " (i of n)" when several strips on the page would share one.
+ */
+function nameStrips(chapters: ChapterCtx[]): void {
+  const all: { ctx: BlockCtx; key: StripKey; o: Parameters<typeof stripLabel>[0]; base: string }[] = [];
+  for (const { section, ctxs } of chapters) {
+    section.blocks.forEach((b, i) => {
+      for (const key of stripsOf(b)) {
+        const o = { caption: b.t === 'media' ? b.caption : undefined, context: ctxs[i].context, row: key === 'row' };
+        all.push({ ctx: ctxs[i], key, o, base: stripLabel(o) });
+      }
+    });
+  }
+  const n = new Map<string, number>();
+  for (const s of all) n.set(s.base, (n.get(s.base) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  for (const s of all) {
+    const i = seen.get(s.base) ?? 0;
+    seen.set(s.base, i + 1);
+    (s.ctx.strips ??= {})[String(s.key)] = stripLabel({ ...s.o, i, n: n.get(s.base) });
+  }
 }
 
 /** Context for a split child (left/right `j`). */
@@ -118,6 +157,21 @@ export function blkAttrs(t: Block['t'] | 'run', ctx: BlockCtx, extra?: string | 
 /** The enlarge label's ceiling (tests/dist/a11y.test.ts). */
 export const ENLARGE_MAX = 160;
 
+/** Fill a one-slot chrome template with her text, shortened at a word boundary so the whole name (with `suffix`)
+ * stays ≤ ENLARGE_MAX characters. */
+function fitName(tpl: string, slot: 'caption' | 'context', text: string, suffix: string): string {
+  const base = fill(tpl, { [slot]: '\u0000' });
+  const room = ENLARGE_MAX - (base.length - 1) - suffix.length;
+  if (text.length > room) {
+    const cut = text.slice(0, room - 1);
+    const at = cut.lastIndexOf(' ');
+    text = `${(at > room / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.–—-]+$/, '')}…`;
+  }
+  return base.replace('\u0000', text) + suffix;
+}
+
+const ofN = (i?: number, n?: number) => (n && n > 1 ? fill(ui.media.ofN, { i: (i ?? 0) + 1, n }) : '');
+
 /**
  * The enlarge trigger's name (SPEC-V2 §6.1; chrome, never an alt draft): "Enlarge: {her caption}" when the figure has
  * her caption, else "Enlarge image, {context}" (her nearest heading, or the chapter label); " (i of n)" inside a
@@ -125,17 +179,22 @@ export const ENLARGE_MAX = 160;
  * `i` is 0-based.
  */
 export function enlargeLabel(o: { caption?: string; context: string; i?: number; n?: number }): string {
-  const ofN = o.n && o.n > 1 ? fill(ui.media.ofN, { i: (o.i ?? 0) + 1, n: o.n }) : '';
   const cap = o.caption ? stripHtml(o.caption) : '';
-  const base = cap ? fill(ui.media.enlargeCaption, { caption: '\u0000' }) : fill(ui.media.enlargeContext, { context: '\u0000' });
-  let text = cap || stripHtml(o.context);
-  const room = ENLARGE_MAX - (base.length - 1) - ofN.length;
-  if (text.length > room) {
-    const cut = text.slice(0, room - 1);
-    const at = cut.lastIndexOf(' ');
-    text = `${(at > room / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.–—-]+$/, '')}…`;
-  }
-  return base.replace('\u0000', text) + ofN;
+  return cap
+    ? fitName(ui.media.enlargeCaption, 'caption', cap, ofN(o.i, o.n))
+    : fitName(ui.media.enlargeContext, 'context', stripHtml(o.context), ofN(o.i, o.n));
+}
+
+/**
+ * A pan strip's region name (chrome): "Scrollable image: {her caption}", else "Scrollable image, {context}"
+ * ("Scrollable images" for a row), plus " (i of n)" when `n` > 1 (nameStrips() numbers the ones a page would repeat).
+ */
+export function stripLabel(o: { caption?: string; context: string; row?: boolean; i?: number; n?: number }): string {
+  const m = ui.media;
+  const cap = o.caption ? stripHtml(o.caption) : '';
+  return cap
+    ? fitName(o.row ? m.scrollRowCaption : m.scrollCaption, 'caption', cap, ofN(o.i, o.n))
+    : fitName(o.row ? m.scrollRowContext : m.scrollContext, 'context', stripHtml(o.context), ofN(o.i, o.n));
 }
 
 /** Plate's `enlarge` prop for a block figure (§8.4): the label, plus her caption / the id of her caption element. */

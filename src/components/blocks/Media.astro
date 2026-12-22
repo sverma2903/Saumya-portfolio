@@ -7,7 +7,7 @@
  * or dimension tags.
  */
 import type { Block, Media as M } from '../../lib/blocks';
-import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, stripLabel, type BlockCtx, type StripKey } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { alt } from '../../data/alt';
@@ -26,13 +26,15 @@ const frameFor = (mm: M): Frame | undefined => stagingOf(mm).frame ?? (block.fra
 // her `zoom: true` on a media block → 'deep' (1:1 emphasised in the lightbox), unless staging says otherwise
 const zoomFor = (mm: M): 'deep' | undefined => (block.zoom && !stagingOf(mm).zoom ? 'deep' : undefined);
 const enlargeFor = (i: number) => (logos ? false : enlargeOf(ctx, { caption: block.caption, capId, i, n: items.length }));
+// a strip's region name: page-unique from chapterCtxs() ("Scrollable image: {her caption}" / ", {context} (i of n)")
+const stripName = (k: StripKey) => ctx.strips?.[String(k)] ?? stripLabel({ caption: block.caption, context: ctx.context, row: k === 'row' });
 const f0 = facts(items[0]);
 const st0 = stagingOf(items[0]);
 // a single plate staged narrower than the measure never spans the wide track (a `wide` hint can't widen a capped file)
 const pw = !gallery && !st0.strip && !['phone', 'phone-baked'].includes(st0.frame ?? '') ? Math.min(st0.cap ?? Infinity, f0.w) : Infinity;
 const bctx = ctx.wide && !gallery && !logos && st0.cap != null && pw < 700 ? { ...ctx, wide: false } : ctx;
 const GalleryWrap = phones ? Strip : Fragment;
-const galleryWrapProps = phones ? { variant: 'row' as const, label: ctx.context } : {};
+const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('row') } : {};
 ---
 <figure {...blkAttrs('media', bctx, gallery ? 'fig fig--gallery' : logos ? 'fig fig--logos' : 'fig fig--single')}>
   {logos ? (
@@ -53,7 +55,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: ctx.context 
           return (
             <li class="gallery__item">
               {st.strip ? (
-                <Strip height={st.strip} aspect={facts(mm).aspect} all={!!st.stripAll} label={ctx.context} enlargeLabel={en ? en.label : undefined}>{plate}</Strip>
+                <Strip height={st.strip} aspect={facts(mm).aspect} all={!!st.stripAll} label={stripName(i)} enlargeLabel={en ? en.label : undefined}>{plate}</Strip>
               ) : plate}
             </li>
           );
@@ -61,7 +63,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: ctx.context 
       </ul>
     </GalleryWrap>
   ) : st0.strip ? (
-    <Strip height={st0.strip} aspect={f0.aspect} all={!!st0.stripAll} label={ctx.context} enlargeLabel={(enlargeFor(0) || undefined)?.label}>
+    <Strip height={st0.strip} aspect={f0.aspect} all={!!st0.stripAll} label={stripName(0)} enlargeLabel={(enlargeFor(0) || undefined)?.label}>
       <Plate layers={items} alt={alt(fileOf(items[0]))} frame={frameFor(items[0])} enlarge={enlargeFor(0)} zoom={zoomFor(items[0])} />
     </Strip>
   ) : (

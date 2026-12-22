@@ -7,7 +7,8 @@
  *
  *   · overflow-x: auto; overscroll-behavior-x: contain; the edges fade only on the side where more image waits
  *     (at the start there is no left fade; at the end no right fade), so every pixel can be seen unfaded
- *   · a focusable region (named by `label`, her nearest heading): arrow keys scroll it; a mouse can drag it
+ *   · a focusable region (named by `label`: lib/blocks-ctx.ts stripLabel(), "Scrollable image: {her caption}" or
+ *     "Scrollable image, {her nearest heading}", unique on the page): arrow keys scroll it; a mouse can drag it
  *   · an explicit Enlarge button under the window (a tap on a scroller must not open the viewer)
  *   (v2 WP0 M2: the "Drag" hint is gone; names come from ui.media and the caller's enlarge label. WP4 rewrites.)
  *   · variant "row": a row of separate figures (the PFF phones) — the track is the row itself, each item keeps its own
@@ -25,7 +26,7 @@ interface Props {
   variant?: 'image' | 'row';
   /** at every width (the filmstrip) */
   all?: boolean;
-  /** the scrolling region's name (her nearest heading, or the chapter label) */
+  /** the scrolling region's name (stripLabel(): unique on the page, never a bare heading) */
   label?: string;
   /** the image's enlarge label (SPEC-V2 §6.1): names the Enlarge button */
   enlargeLabel?: string;

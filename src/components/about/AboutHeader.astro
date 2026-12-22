@@ -26,7 +26,6 @@ import Portrait from './Portrait.astro';
     column-gap: var(--s-8);
     align-items: center;
     padding-block: var(--s-6) var(--s-7);
-    overflow-x: clip;                 /* the compass construction may reach past the sheet edge; it never scrolls it */
   }
   .ab-head__text { grid-column: 1 / span 6; padding-block: var(--s-7); }
   .ab-head :global(.portrait) { grid-column: 7 / -1; }
@@ -36,8 +35,9 @@ import Portrait from './Portrait.astro';
   .ab-head__btn { transition: color var(--dur-1) var(--ease-ui); }
   .ab-head__i { display: inline-flex; }
 
+  /* below 1024 the head is one column (§5.3 mobile stack): twelve tracks with 64 px gaps would need 704 px */
   @media (max-width: 1023.98px) {
-    .ab-head { padding-block: var(--s-6) var(--s-6); }
+    .ab-head { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding-block: var(--s-6) var(--s-6); }
     .ab-head__text { grid-column: 1 / -1; padding-block: var(--s-5) 0; }
     .ab-head :global(.portrait) { grid-column: 1 / -1; }
     .ab-head__cta { margin-block-start: var(--s-6); }

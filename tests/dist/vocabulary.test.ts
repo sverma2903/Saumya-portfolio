@@ -31,7 +31,9 @@ function ourText(raw: string): { where: string; text: string }[] {
     const t = norm(s ?? '');
     if (t) out.push({ where, text: t });
   };
-  push('<title>', root.querySelector('title')?.text);
+  // the document's own <title> (an inline <svg><title> is an SVG's name, scanned below as text like any other)
+  const docTitle = root.querySelectorAll('title').find((t) => !t.closest('svg'));
+  push('<title>', docTitle?.text);
   push('og:image:alt', root.querySelector('meta[property="og:image:alt"]')?.getAttribute('content'));
   for (const el of root.querySelectorAll('*')) {
     const tag = el.tagName.toLowerCase();
@@ -46,7 +48,7 @@ function ourText(raw: string): { where: string; text: string }[] {
       return;
     }
     const el = n as HTMLElement;
-    if (el.tagName === 'TITLE') return; // counted once, above
+    if (el === docTitle) return; // counted once, above
     const v = inV || (el.hasAttribute?.('data-v') ?? false);
     const c = inChrome || (el.hasAttribute?.('data-chrome') ?? false);
     for (const k of el.childNodes) walk(k, v, c);
@@ -66,7 +68,12 @@ function insideHers(s: string, i: number, j: number, allowed: string[]): boolean
   for (let k = j + 1, n = 0; k <= s.length && n < 4; k++) if (k === s.length || /\s/.test(s[k])) { rights.push(k); n++; }
   for (const l of lefts) for (const r of rights) {
     const w = s.slice(l, r).trim();
-    if (w.length < 12 && w !== s.trim()) continue;
+    if (w.length < 12) {
+      // a window this short says too little to be a quote: only a whole piece that IS one of her strings passes
+      // (a bare "levels" is not "varying levels of tech literacy")
+      if (w === s.trim() && cands.some((a) => a.trim() === w)) return true;
+      continue;
+    }
     if (cands.some((a) => a.includes(w))) return true;
   }
   return false;
@@ -92,9 +99,22 @@ describe.each(PAGES)('%s', (page) => {
 describe('the scan has teeth', () => {
   test('v1 words are caught; her own "high-level" is not', () => {
     const page = '<html><head><title>A-101 · Sheet</title></head><body><main><p>Key plan</p><button aria-label="Enlarge FIG. 2.1">x</button>'
-      + '<p data-v>Revision cloud</p><span title="≈ 4 min · 3 levels"></span><p>Enlarge image, High-level user flow</p></main></body></html>';
+      + '<p data-v>Revision cloud</p><span title="≈ 4 min · 3 levels"></span><p>Enlarge image, High-level user flow</p>'
+      + '<svg role="img"><title>Sheet A-101 · key plan</title></svg><span>levels</span></main></body></html>';
     const hits = ourText(page).filter((p) => V1_VOCABULARY.test(p.text));
-    expect(hits.map((h) => h.where)).toEqual(['<title>', 'button[aria-label]', 'span[title]', 'text', 'text']);
+    expect(hits.map((h) => `${h.where}: ${h.text}`)).toEqual([
+      '<title>: A-101 · Sheet',
+      'button[aria-label]: Enlarge FIG. 2.1',
+      'span[title]: ≈ 4 min · 3 levels',
+      'text: Key plan',
+      'text: Enlarge image, High-level user flow',
+      'text: Sheet A-101 · key plan', // an inline SVG's <title> is our text too
+      'text: levels',
+    ]);
+    // a bare short word never passes on a substring of hers; the whole of one of her strings does
+    expect(insideHers('levels', 0, 6, ['Users with varying levels of tech literacy', 'account-level'])).toBe(false);
+    expect(insideHers('level', 0, 5, ['account-level'])).toBe(false);
+    expect(insideHers('Levels', 0, 6, ['Levels'])).toBe(true);
     const t = 'Enlarge image, High-level user flow';
     const m = /level/i.exec(t)!;
     expect(insideHers(t, m.index, m.index + 5, ['The high-level user flow.', 'High-level user flow'])).toBe(true);

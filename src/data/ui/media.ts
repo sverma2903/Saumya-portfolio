@@ -11,6 +11,11 @@ export const media = {
   enlargeCaption: 'Enlarge: {caption}',
   enlargeContext: 'Enlarge image, {context}',
   ofN: ' ({i} of {n})',
+  /** a pan strip's region name (strips scroll sideways below 768; "images" for a row of phones), unique per page */
+  scrollCaption: 'Scrollable image: {caption}',
+  scrollContext: 'Scrollable image, {context}',
+  scrollRowCaption: 'Scrollable images: {caption}',
+  scrollRowContext: 'Scrollable images, {context}',
   close: 'Close',
   prev: 'Previous image',
   next: 'Next image',

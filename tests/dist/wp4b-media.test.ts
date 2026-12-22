@@ -5,6 +5,10 @@
  * integration.test.ts and a11y-r1.test.ts moved here (SPEC-V2 §10). WP4 replaces this file with media.test.ts.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
+import { cases } from '@/content/site';
+import { ui } from '@/data/ui';
+import { stripHtml } from '@/lib/text';
+import type { CaseSlug } from '@/lib/verbatim';
 import { distExists, load, PAGES } from './helpers';
 
 beforeAll(() => {
@@ -144,7 +148,28 @@ describe('mobile strips', () => {
     expect(strip).toBeTruthy();
     expect(strip.querySelectorAll('.gallery--phones [data-plate]')).toHaveLength(6);
     expect(strip.querySelector('[data-strip-enlarge]')).toBeNull();
-    expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toBeTruthy(); // her nearest heading
+    expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toBeTruthy(); // its region name
+  });
+  // below 768 every strip window is a focusable named region (strip.ts), so its name must be its own (axe
+  // landmark-unique) and must say it scrolls: never a bare heading, never a chapter's region name
+  const cue = ui.media.scrollContext.slice(0, ui.media.scrollContext.indexOf(','));
+  test.each(cases.map((c) => c.slug as CaseSlug))('%s: strip region names are unique, say they scroll, and are no chapter or heading name', (slug) => {
+    const { root } = load(slug);
+    const names = root.querySelectorAll('[data-strip-win]').map((w) => w.getAttribute('data-label') ?? '');
+    const cs = cases.find((c) => c.slug === slug)!;
+    if (['cloudflare', 'csbs', 'educademy', 'pff'].includes(slug)) expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+    const taken = new Set([
+      ...cs.sections.map((s) => stripHtml(s.label)),
+      ...root.querySelectorAll('h1, h2, h3, h4, h5, h6').map((h) => stripHtml(h.innerHTML).trim()),
+      ...root.querySelectorAll('[aria-label]:not([data-strip-win])').map((el) => el.getAttribute('aria-label')!),
+    ]);
+    for (const n of names) {
+      expect(n.startsWith(cue), n).toBe(true);
+      expect(taken.has(n), n).toBe(false);
+    }
+    // the filmstrip is a region in the HTML itself (it scrolls at every width): its aria-label is its data-label
+    for (const w of root.querySelectorAll('[data-strip-win][role="region"]')) expect(w.getAttribute('aria-label')).toBe(w.getAttribute('data-label'));
   });
   test('the Cloudflare configuration-flow diagram is an image strip with a labelled Enlarge button', () => {
     const { root } = load('cloudflare');
