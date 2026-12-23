@@ -43,7 +43,7 @@ const figStyle = capPx ? `--_cap: ${capPx}px` : undefined;
 const GalleryWrap = phones ? Strip : Fragment;
 const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('row') } : {};
 ---
-<figure {...blkAttrs('media', bctx, [gallery ? 'fig fig--gallery' : logos ? 'fig fig--logos' : 'fig fig--single', capPx && 'fig--capped'].filter(Boolean).join(' '))} style={figStyle}>
+<figure {...blkAttrs('media', bctx, [logos ? 'fig fig--logos' : gallery ? 'fig fig--gallery' : 'fig fig--single', capPx && 'fig--capped'].filter(Boolean).join(' '))} style={figStyle}>
   {logos ? (
     <ul class="logos" style={`--n: ${items.length}`} role="list">
       {items.map((mm) => (
