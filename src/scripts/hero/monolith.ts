@@ -87,6 +87,8 @@ const STEP = 0.5, STAGGER = 115, OUT = 520, HOLD = 700, BACK = 1100;
 // press · the ⊥ rights itself while the words are out, and turns back while still stepped out (a turn while flush
 // with its neighbours would cut its corners through them), then goes home last
 const FLIP_UP = 300, FLIP_MS = 900, FLIP_HOME = 800;
+// …and is lifted a little further while it turns, so its corners pass in front of its neighbours, never through them
+const FLIP_LIFT = 0.4;
 // press · the re-deal of the 10 plain cubes
 const DEAL_AT = 600, DEAL_STAGGER = 30, RECEDE = 0.28, RECEDE_MS = 300, SWAP_MS = 180, RETURN_MS = 360;
 // pointer (fine pointers only)
@@ -96,6 +98,12 @@ const EPS_RAD = 1e-4, EPS_UNIT = 1e-3;
 // watchdog: 5 consecutive frames over 50 ms during the intro or a press end it
 const SLOW_MS = 50, SLOW_FRAMES = 5;
 
+/** let the page handle input between the heavier setup steps (they all run after the first paint) */
+const yieldToPage = () => new Promise<void>((res) => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (s?.yield) s.yield().then(res, res);
+  else setTimeout(res, 0);
+});
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -263,7 +271,9 @@ export async function mountMonolith(stage: HTMLElement, opts: MountOptions): Pro
   faceGeo.setAttribute('instanceUv2', uvB);
   faceGeo.setAttribute('instanceMix', mixAttr);
 
+  await yieldToPage();
   const atlasCanvas = await buildAtlas();
+  await yieldToPage();
   const atlas: Texture = new CanvasTexture(atlasCanvas);
   atlas.colorSpace = SRGBColorSpace;
   atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -412,7 +422,9 @@ varying vec2 vMapUv2; varying float vMix;`)
       else if (lt >= OUT + HOLD) p = 1 - easeInOutSine(clamp01((lt - OUT - HOLD) / BACK));
       k.read = STEP * p;
     });
-    flipCube.spin = Math.PI * (easeInOutSine(clamp01((t - FLIP_UP) / FLIP_MS)) + easeInOutSine(clamp01((t - LAST_BACK) / FLIP_MS)));
+    const up = clamp01((t - FLIP_UP) / FLIP_MS), back = clamp01((t - LAST_BACK) / FLIP_MS);
+    flipCube.spin = Math.PI * (easeInOutSine(up) + easeInOutSine(back));
+    flipCube.read += FLIP_LIFT * (Math.sin(Math.PI * up) + Math.sin(Math.PI * back));
     dealSlots.forEach((slot, j) => {
       const u = t - (DEAL_AT + j * DEAL_STAGGER);
       const k = cubes[slot];
@@ -662,8 +674,10 @@ varying vec2 vMapUv2; varying float vMix;`)
     // not: the shadow and depth passes); only if it is ready on time does the intro play (never animate late)
     pose.yaw = START_YAW;
     render(false);
-    if (debug !== 'intro' && (debug === 'rest' || performance.now() > LATE_MS || session.get('sv:hero') === 'seen')) {
-      // skipped (late, seen this session, or asked for): fade in at rest
+    const r = stage.getBoundingClientRect();
+    const inView = r.bottom > 0 && r.top < innerHeight && !document.hidden;
+    if (debug !== 'intro' && (debug === 'rest' || performance.now() > LATE_MS || !inView || session.get('sv:hero') === 'seen')) {
+      // skipped (late, out of view, seen this session, or asked for): fade in at rest
       stage.dataset.skip = '';
       pose.yaw = REST_YAW;
       render(true);
