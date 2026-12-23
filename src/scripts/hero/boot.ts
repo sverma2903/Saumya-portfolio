@@ -10,7 +10,8 @@
  * The WebGL2 context is created here, on the stage's own canvas and with three's attributes, before the import: a
  * browser that cannot give one never downloads three. A cross-document view transition is let to finish first
  * (creating a context during the cross-fade makes Chromium drop the transition).
- * With ?hero= present, window.__hero exposes { state, whenSettled(), jump(yawDeg), press() } for tests (§3.7).
+ * With ?hero= present (rest, still, flat, t:<ms>, press:<ms>, intro; monolith.ts), window.__hero exposes
+ * { state, whenSettled(), jump(yawDeg), press() } for tests (§3.7).
  */
 type Handle = { whenSettled(): Promise<void>; jump(yawDeg: number): void; press(): void };
 type VT = { finished: Promise<unknown> };

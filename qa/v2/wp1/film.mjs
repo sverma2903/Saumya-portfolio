@@ -24,5 +24,5 @@ const W = 270, H = 290;
 const imgs = await Promise.all(tiles.map((t) => sharp(t).resize(W, H).toBuffer()));
 const cols = Math.min(6, imgs.length), rows = Math.ceil(imgs.length / cols);
 await sharp({ create: { width: cols * W, height: rows * H, channels: 3, background: '#fff' } })
-  .composite(imgs.map((input, i) => ({ input, left: (i % cols) * W, top: Math.floor(i / cols) * H }))).png().toFile(out);
+  .composite(imgs.map((input, i) => ({ input, left: (i % cols) * W, top: Math.floor(i / cols) * H }))).toFile(out); // format from the extension (.png, .webp)
 console.log('saved', out);

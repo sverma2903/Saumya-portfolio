@@ -15,6 +15,8 @@
  *               while the pointer or a press plays; still under reduced motion; flat on any failure (boot.ts)
  *   · budget    frames are drawn only while something moves; one high-quality frame per settle; nothing at rest,
  *               off-screen or in a hidden tab; a watchdog ends slow motion
+ *   · hooks     ?hero=rest · still · flat · t:<ms> (a frozen intro frame) · press:<ms> (a frozen press frame) · intro
+ *               (play the intro even when late or seen; for QA) — inert without ?hero (§3.7)
  */
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DepthTexture, DirectionalLight, DynamicDrawUsage, Euler,
