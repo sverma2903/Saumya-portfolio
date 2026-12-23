@@ -1,38 +1,48 @@
 ---
 /**
- * Concept · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). Orbit's design options: her title, her images in one row (equal height,
- * each sized by its aspect) with her caption under each, then her "Concept Analysis" label and her ± lines (her bold
- * +/− carry them). Each image is enlargeable, named by her caption. Concepts 4–5's repeated captions render verbatim.
+ * Concept · v2 (SPEC-V2 §6 `concept`; WP3). Orbit's five design options, on the wide track:
+ *   her title (h{hl}, Inter 600) on the reading axis (the measure);
+ *   her images in one justified row — every image the same height (about 320 px: the row is never taller, and is
+ *   centred when that makes it narrower than the track) — each with her caption under it (15 px ink-2); on phones a
+ *   horizontal pan (each image 260 px tall) that runs into the gutters with soft edges;
+ *   her "Concept Analysis" label (labels.conceptAnalysis, as typed) and her ± lines, without markers (her bold + / −
+ *   carry them), back on the reading axis.
+ * Each image is enlargeable, named by her caption. Concepts 4–5's repeated captions render verbatim.
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
-import { fileOf } from '../../lib/staging';
+import { facts, fileOf } from '../../lib/staging';
 import { stripHtml } from '../../lib/text';
 import { alt } from '../../data/alt';
 import { labels } from '../../content/site';
 interface Props { block: Extract<Block, { t: 'concept' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
-const items = block.media.map((mm, i) => ({ mm, i, a: mm.w / mm.h, caption: block.captions[i] }));
-const tracks = items.map((it) => `minmax(0, ${it.a.toFixed(4)}fr)`).join(' ');
+const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
+const items = block.media.map((mm, i) => {
+  const f = facts(mm);
+  return { mm, i, a: f.w / f.h, caption: block.captions[i] };
+});
+const sum = items.reduce((n, it) => n + it.a, 0);
+const tracks = items.map((it) => `minmax(0, ${r4(it.a)}fr)`).join(' ');
 const own = { ...ctx, context: stripHtml(block.title) };
 const analysis = block.analysis && block.analysis.length > 0 ? block.analysis : null;
 ---
-<div {...blkAttrs('concept', ctx)}>
-  <Tag class="concept__t" data-v set:html={rich(block.title)} />
-  <ol class="concept__row" role="list" style={`--_tracks: ${tracks}`}>
+<div {...blkAttrs('concept', ctx, 'concept')}>
+  <Tag class="concept__t h3" data-v set:html={rich(block.title)} />
+  <ol class="concept__row" role="list" style={`--_tracks: ${tracks}; --_sum: ${r4(sum)}; --_n: ${items.length}`}>
     {items.map((it) => (
-      <li class="concept__item">
-        <Plate layers={[it.mm]} alt={alt(fileOf(it.mm))} enlarge={enlargeOf(own, { caption: it.caption, i: it.i, n: items.length })} />
+      <li class="concept__item" style={`--_a: ${r4(it.a)}`}>
+        <Plate layers={[it.mm]} alt={alt(fileOf(it.mm))} enlarge={enlargeOf(own, { caption: it.caption, i: it.i, n: items.length })} class="concept__plate" />
         {it.caption && <p class="concept__cap" data-v set:html={rich(it.caption)} />}
       </li>
     ))}
   </ol>
   {analysis && (
     <div class="concept__analysis">
-      <p class="concept__alabel eyebrow" data-v>{labels.conceptAnalysis}</p>
+      <p class="concept__alabel" data-v>{labels.conceptAnalysis}</p>
       <ul class="concept__lines" role="list">
         {analysis.map((line) => <li data-v set:html={rich(line)} />)}
       </ul>
@@ -40,11 +50,33 @@ const analysis = block.analysis && block.analysis.length > 0 ? block.analysis : 
   )}
 </div>
 <style>
-  .concept__t { font-size: var(--fs-h3); font-weight: var(--w-head); line-height: 1.35; margin-block-end: var(--s-5); }
-  .concept__row { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: var(--_tracks); gap: var(--s-4); align-items: start; }
-  .concept__item { display: grid; gap: var(--s-3); min-inline-size: 0; }
+  .concept { display: grid; }
+  /* her title and her analysis keep the reading axis */
+  .concept__t, .concept__analysis { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
+  .concept__row {
+    --_h: 320px;
+    margin: var(--s-5) auto 0; padding: 0; list-style: none;
+    display: grid; grid-template-columns: var(--_tracks); column-gap: var(--s-4); align-items: start;
+    inline-size: 100%; max-inline-size: calc(var(--_sum) * var(--_h) + (var(--_n) - 1) * var(--s-4));
+  }
+  .concept__item { display: grid; align-content: start; gap: var(--s-3); min-inline-size: 0; }
   .concept__cap { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
   .concept__analysis { margin-block-start: var(--s-6); display: grid; gap: var(--s-3); }
+  .concept__alabel { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); }
   .concept__lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); color: var(--ink-2); }
-  @media (max-width: 639.98px) { .concept__row { grid-template-columns: minmax(0, 1fr); } }
+
+  /* phones: a horizontal pan into the gutters, each image 260 px tall, soft at both edges */
+  @media (max-width: 639.98px) {
+    .concept__row {
+      --_h: 260px;
+      display: flex; gap: var(--s-3); max-inline-size: none; inline-size: auto;
+      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter);
+      overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
+    }
+    .concept__row::-webkit-scrollbar { display: none; }
+    .concept__item { flex: 0 0 max(200px, calc(var(--_h) * var(--_a))); scroll-snap-align: start; }
+    .concept__item > :global(.concept__plate) { inline-size: calc(var(--_h) * var(--_a)); max-inline-size: 100%; }
+  }
 </style>

@@ -1,16 +1,21 @@
 ---
 /**
- * Feature · v2 WP0 M2 (SPEC-V2 §6; WP3 lays it out). One feature, in the renderer lib/features.ts chose:
- *   stacked  (a desktop capture) her kicker / n, title, lede, html and items in the measure; then her media, wide
- *   split    her text beside her media (`flip` swaps the visual order; DOM: text, then media); no media → text only
- * Her media is enlargeable, named by her title (capId). Cloudflare W4 shows her final screen (lR8M0Y…) as a normal
- * stacked feature: the v1 section cut (Compare) is gone; its wireframe still renders where she placed it in Ideate.
+ * Feature · v2 (SPEC-V2 §6 `feature`; WP3). One feature, in the renderer lib/features.ts chose:
+ *   stacked  (a desktop capture: Cloudflare W1–W4, Orbit's screens, PFF's decisions) on the wide track: her n / kicker
+ *            (as typed), title (serif), lede (serif), html and items (her list) in the measure; then her capture on a
+ *            --tint panel (radius --r, padding 5 %, at least 20 px), the capture itself at radius 8.
+ *   split    (CSBS 01–04, Educademy's lo-fi) on the wide track: her text 5/12 beside her media 7/12 on a --tint panel,
+ *            64 px apart, vertically centred; `flip` puts the media on the left. A file cropped at one edge by design
+ *            (staging `bleed`) sits flush against that edge of the panel. Below 961: her media first, then her text.
+ *            No media → her text only.
+ * Her media is enlargeable, named by her title (capId), and described by her text (aria-describedby: the recording's
+ * text alternative). The legacy anchors that name her title sit inside it.
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { singleRenderer, type SingleRenderer } from '../../lib/features';
 import { rich } from '../../lib/rich';
-import { fileOf, stagingOf } from '../../lib/staging';
+import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { stripHtml } from '../../lib/text';
 import { alt } from '../../data/alt';
 import Plate from '../media/Plate.astro';
@@ -23,18 +28,23 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
 const mm = block.media[0];
 const titleId = block.title ? `${ctx.id}-t` : undefined;
 const textId = `${ctx.id}-x`;
-const bleed = r === 'split' && mm ? stagingOf(mm).bleed : undefined;
+const st = mm ? stagingOf(mm) : {};
+const bleed = r === 'split' && mm ? st.bleed : undefined;
 const own = block.title ? { ...ctx, context: stripHtml(block.title) } : ctx;
 const hasText = !!(block.kicker || block.n || block.title || block.lede || block.html || block.items?.length);
+// a split row's media never grows past her file, its staging cap, or ~600 px tall (her tall lo-fi screens)
+const f = mm ? facts(mm) : undefined;
+const maxW = f && r === 'split' ? Math.round(Math.min(st.cap ?? Infinity, f.w, 600 * (f.w / f.h))) : undefined;
+const cls = ['feature', `feature--${r}`, block.flip && r === 'split' && 'feature--flip', !mm && 'feature--textonly'].filter(Boolean).join(' ');
 ---
-<div {...blkAttrs('feature', ctx, ['feature', `feature--${r}`, block.flip && r === 'split' ? 'feature--flip' : '', !mm ? 'feature--textonly' : ''].filter(Boolean).join(' '))} data-renderer={r}>
+<div {...blkAttrs('feature', ctx, cls)} data-renderer={r}>
   {hasText && (
     <div class="feature__text" id={textId}>
       {(block.kicker || block.n) && (
         <p class="feature__head eyebrow">
-          {block.kicker && <span data-v>{block.kicker}</span>}
-          {block.kicker && block.n && ' '}
           {block.n && <span data-v>{block.n}</span>}
+          {block.n && block.kicker && ' '}
+          {block.kicker && <span data-v>{block.kicker}</span>}
         </p>
       )}
       {block.title && <Tag class="feature__title title" id={titleId} data-v><LegacyAnchors inline slug={ctx.slug} sectionId={titleId!} /><Fragment set:html={rich(block.title)} /></Tag>}
@@ -46,21 +56,46 @@ const hasText = !!(block.kicker || block.n || block.title || block.lede || block
     </div>
   )}
   {mm && (
-    <div class:list={['feature__fig', bleed && `feature__fig--bleed-${bleed}`]} data-bleed={bleed}>
-      {block.media.map((x) => <Plate layers={[x]} alt={alt(fileOf(x))} enlarge={enlargeOf(own, { capId: titleId })} describedBy={textId} class={bleed ? 'plate--bleed' : undefined} />)}
+    <div class:list={['feature__fig', bleed && `feature__fig--bleed-${bleed}`]} data-bleed={bleed} style={maxW ? `--_max: ${maxW}px` : undefined}>
+      {block.media.map((x) => <Plate layers={[x]} alt={alt(fileOf(x))} enlarge={enlargeOf(own, { capId: titleId })} describedBy={textId} class="feature__plate" />)}
     </div>
   )}
 </div>
 <style>
   .feature { display: grid; gap: var(--s-6); }
-  .feature__text { display: grid; gap: var(--s-3); align-content: start; max-inline-size: var(--measure); }
-  .feature--stacked .feature__text { justify-self: center; inline-size: 100%; }
-  .feature__head { text-transform: uppercase; font-variant-numeric: tabular-nums; }
-  .feature__items { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--s-2); color: var(--ink-2); }
-  .feature__fig { min-inline-size: 0; }
-  .feature--stacked .feature__fig { padding: max(20px, 5%); border-radius: var(--r); background: var(--tint); }
+  .feature__text { display: grid; gap: var(--s-3); align-content: start; min-inline-size: 0; }
+  .feature__head { font-variant-numeric: tabular-nums; }
+  .feature__head + .feature__title { margin-block-start: calc(var(--s-1) * -1); }
+  .feature__lede { margin-block-start: var(--s-1); }
+  .feature__items { margin: var(--s-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); color: var(--ink-2); }
+  .feature__items > li { position: relative; padding-inline-start: 26px; }
+  .feature__items > li::before {
+    content: ''; position: absolute; inset-inline-start: 4px; inset-block-start: .62em;
+    inline-size: 6px; block-size: 6px; border-radius: 1.5px; background: var(--clay);
+  }
+
+  /* her media on the --tint panel; inside it her capture takes the smaller radius (the plate reads --r) */
+  .feature__fig {
+    min-inline-size: 0; display: grid; justify-items: center; align-content: center;
+    padding: max(20px, 5%); border-radius: var(--r); background: var(--tint);
+  }
+  .feature__fig > :global(.feature__plate) { --r: 8px; inline-size: 100%; max-inline-size: var(--_max, none); }
+  .feature__fig--bleed-right { justify-items: end; padding-inline-end: 0; }
+  .feature__fig--bleed-left { justify-items: start; padding-inline-start: 0; }
+  /* a bleed file is cropped by design at that edge: it meets the panel's edge, square */
+  .feature__fig--bleed-right > :global(.feature__plate) { --r: 8px 0 0 8px; }
+  .feature__fig--bleed-left > :global(.feature__plate) { --r: 0 8px 8px 0; }
+
+  /* stacked: her text in the measure, her capture full width under it */
+  .feature--stacked .feature__text { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
+
+  /* split: text 5/12 · media 7/12 (flip: media first); phones: media, then text */
+  .feature--split .feature__fig { order: -1; }
   @media (min-width: 961px) {
-    .feature--split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); align-items: center; }
-    .feature--split.feature--flip .feature__text { order: 2; }
+    .feature--split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); align-items: center; }
+    .feature--split .feature__fig { order: 0; }
+    .feature--split.feature--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    .feature--split.feature--flip .feature__fig { order: -1; }
+    .feature--textonly { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

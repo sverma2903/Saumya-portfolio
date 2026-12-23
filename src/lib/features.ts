@@ -1,5 +1,5 @@
 /**
- * features.ts · P0 creates → WP4b owns. Chooses the feature renderer per run (SPEC §6.2 `feature`).
+ * features.ts · v2 (SPEC-V2 §6 `feature`; WP3). Chooses the feature renderer per run.
  *
  * | Renderer          | Trigger                                                                     |
  * | stacked           | single feature whose media is a desktop capture (native w ≥ 1800, aspect ≥ 1.3) |
@@ -7,8 +7,8 @@
  * | phone (run)       | ≥ 2 consecutive features whose media are all staging `phone`                |
  * | player (run)      | ≥ 3 consecutive features with no title, a lede, and one desktop media each  |
  *
- * groupFeatures(section.blocks) returns the sequence the Chapter (WP5) renders: single blocks through
- * <Block>, runs through <FeatureRun renderer=…>.
+ * groupFeatures(section.blocks) returns the sequence the Chapter renders: single blocks through <Block> (with their
+ * renderer), runs through <FeatureRun renderer=…> (WalkthroughPhone / WalkthroughPlayer, WP4).
  */
 import type { Block, Media } from './blocks';
 import { dimsOf, fileOf, stagingOf } from './staging';

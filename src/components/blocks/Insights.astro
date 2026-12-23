@@ -1,7 +1,9 @@
 ---
 /**
- * Insights · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). One row per insight: her text (title, sub, items as a list) beside her
- * evidence image (enlargeable, named by her insight title); stacked below 961. No keynote tags, rules or letters.
+ * Insights · v2 (SPEC-V2 §6 `insights`; WP3). PFF's key insights, on the wide track: one row per insight, her text
+ * (5/12: title Inter 600 20 ink, her sub in body ink-2, her items as a list) beside her evidence image (7/12,
+ * enlargeable, named by her insight title), vertically centred, 64 px between rows; below 961 her text, then her image.
+ * No keynote tags, rules or letters.
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
@@ -19,7 +21,7 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
       <li class:list={['insight', { 'insight--img': !!it.img }]}>
         <div class="insight__text">
           <Tag class="insight__t" id={`${ctx.id}-i${i}`} data-v set:html={rich(it.title)} />
-          {it.sub && <p class="insight__sub" data-v set:html={rich(it.sub)} />}
+          {it.sub && <p class="insight__sub body" data-v set:html={rich(it.sub)} />}
           {it.items.length > 0 && <ul class="insight__items" role="list">{it.items.map((x) => <li data-v set:html={rich(x)} />)}</ul>}
         </div>
         {it.img && (
@@ -33,11 +35,17 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
 </div>
 <style>
   .insights { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-8); }
-  .insight { display: grid; gap: var(--s-6); align-items: center; }
-  .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
-  .insight__text { display: grid; gap: var(--s-3); align-content: start; }
-  .insight__t { font-size: 1.25rem; font-weight: var(--w-head); line-height: 1.35; color: var(--ink); }
-  .insight__sub { color: var(--ink-2); }
-  .insight__items { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--s-2); color: var(--ink-2); }
-  @media (max-width: 960px) { .insight--img { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } }
+  .insight { display: grid; gap: var(--s-5); align-items: center; }
+  .insight__text { display: grid; gap: var(--s-2); align-content: start; min-inline-size: 0; }
+  .insight__t { font-size: 1.25rem; font-weight: var(--w-head); line-height: 1.35; letter-spacing: -.008em; color: var(--ink); }
+  .insight__items { margin: var(--s-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); color: var(--ink-2); }
+  .insight__items > li { position: relative; padding-inline-start: 26px; }
+  .insight__items > li::before {
+    content: ''; position: absolute; inset-inline-start: 4px; inset-block-start: .62em;
+    inline-size: 6px; block-size: 6px; border-radius: 1.5px; background: var(--clay);
+  }
+  .insight__fig { min-inline-size: 0; }
+  @media (min-width: 961px) {
+    .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
+  }
 </style>

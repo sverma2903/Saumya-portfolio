@@ -1,8 +1,10 @@
 ---
 /**
- * Tabs · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). Her labels as text tabs over her images (scripts/case/tabs.ts keeps the
- * WAI-ARIA tabs pattern). The tablist is named by her nearest heading; each panel's image is enlargeable, named by its
- * tab. Without JS: every panel stacked under her label.
+ * Tabs · v2 (SPEC-V2 §6 `tabs`; WP3). Her labels as text tabs over her images, on the wide track
+ * (scripts/case/tabs.ts, loaded once by scripts/case/index.ts, keeps the WAI-ARIA tabs pattern). Inter 500 15: the
+ * active tab ink with a 1.5 px ink underline under its label only, on a 1 px --hair track as wide as the list; the
+ * others ink-2. The tablist is named by her nearest heading; each panel's image is enlargeable, named by its tab.
+ * Without JS: every panel stacked under her label.
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
@@ -31,11 +33,6 @@ const pid = (i: number) => `${ctx.id}-panel${i}`;
       </div>
     ))}
   </div>
-  <script>
-    // inside the block root: a script rendered between blocks would break the sibling rhythm
-    import { initTabs } from '../../scripts/case/tabs';
-    initTabs();
-  </script>
 </div>
 <style>
   .tabs__list { display: flex; flex-wrap: wrap; gap: var(--s-5); margin-block-end: var(--s-5); box-shadow: inset 0 -1px 0 var(--hair); inline-size: fit-content; }

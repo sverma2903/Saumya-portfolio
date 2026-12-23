@@ -1,12 +1,13 @@
 ---
 /**
- * Block · P0 (shared). The dispatcher: switch (block.t) → component (SPEC §6.1).
- * Every block component takes exactly `{ block: Extract<Block, { t: 'X' }>; ctx: BlockCtx }`.
- * Feature RUNS (WalkthroughPhone / WalkthroughPlayer) are grouped by the Chapter (lib/features.ts →
- * groupFeatures) and rendered by <FeatureRun>; a single feature comes through here.
+ * Block · v2 (SPEC-V2 §6; WP3). The dispatcher: block.t → component. Every block component takes
+ * `{ block: Extract<Block, { t: 'X' }>; ctx: BlockCtx }` (a single feature also takes the renderer the Chapter's
+ * groupFeatures() chose). Feature RUNS (WalkthroughPhone / WalkthroughPlayer) are grouped by the Chapter
+ * (lib/features.ts) and rendered by <FeatureRun>; a single feature comes through here.
  */
 import type { Block } from '../../lib/blocks';
 import type { BlockCtx } from '../../lib/blocks-ctx';
+import type { SingleRenderer } from '../../lib/features';
 import Heading from './Heading.astro';
 import SubHeading from './SubHeading.astro';
 import Lede from './Lede.astro';
@@ -30,13 +31,14 @@ import Feature from './Feature.astro';
 interface Props {
   block: Block;
   ctx: BlockCtx;
+  renderer?: SingleRenderer;
 }
-const { block, ctx } = Astro.props;
+const { block, ctx, renderer } = Astro.props;
 const COMPONENTS = {
   h: Heading, h3: SubHeading, lede: Lede, p: Para, small: Small, list: List, stats: Stats, cta: Cta,
   callout: Callout, cards: Cards, stories: Stories, timeline: Timeline, insights: Insights, split: Split,
   tabs: Tabs, concept: Concept, spacer: Spacer, media: Media, feature: Feature,
 } as const;
-const Comp = COMPONENTS[block.t] as (props: { block: Block; ctx: BlockCtx }) => unknown;
+const Comp = COMPONENTS[block.t] as (props: { block: Block; ctx: BlockCtx; renderer?: SingleRenderer }) => unknown;
 ---
-<Comp block={block} ctx={ctx} />
+{block.t === 'feature' ? <Comp block={block} ctx={ctx} renderer={renderer} /> : <Comp block={block} ctx={ctx} />}

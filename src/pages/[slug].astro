@@ -1,13 +1,15 @@
 ---
 /**
- * /cloudflare … /educademy · v2 (SPEC-V2 §5.2; WP0 M2 stripped it, WP3 owns it).
- * Order: CaseHeader (her eyebrow, title, deck, meta, CTA; her cover) → CaseBody (her chapters) → Next → the footer
- * ("Let's build the next one together!", Base). One module (scripts/case/index.ts) runs after the article, so no
- * <script> ever sits between two blocks (the rhythm is sibling-based).
+ * /cloudflare … /educademy · v2 (SPEC-V2 §5.2; WP3).
+ * Order: CaseHeader (her eyebrow, title, deck, meta, CTA; her cover) → Contents (≥ 1280 only, fixed beside the
+ * chapters) → CaseBody (her chapters) → Next → the footer ("Let's build the next one together!", Base). One module
+ * (scripts/case/index.ts) runs after the article, so no <script> ever sits between two blocks (the rhythm is
+ * sibling-based).
  */
 import Base from '../layouts/Base.astro';
 import CaseHeader from '../components/case/CaseHeader.astro';
 import CaseBody from '../components/case/CaseBody.astro';
+import Contents from '../components/case/Contents.astro';
 import Next from '../components/case/Next.astro';
 import { cases } from '../content/site';
 import { caseLd, ogImageAlt, ogImagePath } from '../lib/seo';
@@ -48,6 +50,7 @@ const jsonLd = caseLd({ slug, title: cs.title, metaTitle: cs.metaTitle, descript
 >
   <article class="case" data-case={slug}>
     <CaseHeader cs={cs} deck={deck.text} cover={cover} />
+    <Contents chapters={chapters} />
     <CaseBody cs={cs} chapters={chapters} />
     <Next slug={slug} />
   </article>

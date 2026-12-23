@@ -1,27 +1,64 @@
 ---
 /**
- * Next · v2 WP0 M2 stub (SPEC-V2 §5.2; WP3 builds it out with the next case's card media). The way on from a case:
- * "Next" (chrome), her next case's title as the link, and her line for it. Next = nextCase (her order, cycling); the
- * title and line come from data/cases.ts. Hook: [data-next].
+ * Next · v2 (SPEC-V2 §5.2; WP3). The way on from a case, 128 px under her last chapter: "Next" (chrome), her next
+ * case's title (the link) and her line for it, beside that case's card media (3:2 on her tone: her home-card cover with
+ * her fit for a selected case, her Play thumbnail for a further one). Next = nextCase (her order, cycling); title, line
+ * and media come from data/cases.ts.
+ *
+ * The title's link is stretched over the whole block (one link, named by her title); the media is decorative here
+ * (aria-hidden, alt=""): it repeats the next page's cover. A GIF shows its still and plays only while the block is
+ * hovered or holds focus ([data-hover-play], WP4), never under reduced motion or Save-Data.
+ * Desktop: text 5/12 beside media 7/12, vertically centred. Below 768: text, then media. Hook: [data-next].
  */
 import { caseEntry, nextCase } from '../../data/cases';
 import { ui } from '../../data/ui';
 import { keepCompounds } from '../../lib/typeset';
 import type { CaseSlug } from '../../lib/verbatim';
+import Plate from '../media/Plate.astro';
 interface Props { slug: CaseSlug }
 const { slug } = Astro.props;
 const next = caseEntry(nextCase(slug));
+// her card: the cover on her tone, with her fit ('shot' · 'cover' · 'contain'); her Play thumbnail: its own layers
+const media = next.card
+  ? { layers: [next.card.cover], tone: next.card.tone, fit: next.card.fit }
+  : next.mini
+    ? { layers: next.mini.layers, tone: next.mini.tone, fit: 'contain' as const }
+    : null;
 ---
-<section class="next wide-col" data-next aria-labelledby="next-h">
-  <p class="eyebrow next__eyebrow">{ui.case.next}</p>
-  <h2 class="h2 next__title" id="next-h"><a class="next__link" href={next.href} data-v set:html={keepCompounds(next.title.text)} /></h2>
-  <p class="next__line body" data-v>{next.line.text}</p>
+<section class="next wide-col" data-next data-hover-play aria-labelledby="next-h">
+  <div class="next__text">
+    <p class="next__eyebrow">{ui.case.next}</p>
+    <h2 class="h2 next__title" id="next-h"><a class="next__link" href={next.href} data-v set:html={keepCompounds(next.title.text)} /></h2>
+    <p class="next__line body" data-v>{next.line.text}</p>
+  </div>
+  {media && (
+    <div class="next__media" aria-hidden="true">
+      <Plate layers={media.layers} stage={media.tone} aspect={3 / 2} fit={media.fit} frame="bare" alt="" enlarge={false} still class="next__plate" />
+    </div>
+  )}
 </section>
+
 <style>
-  .next { margin-block-start: var(--s-10); display: grid; gap: var(--s-3); justify-items: start; }
-  .next__eyebrow { letter-spacing: 0; }
+  .next {
+    position: relative;
+    margin-block-start: var(--s-10);
+    display: grid; gap: var(--s-6); align-items: center;
+  }
+  .next__text { display: grid; gap: var(--s-3); justify-items: start; min-inline-size: 0; }
+  .next__eyebrow { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); }
+  .next__title { max-inline-size: 16em; }
   .next__title :global(.nobr) { white-space: nowrap; }
   .next__link { color: var(--ink); text-decoration: none; }
-  .next__link:hover { text-decoration: underline 1px; text-underline-offset: .18em; text-decoration-color: rgb(18 18 18 / .35); color: var(--ink); }
+  /* one link: her title, stretched over the whole block */
+  .next__link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .next:hover .next__link { color: var(--ink); text-decoration: underline 1px; text-underline-offset: .18em; text-decoration-color: rgb(18 18 18 / .35); }
+  .next__link:focus-visible { outline: none; }
+  .next:has(.next__link:focus-visible) { outline: 2px solid var(--rust-deep); outline-offset: 8px; border-radius: 18px; }
   .next__line { max-inline-size: 34em; }
+  .next__media { min-inline-size: 0; border-radius: var(--r); overflow: hidden; }
+  .next__media :global(.next__plate) { inline-size: 100%; }
+  @media (min-width: 768px) {
+    .next { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
+  }
+  @media (forced-colors: active) { .next:has(.next__link:focus-visible) { outline-color: Highlight; } }
 </style>

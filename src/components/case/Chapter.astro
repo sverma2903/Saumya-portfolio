@@ -1,29 +1,32 @@
 ---
 /**
- * Chapter · v2 WP0 M2 (SPEC-V2 §5.2; WP3 owns). One full-width <section class="chapter" id={her section id}> per
- * section of hers: its legacy anchors, her label as the h2 (15 px Inter 500 ink-2; visually hidden when it repeats her
- * first `h`), then her blocks — single blocks through <Block>, feature runs through <FeatureRun> (lib/features.ts).
+ * Chapter · v2 (SPEC-V2 §5.2, §6; WP3). One full-width <section class="chapter" id={her section id}> per section of
+ * hers: its legacy anchors, her label as the h2 (15 px Inter 500 ink-2; visually hidden when it repeats her first `h`),
+ * then her blocks — single blocks through <Block>, feature runs through <FeatureRun> (lib/features.ts).
  *
- * The chapter is a content grid, so every track shares one centre line (§5.2): prose, stats, callouts and CTAs sit in
- * the measure (700), media and cards in the figure column (880, `is-figure`), and whatever resolveWide() promotes on
- * the wide track (1120, `is-wide`). Space only — no rules, numbers, bubbles or minutes. Chapters after the first skip
- * rendering off-screen (content-visibility: auto), sized by data/chapter-heights.json (WP3 regenerates it).
+ * The chapter is a content grid, so every track shares one centre line (§5.2): prose, stats, notes and CTAs sit in the
+ * measure (700), media and cards in the figure column (880, `is-figure`), and whatever resolveWide() promotes on the
+ * wide track (1120, `is-wide`). A block may also name the grid's lines itself (the hanging numerals of a one-column
+ * numbered list run from figure-start to measure-end).
+ *
+ * Rhythm (§6), sibling-based: grid items never collapse their margins, so the space between two blocks is only ever
+ * the margin-block-start of the second. Space only — no rules, numbers, bubbles or minutes. Chapters after the first
+ * skip rendering off-screen (content-visibility: auto), sized by data/chapter-heights.json (tools/chapter-heights.mjs).
  */
 import type { CaseStudy } from '../../lib/blocks';
 import type { ChapterCtx } from '../../lib/blocks-ctx';
-import { stripHtml } from '../../lib/text';
+import { labelRepeatsHeading } from '../../lib/blocks-ctx';
 import Block from '../blocks/Block.astro';
 import FeatureRun from '../blocks/FeatureRun.astro';
 import LegacyAnchors from './LegacyAnchors.astro';
 import heights from '../../data/chapter-heights.json';
 interface Props { cs: CaseStudy; chapter: ChapterCtx }
 const { cs, chapter } = Astro.props;
-const hs = (heights as Record<string, Record<string, Record<string, number>> | string>)[cs.slug];
-const h = typeof hs === 'object' ? hs[chapter.section.id] : undefined;
-const cis = h ? (['xl', 'l', 'm', 's'] as const).filter((k) => h[k]).map((k) => `--cis-${k}: ${h[k]}px`).join('; ') : undefined;
 const { section, ctxs, groups } = chapter;
-const firstH = section.blocks.find((b) => b.t === 'h');
-const hidden = !!firstH && firstH.t === 'h' && stripHtml(firstH.text) === stripHtml(section.label);
+const hs = (heights as Record<string, Record<string, Record<string, number>> | string>)[cs.slug];
+const h = typeof hs === 'object' ? hs[section.id] : undefined;
+const cis = h ? (['xl', 'l', 'm', 's'] as const).filter((k) => h[k]).map((k) => `--cis-${k}: ${h[k]}px`).join('; ') : undefined;
+const hidden = labelRepeatsHeading(section);
 ---
 <section id={section.id} class="chapter" aria-labelledby={`${section.id}-h`} data-chapter={chapter.index} style={cis}>
   <LegacyAnchors slug={cs.slug} sectionId={section.id} />
@@ -31,7 +34,7 @@ const hidden = !!firstH && firstH.t === 'h' && stripHtml(firstH.text) === stripH
   {groups.map((g) =>
     g.kind === 'run'
       ? <FeatureRun blocks={g.indices.map((i) => section.blocks[i]) as never} ctxs={g.indices.map((i) => ctxs[i])} renderer={g.renderer} />
-      : <Block block={section.blocks[g.index]} ctx={ctxs[g.index]} />,
+      : <Block block={section.blocks[g.index]} ctx={ctxs[g.index]} renderer={g.renderer} />,
   )}
 </section>
 
@@ -56,27 +59,53 @@ const hidden = !!firstH && firstH.t === 'h' && stripHtml(firstH.text) === stripH
   .chapter > :global(.is-wide) { grid-column: wide; }
   .chapter > :global(.legacy-anchor) { grid-column: auto; }
 
-  /* rhythm (§6), sibling-based: grid items keep their own margins, so only margin-block-start is set */
+  /* ---- rhythm (§6). Later rules win ties, so the order below is the precedence: the larger space wins where two
+     rules meet (a heading after a figure keeps its 96, a lede-lg after a figure its 64) ---- */
+  /* block → block */
   .chapter > :global(* + *) { margin-block-start: var(--s-5); }
-  .chapter > :global(.chapter__label) { margin-block-start: 0; }
+  /* her consecutive paragraphs read as one passage */
+  .chapter > :global(.blk--p + .blk--p) { margin-block-start: 1.05em; }
+  /* her CTA row */
+  .chapter > :global(.blk--cta) { margin-block-start: var(--s-6); }
+  /* around figures, stats, features and runs */
+  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats)),
+  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats) + *) { margin-block-start: var(--s-7); }
+  /* around her large pull lines */
+  .chapter > :global(.blk--lede-lg),
+  .chapter > :global(.blk--lede-lg + *) { margin-block-start: var(--s-8); }
+  /* her sub-level heading: 64 above, its text close under it */
+  .chapter > :global(.blk--h3) { margin-block-start: var(--s-8); }
+  .chapter > :global(.blk--h3 + *) { margin-block-start: var(--s-3); }
+  /* her heading: 96 above (64 after the chapter label or a note), 16 under it (32 before a figure) */
   .chapter > :global(.blk--h) { margin-block-start: var(--s-9); }
   .chapter > :global(:is(.chapter__label, .blk--callout) + .blk--h) { margin-block-start: var(--s-8); }
-  .chapter > :global(.chapter__label.vh + .blk--h) { margin-block-start: 0; }
   .chapter > :global(.blk--h + *) { margin-block-start: var(--s-4); }
-  .chapter > :global(.blk--h3) { margin-block-start: var(--s-8); }
-  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats, .blk--run)),
-  .chapter > :global(:is(.is-figure, .is-wide, .blk--stats, .blk--run) + *) { margin-block-start: var(--s-7); }
+  .chapter > :global(.blk--h + :is(.is-figure, .is-wide, .blk--stats)) { margin-block-start: var(--s-6); }
+  /* between her features */
   .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-9); }
+  /* the chapter label → its first block; a label hidden because her first heading repeats it takes no space */
+  .chapter > :global(.chapter__label) { margin-block-start: 0; }
+  .chapter > :global(.chapter__label + :not(.blk--h)) { margin-block-start: var(--s-5); }
+  .chapter > :global(.chapter__label.vh + *) { margin-block-start: 0; }
 
+  /* ---- off-screen chapters skip rendering, behind their measured height (keys: ≥ 1280 · 961–1279 · 640–960 · < 640) ---- */
   .chapter:not(:first-of-type) { content-visibility: auto; contain-intrinsic-size: auto var(--_cis, 1400px); }
   .chapter { --_cis: var(--cis-xl); }
   @media (max-width: 1279.98px) { .chapter { --_cis: var(--cis-l); } }
   @media (max-width: 960px) { .chapter { --_cis: var(--cis-m); } }
+
   @media (max-width: 639.98px) {
-    .chapter { --_cis: var(--cis-s); margin-block-start: var(--s-8); }
+    .chapter { --_cis: var(--cis-s); margin-block-start: 80px; }
     .chapter:first-of-type { margin-block-start: var(--s-8); }
-    .chapter > :global(.blk--h) { margin-block-start: 72px; }
+    .chapter > :global(.blk--lede-lg),
+    .chapter > :global(.blk--lede-lg + *) { margin-block-start: var(--s-7); }
     .chapter > :global(.blk--h3) { margin-block-start: var(--s-7); }
+    .chapter > :global(.blk--h3 + *) { margin-block-start: var(--s-3); }
+    .chapter > :global(.blk--h) { margin-block-start: 72px; }
+    .chapter > :global(:is(.chapter__label, .blk--callout) + .blk--h) { margin-block-start: var(--s-7); }
+    .chapter > :global(.blk--h + *) { margin-block-start: var(--s-4); }
+    .chapter > :global(.blk--h + :is(.is-figure, .is-wide, .blk--stats)) { margin-block-start: var(--s-5); }
     .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-8); }
+    .chapter > :global(.chapter__label.vh + *) { margin-block-start: 0; }
   }
 </style>

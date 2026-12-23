@@ -1,11 +1,12 @@
 ---
 /**
- * CaseHeader · v2 WP0 M2 (SPEC-V2 §5.2; WP3 owns). In the measure: her eyebrow, her title (h1), her deck (deckOf),
- * her meta as a plain <dl class="meta">, and her first-section CTA promoted (the first item an outline pill, a second
- * a text link: PFF "Outcome" → #highlights). Then her cover, 16:9 on her stage, on the wide track: not enlargeable,
- * no label, no dimension strings, no view-transition name.
+ * CaseHeader · v2 (SPEC-V2 §5.2; WP3). In the measure, 96 px under the nav (48 on phones): her eyebrow (in capitals),
+ * her title (h1), her deck (deckOf), her meta as a plain <dl class="meta"> (one column per pair; key/value rows on
+ * phones), and her first-section CTA promoted (the first item the outline pill, a second a text link: PFF "Outcome" →
+ * #highlights; the CTA also stays where she placed it). Then her cover, 64 px below on the wide track: 16:9 on her
+ * stage (4:3 on phones, her pads × 0.75), not enlargeable, no label, no dimension strings, no view-transition name.
  * Hooks: header[data-case-head] · .case-head__eyebrow · h1 · .case-head__deck · dl.meta · .case-head__cta ·
- * .case-head__second.
+ * .case-head__second · [data-case-cover] (the contents list waits for it to scroll past).
  */
 import type { CaseStudy } from '../../lib/blocks';
 import type { CoverPlate } from '../../data/cases';
@@ -21,6 +22,8 @@ const firstCta = cs.sections[0]?.blocks.find((b) => b.t === 'cta');
 const ctas = firstCta && firstCta.t === 'cta' ? firstCta.items : [];
 const [primary, secondary] = ctas;
 const layers = plateLayers(cover);
+// phones: the cover box turns 4:3 and her stage margins shrink to three quarters (one custom property per layer)
+const padVars = cover.layers.map((l, i) => `--_p${i + 1}: ${Math.round((l.pad ?? 0) * 0.75 * 100) / 100}`).join('; ');
 const top = cover.layers[cover.layers.length - 1].file;
 // presentation-only: the noun phrases of her titles that a line should not split (lib/typeset.ts keepPhrases; exact
 // substrings, textContent unchanged — a phrase no longer in her title is simply ignored)
@@ -59,7 +62,7 @@ const TITLE_PHRASES: Record<string, readonly string[]> = {
       </p>
     )}
   </div>
-  <div class="wide-col case-head__cover-col">
+  <div class="wide-col case-head__cover-col" data-case-cover style={padVars}>
     <Plate layers={layers} stage={cover.stage} aspect={cover.aspect} priority="high" alt={alt(top)} frame="bare" enlarge={false} class="case-head__cover" />
   </div>
 </header>
@@ -86,5 +89,12 @@ const TITLE_PHRASES: Record<string, readonly string[]> = {
     .meta { grid-template-columns: minmax(0, 1fr); }
     .meta__row { grid-template-columns: 88px minmax(0, 1fr); gap: var(--s-3); }
     .case-head__cover-col :global(.case-head__cover .plate__view) { aspect-ratio: 4 / 3 !important; }
+    /* her layers keep their stage margin, at three quarters (Plate places each layer inline by its pad) */
+    .case-head__cover-col :global(.case-head__cover .plate__view > .plate__media:nth-of-type(1)) {
+      inset: calc(var(--_p1, 0) * 1%) !important; inline-size: calc(100% - var(--_p1, 0) * 2%) !important; block-size: calc(100% - var(--_p1, 0) * 2%) !important;
+    }
+    .case-head__cover-col :global(.case-head__cover .plate__view > .plate__media:nth-of-type(2)) {
+      inset: calc(var(--_p2, 0) * 1%) !important; inline-size: calc(100% - var(--_p2, 0) * 2%) !important; block-size: calc(100% - var(--_p2, 0) * 2%) !important;
+    }
   }
 </style>

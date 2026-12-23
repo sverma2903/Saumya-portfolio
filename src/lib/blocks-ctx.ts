@@ -1,5 +1,5 @@
 /**
- * blocks-ctx.ts · v2 (SPEC-V2 §6; WP0 M2 lands it, WP3 owns it). The contract between the Chapter and every block
+ * blocks-ctx.ts · v2 (SPEC-V2 §6; WP0 M2 landed it, WP3 owns it). The contract between the Chapter and every block
  * component.
  *
  *   every block component:  interface Props { block: Extract<Block, { t: 'X' }>; ctx: BlockCtx }
@@ -14,7 +14,7 @@ import type { Block, CaseStudy, Section } from './blocks';
 import { groupFeatures, type Group } from './features';
 import { blockId, headingId, splitChildId } from './ids';
 import { dimsOf, fileOf, stagingOf } from './staging';
-import { stripHtml } from './text';
+import { decodeEntities, stripHtml } from './text';
 import { fill, ui } from '../data/ui';
 
 export interface BlockCtx {
@@ -58,6 +58,15 @@ export function resolveWide(b: Block): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Her chapter label repeats her first heading in that chapter (Cloudflare and others: "Reflection" / "Reflection"):
+ * the label stays as the chapter's h2 for assistive tech and the contents list, but is visually hidden (§5.2).
+ */
+export function labelRepeatsHeading(section: Section): boolean {
+  const first = section.blocks.find((b) => b.t === 'h');
+  return !!first && first.t === 'h' && stripHtml(first.text) === stripHtml(section.label);
 }
 
 export interface ChapterCtx {
@@ -153,6 +162,11 @@ export function blkAttrs(t: Block['t'] | 'run', ctx: BlockCtx, extra?: string | 
   if (extra) cls.push(extra);
   return { class: cls.join(' '), id: ctx.id, 'data-block': t };
 }
+
+/** A stat value that is a figure: optional ~ / > / ≈, digits, an optional unit ("~60%", "~ 600 K", "&gt; 80%"). */
+export const NUMERAL = /^[>~≈]?\s?[\d.,]+\s?(%|K|M|PB)?$/;
+/** A stats row of numerals only gets the large figures; any phrase in the row sets the whole row as phrases (§6). */
+export const isNumeralRow = (values: string[]): boolean => values.every((v) => NUMERAL.test(decodeEntities(v).trim()));
 
 /** The enlarge label's ceiling (tests/dist/a11y.test.ts). */
 export const ENLARGE_MAX = 160;
