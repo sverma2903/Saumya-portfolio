@@ -1,22 +1,25 @@
 /**
- * board.ts · WP6. How each of her five Play items is pinned (SPEC §5.4). Presentation only: her titles, tags, links,
- * stages (`tone`) and media come from site.ts `play.items`, in her order.
+ * board.ts · v2 WP5 (SPEC-V2 §5.4). How each of her five Play items sits on its stage. Presentation only: her titles,
+ * tags, links, stages (`tone`) and media come from site.ts `play.items`, in her order.
  *
- *   box     the stage's aspect (w / h): the two phone videos stand in 3:4 stages, ExpressLanes in 1:1, Orbit at its
- *           backdrop's native 1.915, Educademy at its own 0.96 (it carries its stage in its pixels)
- *   rot     the pin's rotation at rest (≥ 1024px only; 0° below): −0.6°, +0.4°, −0.3°, +0.5°, −0.4°
- *   device  the phone videos: the device is sized BY HEIGHT (a share of the stage) and centred on the stage
- *   scale   ExpressLanes only — the documented integrity exception (§6.4 #2): her 3840 × 3984 JPG is contained in its
- *           1:1 stage and scaled 1.2×, which clips only the uniform #f2f2f2 margin around the laptop (see LAPTOP_BBOX)
- *   layers  Orbit: her backdrop at its native aspect (fills the stage exactly) + her laptop contained with 6% padding,
- *           layered as on her original card
+ *   row     her five items in two rows at ≥ 1024 px: row A (Conversense, ExpressLanes, Teachable) three across on 4:5
+ *           stages, row B (Orbit, Educademy) two across on 3:2 stages. Below 1024 every stage is 4:5 (STAGE.a),
+ *           except the fifth item, which spans both columns on a 3:2 stage at 640–1023 (PinBoard.astro)
+ *   box     the item's stage aspect (w / h) on the wide board: STAGE[row]
+ *   device  the phone videos: the device is sized BY HEIGHT (a share of the stage height) and centred on the stage
+ *   scale   ExpressLanes only, the documented exception: her 3840 × 3984 JPG is contained in its 4:5 stage and scaled
+ *           1.2×, which clips only the uniform #f2f2f2 margin around the laptop (LAPTOP_BBOX; tests/unit/play.test.ts)
+ *   pad     Orbit: her laptop contained with 6 % padding over her backdrop (which covers the stage, her `fit: 'cover'`)
+ * Nothing is rotated, taped or lifted: the stages stand square on the page.
  */
-export type PinKind = 'device' | 'scaled' | 'layered' | 'natural';
-export interface PinConf {
+export type PlayKind = 'device' | 'scaled' | 'layered' | 'natural';
+export type PlayRow = 'a' | 'b';
+export interface PlayConf {
   key: 'conversense' | 'expresslanes' | 'teachable' | 'orbit' | 'educademy';
-  kind: PinKind;
+  kind: PlayKind;
+  row: PlayRow;
+  /** the stage aspect (w / h) on the wide board */
   box: number;
-  rot: number;
   /** device height as a share of the stage height (device kind) */
   device?: number;
   scale?: number;
@@ -24,13 +27,21 @@ export interface PinConf {
   pad?: number;
 }
 
-export const PINS: Record<string, PinConf> = {
-  'GHjG21Lo2f64p4k0y3obKTFGgck.mp4': { key: 'conversense', kind: 'device', box: 3 / 4, rot: -0.6, device: 0.84 },
-  'sgdIeQ2FYc9vdl8NcEV3RS8g.jpg': { key: 'expresslanes', kind: 'scaled', box: 1, rot: 0.4, scale: 1.2 },
-  '6GwunOSeX0YVHJspIvJG7W3Q.mp4': { key: 'teachable', kind: 'device', box: 3 / 4, rot: -0.3, device: 0.84 },
-  'T8tenCXKluVSCNxnIJ2yBvycmw.jpg': { key: 'orbit', kind: 'layered', box: 3849 / 2010, rot: 0.5, pad: 6 },
-  'bDbWbcvql01Q5iZy5tdbwCEUt0.jpg': { key: 'educademy', kind: 'natural', box: 3840 / 3984, rot: -0.4 },
+/** The stage aspects: row A, and every stage below 1024 px but the fifth at 640–1023, are 4:5; row B is 3:2 on the wide board. */
+export const STAGE: Record<PlayRow, number> = { a: 4 / 5, b: 3 / 2 };
+
+export const PINS: Record<string, PlayConf> = {
+  'GHjG21Lo2f64p4k0y3obKTFGgck.mp4': { key: 'conversense', kind: 'device', row: 'a', box: STAGE.a, device: 0.84 },
+  'sgdIeQ2FYc9vdl8NcEV3RS8g.jpg': { key: 'expresslanes', kind: 'scaled', row: 'a', box: STAGE.a, scale: 1.2 },
+  '6GwunOSeX0YVHJspIvJG7W3Q.mp4': { key: 'teachable', kind: 'device', row: 'a', box: STAGE.a, device: 0.84 },
+  'T8tenCXKluVSCNxnIJ2yBvycmw.jpg': { key: 'orbit', kind: 'layered', row: 'b', box: STAGE.b, pad: 6 },
+  'bDbWbcvql01Q5iZy5tdbwCEUt0.jpg': { key: 'educademy', kind: 'natural', row: 'b', box: STAGE.b },
 };
+
+/** Every stage aspect an item can stand in: its wide-board box, and 4:5 below 1024 px. */
+export function stagesOf(c: PlayConf): number[] {
+  return [...new Set([c.box, STAGE.a])];
+}
 
 /**
  * The laptop's bounding box inside `sgdIeQ2FYc9vdl8NcEV3RS8g.jpg`, measured from the file (every pixel that differs from
@@ -57,7 +68,7 @@ export function scaledBBox(scale: number, box = 1, bb = LAPTOP_BBOX): { l: numbe
   };
 }
 
-/** The Teachable-AI video's frame geometry (matches the media system's `bezel-dark`: a ring 3.6% of the device's width). */
+/** The Teachable video's device geometry (the media system's `bezel-dark`: a ring 3.6 % of the device's width). */
 export const BEZEL = { ring: 3.6, radius: 12 };
 /** outer aspect (w / h) of a device whose screen is w × h inside a ring of `ring`% of the device's width */
 export function deviceAspect(w: number, h: number, ring = 0): number {

@@ -1,45 +1,57 @@
 ---
 /**
- * AboutHeader · WP6 → v2 WP5 (SPEC-V2 §5.3; WP0 M2 removed the sheet eyebrow). The head of /about:
- *   her headline (h1; her <em>move metrics</em> stays italic)
- *   ( Architecture Portfolio ↗ )   (her label → links.architecture, new tab; the outline pill)
- * with her Portrait beside it at ≥ 1024px (cols 7–12) and under it below.
+ * AboutHeader · v2 WP5 (SPEC-V2 §5.3). The head of /about, on the page's one axis (the container's left edge):
+ *   text column   her headline (h1 .page-title, max 760 px as on /fun; her <em>move metrics</em> stays italic), "My Story ↓" and her three
+ *                 paragraphs (Story), then ( Architecture Portfolio ↗ ), the outline pill (her label → links.architecture)
+ *   portrait      her portrait as it is (Portrait), beside the text at ≥ 1024 px (7fr | 5fr, gap 64), from her headline's
+ *                 first line; below 1024 it comes first, at most 320 px wide
+ * One column below 1024 (minmax(0, 1fr): nothing is clipped, nothing overflows a 320 px phone).
+ * The page top matches /fun's at every width (96 from 640 px up, 48 below), so the cross-fade between them never jumps.
  */
 import { about, labels, links } from '../../content/site';
 import { externalAttrs } from '../../lib/rich';
 import Icon from '../symbols/Icon.astro';
 import Portrait from './Portrait.astro';
+import Story from './Story.astro';
 ---
-<header class="ab-head wrap">
+<div class="ab-head wrap">
   <div class="ab-head__text">
     <h1 class="ab-head__h page-title" id="about-h" data-v set:html={about.headline} />
+    <Story />
     <p class="ab-head__cta">
-      <a class="pill ab-head__btn" href={links.architecture} {...externalAttrs(links.architecture)} data-v>{labels.architecture}<span class="ab-head__i" aria-hidden="true" data-chrome><Icon name="arrow-up-right" size={14} /></span></a>
+      <a class="pill" href={links.architecture} {...externalAttrs(links.architecture)} data-v>{labels.architecture}<span class="ab-head__i" aria-hidden="true" data-chrome><Icon name="arrow-up-right" /></span></a>
     </p>
   </div>
-  <Portrait />
-</header>
+  <div class="ab-head__portrait">
+    <Portrait />
+  </div>
+</div>
 <style>
   .ab-head {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--s-8);
-    align-items: center;
-    padding-block: var(--s-6) var(--s-7);
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-6);
+    padding-block-start: var(--s-9);
   }
-  .ab-head__text { grid-column: 1 / span 6; padding-block: var(--s-7); }
-  .ab-head :global(.portrait) { grid-column: 7 / -1; }
-
-  .ab-head__h { max-inline-size: 15em; }
-  .ab-head__cta { margin-block-start: var(--s-7); }
-  .ab-head__btn { transition: color var(--dur-1) var(--ease-ui); }
+  .ab-head__h { max-inline-size: 760px; }
+  .ab-head__portrait { order: -1; inline-size: min(320px, 100%); }
+  /* her italic phrase is one unit: the line breaks before or after it, never inside it */
+  .ab-head__h :global(em) { white-space: nowrap; }
+  .ab-head__text > :global(.story) { margin-block-start: var(--s-7); }
+  .ab-head__cta { margin-block-start: var(--s-6); }
   .ab-head__i { display: inline-flex; }
+  @media (max-width: 639.98px) {
+    .ab-head { padding-block-start: var(--s-7); }
+  }
 
-  /* below 1024 the head is one column (§5.3 mobile stack): twelve tracks with 64 px gaps would need 704 px */
-  @media (max-width: 1023.98px) {
-    .ab-head { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding-block: var(--s-6) var(--s-6); }
-    .ab-head__text { grid-column: 1 / -1; padding-block: var(--s-5) 0; }
-    .ab-head :global(.portrait) { grid-column: 1 / -1; }
-    .ab-head__cta { margin-block-start: var(--s-6); }
+  @media (min-width: 1024px) {
+    .ab-head {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: var(--s-8);
+      align-items: start;
+    }
+    .ab-head__portrait { order: 0; inline-size: auto; }
+    .ab-head__text > :global(.story) { margin-block-start: var(--s-8); }
+    .ab-head__cta { margin-block-start: var(--s-7); }
   }
 </style>

@@ -1,8 +1,9 @@
 ---
 /**
- * PlayHeader · WP6 → v2 WP5 (SPEC-V2 §5.4; WP0 M2 removed the sheet eyebrow). The head of /fun:
- *   her headline (h1, --fs-title; her <em>side quests</em> stays italic) + the ✦ Ornament (it is in her original h1)
- *   her sub-line (--fs-body-md, ink-2, at the reading measure)
+ * PlayHeader · v2 WP5 (SPEC-V2 §5.4). The head of /fun, on the page's one axis (the container's left edge):
+ *   her headline (h1 .page-title, max 760 px; her <em>side quests</em> stays italic) and her ✦ (Ornament: her <mark>✦</mark>
+ *   drawn as a sparkle, the glyph kept for her text)
+ *   her sub-line (body, ink-2, 34em)
  */
 import { play } from '../../content/site';
 import Ornament from '../symbols/Ornament.astro';
@@ -11,22 +12,16 @@ const head = splitOrnament(play.headline);
 ---
 <header class="play-head wrap">
   <h1 class="play-head__h page-title" id="play-h" data-v><Fragment set:html={head.html} />{head.ornament && <Fragment> <Ornament /></Fragment>}</h1>
-  <p class="play-head__sub" data-v set:html={play.sub} />
+  <p class="play-head__sub body" data-v set:html={play.sub} />
 </header>
 <style>
-  .play-head { padding-block: var(--s-8) var(--s-8); }
-  .play-head__h { max-inline-size: 18em; }
+  .play-head { padding-block: var(--s-9) var(--s-8); }
+  .play-head__h { max-inline-size: 760px; }
   /* her italic phrase is one unit: the line breaks before or after it, never inside it */
   .play-head__h :global(em) { white-space: nowrap; }
-  .play-head__sub {
-    margin-block-start: var(--s-6);
-    max-inline-size: var(--measure);
-    font-size: var(--fs-body-md);
-    line-height: 1.58;
-    color: var(--ink-2);
-  }
-  @media (max-width: 1023.98px) {
-    .play-head { padding-block: var(--s-6) var(--s-8); }
-    .play-head__sub { margin-block-start: var(--s-5); }
+  .play-head__sub { margin-block-start: var(--s-5); max-inline-size: 34em; }
+  @media (max-width: 639.98px) {
+    .play-head { padding-block: var(--s-7) var(--s-7); }
+    .play-head__sub { margin-block-start: var(--s-4); }
   }
 </style>

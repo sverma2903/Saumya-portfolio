@@ -1,8 +1,8 @@
 ---
 /**
- * Portrait · WP6 → v2 WP5 (SPEC-V2 §5.3; WP0 M2 removed the compass construction and the "904 PX" dimension). Her
- * 904×904 portrait PNG with its tilted rust card baked in — shown as-is: no extra rotation, no clipping, no filter, no
- * frame. LCP: preloaded by the page (lcpImage) and fetchpriority=high on the <img>. Not enlargeable (an avatar).
+ * Portrait · v2 WP5 (SPEC-V2 §5.3). Her 904 × 904 portrait PNG, its tilted rust card baked in, shown as it is: no frame,
+ * transform, filter, clip or ground behind its transparent corners. Not enlargeable (an avatar). The page's LCP: preloaded
+ * by the page (lcpImage) and fetchpriority=high on the <img>.
  */
 import { about } from '../../content/site';
 import { alt } from '../../data/alt';
@@ -10,9 +10,10 @@ import { fileOf } from '../../lib/staging';
 import Plate from '../media/Plate.astro';
 ---
 <figure class="portrait">
-  <Plate layers={[about.portrait]} alt={alt(fileOf(about.portrait))} frame="bare" priority="high" class="portrait__plate" />
+  <Plate layers={[about.portrait]} alt={alt(fileOf(about.portrait))} frame="bare" priority="high" enlarge={false} class="portrait__plate" />
 </figure>
 <style>
-  .portrait { inline-size: min(460px, 100%); justify-self: center; }
-  @media (max-width: 1023.98px) { .portrait { inline-size: min(320px, 100%); margin-block-start: var(--s-6); } }
+  .portrait { inline-size: 100%; }
+  /* her PNG's corners are transparent: no loading ground may show through them */
+  .portrait :global(.plate__view) { background: none; }
 </style>
