@@ -102,7 +102,7 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
       transition: background-color var(--dur) var(--ease);
     }
     :global(html.js) .wkpl__tab .wkpl__lede {
-      font-family: var(--sans); font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2);
+      font-family: var(--sans); font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); text-wrap: wrap;
       transition: color var(--dur) var(--ease);
     }
     :global(html.js) .wkpl__tab:hover .wkpl__lede, :global(html.js) .wkpl__tab[aria-selected="true"] .wkpl__lede { color: var(--ink); }

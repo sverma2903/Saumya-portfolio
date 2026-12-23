@@ -36,6 +36,17 @@ function wire(strip: HTMLElement): void {
     }
     edges();
   };
+  // keyboard focus on an item of a scrolling row brings the whole item clear of the edge fades
+  win.addEventListener('focusin', (e) => {
+    if (!win.hasAttribute('data-strip-on') || all) return;
+    const item = (e.target as Element).closest('.gallery__item') ?? (e.target as Element);
+    const wr = win.getBoundingClientRect();
+    const ir = item.getBoundingClientRect();
+    if (ir.width >= wr.width) return; // an image strip's trigger is the whole image: the reader pans it with the arrows
+    const fade = parseFloat(getComputedStyle(strip).getPropertyValue('--_fade')) || 24;
+    if (ir.left < wr.left + fade) win.scrollLeft -= wr.left + fade - ir.left;
+    else if (ir.right > wr.right - fade) win.scrollLeft += ir.right - (wr.right - fade);
+  });
   win.addEventListener('scroll', edges, { passive: true });
   narrow.addEventListener('change', sync);
   addEventListener('resize', edges, { passive: true });

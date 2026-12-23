@@ -314,6 +314,8 @@ const rootAttrs = {
   }
   .plate--plate .plate__open { border-radius: var(--r); }
   .plate--print .plate__open { border-radius: var(--r-xs); }
+  /* a device's trigger follows its ring (the mat's inline radius), so its focus ring is the device's outline */
+  :is(.plate--phone, .plate--bezel-dark) .plate__open { border-radius: inherit; }
   .plate__open:focus-visible { outline-offset: -3px; }
 
   /* ---------- Teachable before its first play: a phone that is off, with one centred ▶ (§5.4, §6.3) ---------- */
