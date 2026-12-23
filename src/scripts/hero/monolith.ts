@@ -649,18 +649,23 @@ varying vec2 vMapUv2; varying float vMix;`)
       render(true);
       setState('rest');
     }
-  } else if (debug !== 'intro' && (debug === 'rest' || performance.now() > LATE_MS || session.get('sv:hero') === 'seen')) {
-    // skipped (late, seen this session, or asked for): fade in at rest
-    stage.dataset.skip = '';
-    render(true);
-    setState('rest');
   } else {
-    session.set('sv:hero', 'seen');
-    intro = { t: 0 };
+    // the intro's first frame, drawn while the canvas is still transparent (it also compiles what compileAsync could
+    // not: the shadow and depth passes); only if it is ready on time does the intro play (never animate late)
     pose.yaw = START_YAW;
     render(false);
-    setState('intro');
-    kick();
+    if (debug !== 'intro' && (debug === 'rest' || performance.now() > LATE_MS || session.get('sv:hero') === 'seen')) {
+      // skipped (late, seen this session, or asked for): fade in at rest
+      stage.dataset.skip = '';
+      pose.yaw = REST_YAW;
+      render(true);
+      setState('rest');
+    } else {
+      session.set('sv:hero', 'seen');
+      intro = { t: 0 };
+      setState('intro');
+      kick();
+    }
   }
   if (!running) settled();
   return handle();

@@ -59,10 +59,11 @@ const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assiste
   .hero__stage canvas {
     position: absolute; inset: 0; width: 100%; height: 100%;
     opacity: 0; transition: opacity 600ms var(--ease);
-    /* the floor fades out before the stage's right and bottom edges */
-    -webkit-mask-image: linear-gradient(to left, transparent 0, #000 12%), linear-gradient(to top, transparent 0, #000 10%);
+    /* the floor's shadow fades out before the stage's right and bottom edges (never within 16 px of them) */
+    --_fade: linear-gradient(to left, transparent 16px, #000 calc(16px + 12%)), linear-gradient(to top, transparent 0, #000 10%);
+    -webkit-mask-image: var(--_fade);
     -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to left, transparent 0, #000 12%), linear-gradient(to top, transparent 0, #000 10%);
+    mask-image: var(--_fade);
     mask-composite: intersect;
   }
   .hero__stage:is([data-state='intro'], [data-state='rest'], [data-state='moving'], [data-state='still']) canvas { opacity: 1; }
