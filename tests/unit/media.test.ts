@@ -1,15 +1,23 @@
 /**
- * WP4b · media system: the staging decisions and build-time helpers the components rely on.
- * (Behaviour — GIF/video managers, the player, the walkthrough, Compare, the Enlarged detail — is exercised in the
- * browser; tests/dist/wp4b-media.test.ts checks the markup contracts in the built pages.)
+ * WP4 · media system: the staging decisions and build-time helpers the components rely on (SPEC-V2 §6.3).
+ * The gifuct-js still path's pure parts (the frame scanner that stops a download at the frame, the compositor) run
+ * here on her own files. (Behaviour — the GIF/video managers, hover-play, the Worker still, the player, the
+ * walkthrough, the lightbox — is exercised in the browser by qa/v2/wp4/check.mjs; tests/dist/media.test.ts checks the
+ * markup contracts.)
+ * Replaces wp4b-media.test.ts.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { staging } from '@/data/media-staging';
 import { facts, fileOf } from '@/lib/staging';
 import { groupFeatures } from '@/lib/features';
 import { cases } from '@/content/site';
 import type { Block } from '@/lib/blocks';
-import { clock, containRect, enlargeable, factAttrs, hasAlpha, kindOf, wantsPlaceholder } from '@/components/media/media-lib';
+import { clock, containRect, enlargeable, hasAlpha, kindOf } from '@/components/media/media-lib';
+import { newScan, readThrough, scanTo, truncated } from '@/scripts/media/gif-scan';
+import { compositeFrame } from '@/scripts/media/gifuct';
+import { decompressFrame, parseGIF } from 'gifuct-js';
 
 const points = (poly: string): number[][] => poly.split(',').map((p) => p.trim().split(/\s+/).map((v) => parseFloat(v)));
 
@@ -83,19 +91,26 @@ describe('GIF posters: complete, representative states (checked by eye on contac
   });
 });
 
-describe('the section cut A–A (SM6a)', () => {
-  const c = staging['lR8M0Y29rJGG4GIE3nmmHsmo08.jpg'].compare!;
-  test('measured offsets are small whole native pixels', () => {
-    const top = facts('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg');
-    expect(Number.isInteger(c.dx) && Number.isInteger(c.dy)).toBe(true);
-    expect(Math.abs(c.dx)).toBeLessThanOrEqual(top.w * 0.01);
-    expect(Math.abs(c.dy)).toBeLessThanOrEqual(top.h * 0.02);
-    expect(c.start).toBe(42);
+describe('GIF stills (SPEC-V2 §5.1, §6.3)', () => {
+  test('the home cards\' stills: Cloudflare opens on frame 0, CSBS on its complete "Before" hold (17)', () => {
+    expect(staging['xVY62d93p5rA2uqmmKmIQwjR8I.gif'].gif?.still).toBe(0);
+    expect(staging['hc5LSNViBiB98sAACx272BNZYw.gif'].gif?.still).toBe(17);
   });
-  test('the wireframe beneath is the aligned 3456-wide file, and both are JPEGs', () => {
-    expect(facts(c.under).w).toBe(3456);
-    expect(facts(c.under).format).toBe('JPG');
-    expect(facts('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg').format).toBe('JPG');
+});
+
+describe('v2 frames (§6.3)', () => {
+  test('no browser bar, "before" surround or section cut is staged any more', () => {
+    for (const [f, s] of Object.entries(staging)) {
+      expect(['browser', 'before'], f).not.toContain(s.frame as string);
+      expect('compare' in s, f).toBe(false);
+    }
+  });
+  test('the desktop captures and the legacy screens fall back to the plate; their GIF and zoom facts are kept', () => {
+    for (const f of ['xVY62d93p5rA2uqmmKmIQwjR8I.gif', '0lWQvXlWN92Ca4YkYqStcDEKY.gif', 'kDWwW64PagR7INZeCK4xW3Duw.mp4', 'pIpSTafpDbOaomutvkKp5sbo0.png']) {
+      expect(staging[f]?.frame, f).toBeUndefined();
+    }
+    expect(staging['lR8M0Y29rJGG4GIE3nmmHsmo08.jpg']).toEqual({ zoom: 'deep' });
+    expect(staging['0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg']).toEqual({ frame: 'plate', zoom: 'deep' }); // over her block's 'bare'
   });
 });
 
@@ -105,13 +120,6 @@ describe('media-lib (build-time helpers)', () => {
     expect(hasAlpha('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toBe(false);
     expect(hasAlpha('hc5LSNViBiB98sAACx272BNZYw.gif')).toBe(false);
   });
-  test('the drafting X is for heavy media only (never through a transparent file)', () => {
-    expect(wantsPlaceholder('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe(true);
-    expect(wantsPlaceholder('kDWwW64PagR7INZeCK4xW3Duw.mp4')).toBe(true);
-    expect(wantsPlaceholder('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toBe(true); // 327 KB opaque
-    expect(wantsPlaceholder('IVrPyYYRJLjhPvlS4eSOwn52NaE.png')).toBe(false); // 3 KB icon
-    expect(wantsPlaceholder('ynF3JX3AYbXmF5u4ZKwl04aGc.png')).toBe(false); // transparent
-  });
   test('kinds, clock, enlargeable, facts', () => {
     expect(kindOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe('gif');
     expect(kindOf('kDWwW64PagR7INZeCK4xW3Duw.mp4')).toBe('video');
@@ -120,13 +128,8 @@ describe('media-lib (build-time helpers)', () => {
     expect(clock(125)).toBe('2:05');
     expect(enlargeable('UHWtZDl7VBaFhCnX2PHWVnA.webp')).toBe(false); // a logo, not a figure
     expect(enlargeable('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg')).toBe(true);
-    // Enlarged detail facts: real format by magic bytes, fs.statSync size
-    expect(factAttrs(facts('WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg'))).toMatchObject({
-      'data-native': '3526×1005',
-      'data-fmt': 'PNG',
-      'data-size': '134 KB',
-      'data-src-orig': '/media/WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg',
-    });
+    // the facts a plate is built from: real format by magic bytes, native size from dims.json
+    expect(facts('WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg')).toMatchObject({ w: 3526, h: 1005, format: 'PNG', src: '/media/WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg' });
   });
   test('containRect centres a layer inside its stage padding', () => {
     expect(containRect(1.6, 1.6, 8)).toEqual({ l: 8, t: 8, w: 84, h: 84 });
@@ -148,7 +151,7 @@ describe('feature renderers per case (§6.2)', () => {
       return b.t === 'feature' ? fileOf(b.media[0]).slice(0, 6) : '';
     });
 
-  test('Cloudflare W1–W4: four stacked features (W4 is the section cut)', () => {
+  test('Cloudflare W1–W4: four stacked features (W4 is her final screen, lR8M0Y)', () => {
     const sec = sectionOf('cloudflare', 'prototype');
     const groups = groupFeatures(sec.blocks).filter((g) => g.kind === 'block' && g.renderer);
     expect(groups.map((g) => (g.kind === 'block' ? g.renderer : ''))).toEqual(['stacked', 'stacked', 'stacked', 'stacked']);
@@ -206,5 +209,84 @@ describe('per-file staging decisions checked against her original pages', () => 
     for (const f of ['L2rNvBTpjcL8sFrG805usBfPg.png', 'AsmhYZ4yHfi7hGF0yfEI44gXUY.png', 'nEWiq0mcXzcoXwQIWAaNrTXvA4.png', 'tmypcLaZrlWiXDWV5IsQHRdIIs0.png']) {
       expect(staging[f], f).toMatchObject({ frame: 'print', wide: true });
     }
+  });
+});
+
+describe('GIF stills without ImageDecoder: the bytes up to the frame, composited (gif-scan.ts, gifuct.ts)', () => {
+  const bytesOf = (f: string) => new Uint8Array(fs.readFileSync(path.join('public/media', f)));
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i]);
+  const gifs = Object.entries(staging).filter(([, s]) => s.gif);
+
+  test('the scanner counts every frame of her GIFs (as staged) and ends each file at its trailer', () => {
+    for (const [f, s] of gifs) {
+      const buf = bytesOf(f);
+      const st = newScan();
+      expect(scanTo(buf, buf.length, Number.MAX_SAFE_INTEGER, st), f).toBe(buf.length);
+      expect(st.frames, f).toBe(s.gif!.frames);
+    }
+  });
+
+  test('the CSBS card still (frame 17) needs only the bytes up to it, and decodes exactly as from the whole file', () => {
+    const buf = bytesOf('hc5LSNViBiB98sAACx272BNZYw.gif');
+    const end = scanTo(buf, buf.length, 17, newScan());
+    expect(end).toBeGreaterThan(0);
+    expect(end).toBeLessThan(buf.length / 2);
+    const cut = truncated(buf, end);
+    expect(cut[cut.length - 1]).toBe(0x3b);
+    const a = compositeFrame(cut, 17)!;
+    const b = compositeFrame(buf, 17)!;
+    expect(a.frame).toBe(17);
+    expect([a.w, a.h]).toEqual([b.w, b.h]);
+    expect(same(a.data, b.data)).toBe(true);
+    // a complete frame: every pixel painted (her capture has no transparent hole)
+    let transparent = 0;
+    for (let i = 3; i < a.data.length; i += 4) if (a.data[i] === 0) transparent++;
+    expect(transparent).toBe(0);
+  });
+
+  test('a stream is read only until the frame has ended, then cancelled (frame 0 of the 6 MB Cloudflare GIF)', async () => {
+    const buf = bytesOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif');
+    let pulled = 0;
+    let cancelled = false;
+    const CHUNK = 64 * 1024;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (pulled >= buf.length) { c.close(); return; }
+        c.enqueue(buf.slice(pulled, pulled + CHUNK));
+        pulled += CHUNK;
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const got = await readThrough(body, 0);
+    expect(got).not.toBeNull();
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(buf.length / 4);
+    const end = scanTo(buf, buf.length, 0, newScan());
+    expect(same(got!, truncated(buf, end))).toBe(true);
+    expect(compositeFrame(got!, 0)?.frame).toBe(0);
+  });
+
+  test('painting from colour indices equals gifuct-js\'s own RGBA patches, composited (U-Up sXzdMl, its poster 24)', () => {
+    const buf = bytesOf('sXzdMl4SEFeL4sF51iLLjSHVoDo.gif');
+    const gif = parseGIF(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+    const W = gif.lsd.width, H = gif.lsd.height;
+    const ref = new Uint8ClampedArray(W * H * 4);
+    const frames = gif.frames.filter((f) => 'image' in f);
+    for (let i = 0; i <= 24; i++) {
+      const fr = decompressFrame(frames[i] as Parameters<typeof decompressFrame>[0], gif.gct, true);
+      const d = fr.dims;
+      for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) {
+        const s = (y * d.width + x) * 4, o = ((y + d.top) * W + x + d.left) * 4;
+        if (fr.patch[s + 3]) ref.set(fr.patch.subarray(s, s + 4), o);
+      }
+    }
+    expect(same(compositeFrame(buf, 24)!.data, ref)).toBe(true);
+  });
+
+  test('a frame past the end clamps to the last frame; bytes that are no GIF decode to nothing', () => {
+    const buf = bytesOf('sXzdMl4SEFeL4sF51iLLjSHVoDo.gif');
+    const frames = staging['sXzdMl4SEFeL4sF51iLLjSHVoDo.gif'].gif!.frames;
+    expect(compositeFrame(buf, frames + 50)?.frame).toBe(frames - 1);
+    expect(compositeFrame(new Uint8Array([1, 2, 3, 4]), 0)).toBeNull();
   });
 });

@@ -1,35 +1,41 @@
 ---
 /**
- * Plate · WP4b (SPEC §6.3). The box every piece of her media sits in. P0 shipped the minimal version; this is the
- * complete one. Her files are shown byte-for-byte: a plate only FRAMES them (mats, bezels, a browser bar, a stage),
- * never filters, re-encodes, crops (beyond the documented §6.4 exceptions) or covers them at rest.
+ * Plate · WP4 (SPEC-V2 §6.3, §8.4). The box every piece of her media sits in. Her files are shown byte-for-byte: a
+ * plate only FRAMES them (a radius, a 1 px inset edge, a device ring, a stage colour), never filters, re-encodes or
+ * crops them. The one display-time crop is her own card setting (`fit: 'cover'`, PFF).
  *
  * Props (SPEC-V2 §8.4: WP0 M2 set the contract and every call site; WP4 implements it):
  *   layers: LayerMedia[];       // bottom → top (Orbit: backdrop, laptop); a layer may carry its own pad/fit
- *   stage?: string;             // CSS background (her stage)
+ *   stage?: string;             // CSS background (her stage colour)
  *   aspect?: number;            // box w/h; default = first layer's native aspect
  *   fit?: 'contain' | 'fill' | 'cover' | 'shot';   // 'cover' and 'shot' exist only for her card fits (site.ts `fit`)
  *   pad?: number;               // % inset for contained layers (stage margin)
  *   frame?: Frame;              // default: media-staging.ts, else 'plate'
  *   priority?: 'high' | 'auto' | 'lazy';
  *   alt: string;                // data/alt.ts; '' only for decorative duplicates
- *   controls?: boolean;         // GIF/video controls (default on)
+ *   controls?: boolean;         // the pause button on a GIF/video (default on)
  *   loop?: boolean;             // videos loop as ambient (default); the walkthrough player passes false
  *   managed?: boolean;          // false → the page-wide GIF/video managers leave it to its host (the walkthroughs)
  *   describedBy?: string;       // id of her adjacent text: the recording's text alternative (1.2.1)
- *   zoom?: 'deep' | 'soft';     // overrides the staging zoom (a media block's own `zoom: true` → 'deep')
+ *   zoom?: 'deep' | 'soft';     // inert in v2 (§8.4 keeps it typed): the lightbox has one zoom, fit ↔ 1:1. Only a
+ *                               // staged `zoom: 'none'` matters (a logo is not enlargeable: media-lib enlargeable())
  *   class?: string;
  *   enlarge?: { label: string; caption?: string; capId?: string } | false;   // the lightbox trigger (§6.1 label)
- *   still?: boolean;            // show the still; never renders controls; plays only via [data-hover-play] (WP4)
- *   (removed in v2: vt, dims, fig)
+ *   still?: boolean;            // show the still frame; no controls; plays only via a [data-hover-play] ancestor
  *
- * DOM (the hooks scripts/media/* and the lightbox read; SPEC-V2 §8.4 stable hooks):
- *   .plate[data-plate data-file data-kind data-state data-cap-id data-zoom data-native data-fmt data-size data-src-orig]
- *     [browser → .brw: bar (controls + loop hairline) + view window]
- *     .plate__mat          the frame surround: plate hairline · print border · "before" surround · device bezel
- *       .plate__view       the exact aspect box ([data-ph-host data-state]); stage colour; placeholder, media, poster canvas
- *       button.plate__open[data-enlarge][aria-label] the lightbox trigger over the media
- *     controls · hairline  outside the view (the hover overlay on bare/plain plates is the one exception, per §6.3)
+ * Frames (§6.3): plate = radius --r + a 1 px inset --hair edge (an ::after overlay that only separates a white
+ * screenshot from the white page) · print = radius --r-xs, no edge · bare = nothing · soft = logo material on white ·
+ * phone / bezel-dark = an ink device ring (BEZEL maths) · phone-baked = the device silhouette clip · phone-video = the
+ * baked device's canvas corners clipped.
+ *
+ * DOM (the stable hooks, SPEC-V2 §8.4):
+ *   .plate[data-plate data-file data-kind data-state data-still data-cap-id data-secs]   data-secs: a GIF's length
+ *                                  (staging gif.secs), which the Highlights player times its auto-advance by
+ *     .plate__mat                  the device ring (padding) when there is one
+ *       .plate__view               the exact aspect box: its ground (stage colour, or --tint while an opaque file
+ *                                  loads), her layers, the GIF's still canvas; [data-state] drives the 150 ms fade-in
+ *       button.plate__open[data-enlarge][aria-label]   the lightbox trigger: transparent, over the whole media
+ *       .mc [data-mc-pause] ([data-mc-mute])           one 36 px round button, bottom-right, above the trigger
  *   GIFs and videos never carry `src` in the HTML (except the page's LCP plate): the managers mount them from data-src.
  *   Each has a <noscript> twin with a real src.
  */
@@ -38,11 +44,9 @@ import type { Frame } from '../../data/media-staging';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { fill as fillTpl, ui } from '../../data/ui';
 import { rich } from '../../lib/rich';
-import FrameBrowser from './Frame.astro';
-import Placeholder from './Placeholder.astro';
 import MediaControls from './MediaControls.astro';
 import Icon from '../symbols/Icon.astro';
-import { clock, containRect, enlargeable, factAttrs, kindOf, r4, wantsPlaceholder } from './media-lib';
+import { clock, containRect, enlargeable, hasAlpha, kindOf, r4 } from './media-lib';
 
 export type LayerMedia = Media & { pad?: number; fit?: 'contain' | 'fill' | 'cover' };
 
@@ -74,7 +78,7 @@ interface Props {
 }
 const {
   layers, stage, aspect, fit = 'contain', pad = 0, frame, priority = 'lazy', enlarge, alt,
-  loop = true, managed = true, describedBy, zoom, class: cls, still = false,
+  loop = true, managed = true, describedBy, class: cls, still = false,
 } = Astro.props;
 const fig = enlarge || undefined;
 
@@ -85,11 +89,11 @@ const ft = facts(top);
 const stTop = stagingOf(top);
 const boxAspect = aspect ?? facts(first).aspect;
 // A device frame (a CSS bezel, or the clip that removes the white canvas baked around a phone) belongs to the FILE:
-// a caller's generic 'bare' — or no frame at all — never strips it. Any other explicit frame still wins ('browser').
+// a caller's generic 'bare' — or no frame at all — never strips it. Any other explicit frame still wins.
 const fileFrame = stTop.frame;
 const device: Frame | undefined = fileFrame && DEVICE_FRAMES.includes(fileFrame) ? fileFrame : undefined;
 const resolvedFrame: Frame = device && (frame == null || frame === 'bare') ? device : frame ?? stagingOf(first).frame ?? 'plate';
-// on a staged plate (her stage around it: Play's pinned plates, a card) the device wraps the LAYER, not the stage box
+// on a staged plate (her stage around it: Play's plates, a card) the device wraps the LAYER, not the stage box
 const devInStage = staged && !!device && resolvedFrame === device;
 const matFrame: Frame = devInStage ? 'bare' : resolvedFrame;
 const kinds = layers.map((l) => kindOf(l));
@@ -99,18 +103,17 @@ const audio = kindOf(top) === 'video' && !!stTop.video?.audio;
 const cap = !staged ? stTop.cap : undefined;
 const loading = priority === 'lazy' ? 'lazy' : 'eager';
 const canEnlarge = !!fig && enlargeable(top);
-// every GIF/video carries Pause (WCAG 2.2.2), decorative duplicates included; inside a link or button (a home card)
-// plates.ts removes the controls and the managers keep that media still instead (it never loops unstoppably).
-// A `still` plate never renders controls (it plays only via [data-hover-play], WP4).
+// every GIF/video carries its pause button (WCAG 2.2.2), decorative duplicates included; inside a link or button
+// plates.ts removes it and the managers keep that media still instead. A `still` plate never renders controls: it
+// moves only while a [data-hover-play] ancestor is hovered or holds focus, and returns to its still on leave.
 const controls = moving && !still && (Astro.props.controls ?? true);
-const ctlVariant: 'bar' | 'below' | 'overlay' = matFrame === 'browser' ? 'bar' : matFrame === 'phone-baked' ? 'below' : 'overlay';
 const secs = stTop.gif?.secs ?? stTop.video?.secs;
 const soundLabel = audio ? fillTpl(ui.media.playWithSound, { t: clock(secs ?? 0) }) : '';
-// the drawn units under ▶ (v1 split "Play · 0:48 · sound"); the v2 name is one phrase, so nothing is drawn under it
-const soundUnits = soundLabel ? soundLabel.split(' · ') : [];
+// the ground: a natural plate shows --tint while an opaque file loads (hidden under her pixels once it paints); a
+// transparent file gets none (nothing may show through her pixels); a staged plate shows its stage
+const ground = !staged && !['soft', 'bezel-dark'].includes(matFrame) && !hasAlpha(top);
 
 // ---- the view: the exact aspect box (staged: the stage box; natural: the file itself) ----
-const viewAspect = staged ? boxAspect : ft.w / ft.h;
 const clipBaked = resolvedFrame === 'phone-baked'
   ? stTop.outline
     ? `clip-path: polygon(${stTop.outline})`
@@ -152,36 +155,22 @@ const devStyle = devInStage
     })()
   : undefined;
 
-const rootStyle = [
-  cap ? `max-inline-size: ${cap}px` : '',
-  secs ? `--_secs: ${secs}s` : '',
-].filter(Boolean).join('; ');
+const rootStyle = cap ? `max-inline-size: ${cap}px` : undefined;
 
-// the enlarge name (§6.1, built by the caller): her caption, or "Enlarge image, {context}" — never the alt text, which
-// the image itself carries (alt drafts run to several sentences; a button name repeating them would be read out twice)
-const enlargeLabel = fig ? fig.label : undefined;
-// the drafting X: heavy media only. A bare staged plate (a cover) never gets one: its stage IS its loading state;
-// transparent files never get one (it would show through them)
-const showPh = !(staged && matFrame === 'bare') && layers.some((l) => wantsPlaceholder(l));
-const coverIsDuplicate = canEnlarge && controls; // then the controls carry the visible, focusable Enlarge
-// …except on the narrated video before its first play: its controls are hidden (only "Play · 0:48 · sound" shows), so
-// the cover is its keyboard Enlarge until video.ts sees the first play and hands that role to the controls' Enlarge
-const coverUntilPlayed = coverIsDuplicate && audio;
-const coverHidden = coverIsDuplicate && !coverUntilPlayed;
-
+/** her card's `shot` fit (the Cloudflare card): the screen 87 % wide, bottom-anchored, top radius 8, the soft drop */
+const isShot = (layer: LayerMedia): boolean => staged && layer === top && (layer.fit ?? fit) === 'shot';
 /** per-layer geometry inside a staged box (a device-wrapped top layer fills its wrapper instead) */
 const layerStyle = (layer: LayerMedia): string | undefined => {
   if (!staged || (devInStage && layer === top)) return undefined;
+  if (isShot(layer)) { const f = facts(layer); return `inset: auto 6.5% 0; inline-size: 87%; block-size: auto; aspect-ratio: ${f.w} / ${f.h}`; }
   const lp = layer.pad ?? pad;
   const lf = layer.fit ?? fit;
-  // 'shot' (the Cloudflare card) is WP4's to draw; until then it is contained
   return `inset: ${lp}%; inline-size: ${100 - 2 * lp}%; block-size: ${100 - 2 * lp}%; object-fit: ${lf === 'fill' ? 'fill' : lf === 'cover' ? 'cover' : 'contain'}`;
 };
 const topStyle = layerStyle(top);
+const shot = isShot(top);
 const lcpGif = priority === 'high' && kindOf(top) === 'gif';
 
-const Win = matFrame === 'browser' ? FrameBrowser : Fragment;
-const Dev = devInStage ? 'span' : Fragment;
 const rootAttrs = {
   'data-plate': '',
   'data-file': fileOf(top),
@@ -190,99 +179,83 @@ const rootAttrs = {
   'data-managed': managed ? undefined : 'host',
   'data-still': still ? '' : undefined,
   'data-cap-id': fig?.capId,
-  'data-zoom': zoom ?? stTop.zoom,
-  ...factAttrs(ft),
+  'data-secs': kindOf(top) === 'gif' && stTop.gif?.secs ? String(stTop.gif.secs) : undefined,
+  'data-priority': priority === 'high' ? 'high' : undefined,
 };
 ---
-<div class:list={['plate', `plate--${matFrame}`, `plate--${motionKind}`, devInStage && `plate--dev-${device}`, { 'plate--staged': staged, 'plate--natural': !staged, 'plate--sound': audio }, cls]} style={rootStyle || undefined} {...rootAttrs}>
-    <Win>
-      {controls && ctlVariant === 'bar' && <MediaControls slot="tools" variant="bar" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
-      {controls && ctlVariant === 'bar' && secs && <MediaControls slot="progress" part="progress" variant="bar" secs={secs} />}
-      <div class="plate__mat" style={matStyle}>
-        <div class="plate__view" style={viewStyle} data-ph-host={devInStage ? undefined : ''} data-state={moving && !devInStage ? 'idle' : undefined}>
-          {showPh && <Placeholder media={top} />}
-          {/* the LCP GIF (a cover on its own stage) has no drafting X — its stage stands in while it paints — except under
-              Save-Data, where it waits for Play: then the X with the file's facts says what Play will load */}
-          {!showPh && lcpGif && <Placeholder media={top} class="ph--save" />}
-          {layers.map((layer, i) => {
-            const f = facts(layer);
-            const k = kinds[i];
-            const isTop = i === layers.length - 1;
-            // a device on a stage: this layer (and its poster canvas) sits inside the device's box
-            const D = isTop && devInStage ? 'span' : Fragment;
-            // the device's screen is the placeholder host: the drafting X shows ON the screen while it is idle/loading
-            const dp = isTop && devInStage
-              ? { class: `plate__dev plate__dev--${device}`, style: devStyle, 'data-ph-host': '', 'data-state': moving ? 'idle' : undefined }
-              : {};
-            const devCanvas = isTop && devInStage && k === 'gif';
-            const devPh = isTop && devInStage && wantsPlaceholder(layer);
-            const st = stagingOf(layer);
-            const style = layerStyle(layer);
-            const la = isTop ? alt : '';
-            // an <img alt=""> is presentational: it may carry a description only once it has a name (alt.ts drafts, WP7)
-            const desc = isTop && (la || k === 'video') ? describedBy : undefined;
-            if (k === 'video') {
-              const sound = !!st.video?.audio;
-              return (
-                <D {...dp}>
-                  {devPh && <Placeholder media={layer} />}
-                  <video class="plate__media" style={style} width={f.w} height={f.h} data-vid data-src={f.remote ? f.src : `${f.src}#t=0.001`} muted={!sound} playsinline preload="none" loop={loop && !sound} disablepictureinpicture aria-label={la || undefined} aria-describedby={desc}></video>
-                  <noscript><video class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} controls playsinline preload="metadata" muted={!sound}></video></noscript>
-                </D>
-              );
-            }
-            if (k === 'gif') {
-              return (
-                <D {...dp}>
-                  {devPh && <Placeholder media={layer} />}
-                  {lcpGif && isTop ? (
-                    <Fragment>
-                      <img class="plate__media" style={style} width={f.w} height={f.h} data-gif src={f.src} alt={la} decoding="async" fetchpriority="high" data-poster={st.gif?.poster} data-frames={st.gif?.frames} aria-describedby={desc} />
-                      {/* motion off or Save-Data: hold the LCP GIF still before it can paint (the manager shows its poster, or under
-                          Save-Data the drafting X; removing the src also lets the browser drop the download where nothing else holds it) */}
-                      <script is:inline>(function(){var i=document.currentScript.previousElementSibling,d=document.documentElement;if(i&&(d.dataset.motion==='reduce'||d.hasAttribute('data-save'))){i.dataset.src=i.getAttribute('src');i.removeAttribute('src')}})()</script>
-                    </Fragment>
-                  ) : (
-                    <img class="plate__media" style={style} width={f.w} height={f.h} data-gif data-src={f.src} alt={la} decoding="async" data-poster={st.gif?.poster} data-still-frame={st.gif?.still} data-frames={st.gif?.frames} aria-describedby={desc} />
-                  )}
-                  {/* the LCP GIF already has a real src: without JS it renders itself, so it has no twin */}
-                  {!(lcpGif && isTop) && <noscript><img class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} alt={la} loading="lazy" decoding="async" /></noscript>}
-                  {devCanvas && <canvas class="plate__poster" hidden aria-hidden="true"></canvas>}
-                </D>
-              );
-            }
-            return <D {...dp}>{devPh && <Placeholder media={layer} />}<img class="plate__media" style={style} src={f.src} width={f.w} height={f.h} alt={la} loading={loading} decoding="async" fetchpriority={priority === 'high' && isTop ? 'high' : undefined} /></D>;
-          })}
-          {motionKind === 'gif' && !(devInStage && kindOf(top) === 'gif') && <canvas class="plate__poster" style={topStyle} hidden aria-hidden="true"></canvas>}
-          {audio && (
-            <button type="button" class="plate__sound" data-mc-sound data-js-only>
-              <span class="plate__sound-disc" aria-hidden="true"><Icon name="play" class="plate__sound-i" /></span>
-              <span class="sr-only">{soundLabel}</span>
-              <span class="plate__sound-l" aria-hidden="true">
-                {soundUnits.slice(1).map((u, i) => (<Fragment>{i > 0 && <span class="plate__sound-dot">·</span>}<span>{u}</span></Fragment>))}
-              </span>
-            </button>
-          )}
-        </div>
-        {controls && ctlVariant === 'overlay' && <MediaControls variant="overlay" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
-        {canEnlarge && (
-          <button type="button" class="plate__open" data-enlarge data-js-only aria-label={enlargeLabel} tabindex={coverHidden ? '-1' : undefined} aria-hidden={coverHidden ? 'true' : undefined} data-cover-until-played={coverUntilPlayed ? '' : undefined}></button>
-        )}
-      </div>
-    </Win>
-    {controls && ctlVariant !== 'bar' && secs && <MediaControls part="progress" variant={ctlVariant} secs={secs} />}
-    {controls && ctlVariant === 'below' && <MediaControls variant="below" label={enlargeLabel} enlarge={canEnlarge} audio={audio} />}
-    {fig?.caption && !fig.capId && <template data-cap set:html={rich(fig.caption)} />}
-    {/* the module script renders where it is written (once per page): inside the root, so it never becomes a sibling
-       that breaks the `+` spacing rules between blocks */}
-    <script>
-      import '../../scripts/media/plates';
-    </script>
+<div class:list={['plate', `plate--${matFrame}`, `plate--${motionKind}`, devInStage && `plate--dev-${device}`, { 'plate--staged': staged, 'plate--natural': !staged, 'plate--ground': ground, 'plate--sound': audio }, cls]} style={rootStyle} {...rootAttrs}>
+  <div class="plate__mat" style={matStyle}>
+    <div class="plate__view" style={viewStyle} data-ph-host={devInStage ? undefined : ''} data-state={moving && !devInStage ? 'idle' : undefined}>
+      {layers.map((layer, i) => {
+        const f = facts(layer);
+        const k = kinds[i];
+        const isTop = i === layers.length - 1;
+        // a device on a stage: this layer (and its still canvas) sits inside the device's box
+        const D = isTop && devInStage ? 'span' : Fragment;
+        const dp = isTop && devInStage
+          ? { class: `plate__dev plate__dev--${device}`, style: devStyle, 'data-ph-host': '', 'data-state': moving ? 'idle' : undefined }
+          : {};
+        const devCanvas = isTop && devInStage && k === 'gif';
+        const st = stagingOf(layer);
+        const style = layerStyle(layer);
+        const mc = ['plate__media', isShot(layer) && 'plate__shot'].filter(Boolean).join(' ');
+        const la = isTop ? alt : '';
+        // an <img alt=""> is presentational: it may carry a description only once it has a name
+        const desc = isTop && (la || k === 'video') ? describedBy : undefined;
+        if (k === 'video') {
+          const sound = !!st.video?.audio;
+          return (
+            <D {...dp}>
+              <video class={mc} style={style} width={f.w} height={f.h} data-vid data-src={f.remote ? f.src : `${f.src}#t=0.001`} muted={!sound} playsinline preload="none" loop={loop && !sound} disablepictureinpicture aria-label={la || undefined} aria-describedby={desc}></video>
+              <noscript><video class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} controls playsinline preload="metadata" muted={!sound} aria-label={la || undefined} aria-describedby={desc}></video></noscript>
+            </D>
+          );
+        }
+        if (k === 'gif') {
+          return (
+            <D {...dp}>
+              {lcpGif && isTop ? (
+                <Fragment>
+                  <img class={mc} style={style} width={f.w} height={f.h} data-gif src={f.src} alt={la} decoding="async" fetchpriority="high" data-poster={st.gif?.poster} data-still-frame={st.gif?.still} aria-describedby={desc} />
+                  {/* reduced motion or Save-Data: hold the LCP GIF still before it can paint (the manager shows its
+                      poster; removing the src also lets the browser drop the download where nothing else holds it) */}
+                  <script is:inline>(function(){var i=document.currentScript.previousElementSibling,d=document.documentElement;if(i&&(d.dataset.motion==='reduce'||d.hasAttribute('data-save'))){i.dataset.src=i.getAttribute('src');i.removeAttribute('src')}})()</script>
+                </Fragment>
+              ) : (
+                <img class={mc} style={style} width={f.w} height={f.h} data-gif data-src={f.src} alt={la} decoding="async" data-poster={st.gif?.poster} data-still-frame={st.gif?.still} aria-describedby={desc} />
+              )}
+              {/* the LCP GIF already has a real src: without JS it renders itself, so it has no twin */}
+              {!(lcpGif && isTop) && <noscript><img class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} alt={la} loading="lazy" decoding="async" /></noscript>}
+              {devCanvas && <canvas class="plate__poster" hidden aria-hidden="true"></canvas>}
+            </D>
+          );
+        }
+        return <D {...dp}><img class={mc} style={style} src={f.src} width={f.w} height={f.h} alt={la} loading={loading} decoding="async" fetchpriority={priority === 'high' && isTop ? 'high' : undefined} /></D>;
+      })}
+      {motionKind === 'gif' && !(devInStage && kindOf(top) === 'gif') && <canvas class:list={['plate__poster', { plate__shot: shot }]} style={topStyle} hidden aria-hidden="true"></canvas>}
+      {audio && (
+        <button type="button" class="plate__sound" data-mc-sound data-js-only aria-label={soundLabel}>
+          <span class="plate__sound-disc" aria-hidden="true"><Icon name="play" size={26} class="plate__sound-i" /></span>
+        </button>
+      )}
+    </div>
+    {canEnlarge && <button type="button" class="plate__open" data-enlarge data-js-only aria-label={fig!.label}></button>}
+    {controls && <MediaControls audio={audio} />}
+  </div>
+  {fig?.caption && !fig.capId && <template data-cap set:html={rich(fig.caption)} />}
+  {/* the module script renders where it is written (once per page): inside the root, so it never becomes a sibling
+     that breaks the `+` spacing rules between blocks */}
+  <script>
+    import '../../scripts/media/plates';
+  </script>
 </div>
 <style>
-  .plate { position: relative; min-inline-size: 0; }
-  .plate__view > :global(.ph.ph--save) { display: none; }
-  :global(html[data-save]) .plate__view > :global(.ph.ph--save) { display: grid; }
+  .plate {
+    /* component tokens: the device ring, the switched-off screen (a host may tint it: --plate-screen-off) */
+    --_bezel: var(--ink);
+    --_screen-off: var(--plate-screen-off, #252321);
+    position: relative; min-inline-size: 0;
+  }
   .plate--staged { inline-size: 100%; }
   .plate__mat { position: relative; }
   .plate__view { position: relative; inline-size: 100%; }
@@ -291,97 +264,95 @@ const rootAttrs = {
     display: block; inline-size: 100%; block-size: 100%;
     max-inline-size: none;
   }
-  /* media without pixels yet (a managed GIF/video before it mounts, or parked): its alt stays in the a11y tree,
-     the drafting X shows through */
-  .plate__media:is(img, video):not([src]) { opacity: 0; }
+  /* ---------- loading (§6.3): the ground shows, her pixels fade in over 150 ms once decoded ---------- */
+  .plate--ground .plate__view { background: var(--tint); }
+  .plate__media { transition: opacity var(--dur) var(--ease); }
+  /* media without pixels yet (a managed GIF/video before it mounts, or parked; a lazy still still decoding): its alt
+     stays in the a11y tree, the ground shows. The page's LCP (a priority plate) is never held back: it paints as it
+     streams in. Nor is a mounted GIF: her recording shows its first frames as they arrive (a 14 MB file would
+     otherwise sit on an empty ground until its last byte), and its alt is never painted meanwhile (transparent text) */
+  .plate__media:is(img, video):not([src]),
+  .plate:not([data-priority]) :is(.plate__view, .plate__dev)[data-state='loading'] > .plate__media:not([data-gif]) { opacity: 0; }
+  img.plate__media[data-gif] { color: transparent; }
   :global(html:not(.js)) .plate__media[data-src] { display: none; }
-  .plate__poster { z-index: var(--z-raised); }
+  .plate__poster { z-index: 1; }
+  /* a still frame appears with the same fade (from display: none, so no script has to time it) */
+  .plate__poster:not([hidden]) { transition: opacity var(--dur) var(--ease); }
+  @starting-style { .plate__poster:not([hidden]) { opacity: 0; } }
+
+  /* her card's `shot` fit: the screen sits on her tone like a device on a table (the one soft drop on the site, §2.4) */
+  .plate__shot { border-radius: 8px 8px 0 0; box-shadow: 0 1px 0 rgb(0 0 0 / .04), 0 18px 40px -18px rgb(70 30 0 / .35); }
 
   /* ---------- frames (§6.3) ---------- */
-  /* plate: her white artefact on a --plate mat; the hairline sits OUTSIDE the file (never over her edge pixels) */
-  .plate--plate .plate__mat { background: var(--plate); box-shadow: 0 0 0 var(--lw-object) var(--line-2); }
-  /* print: photographs as prints — an 8px --plate border and a soft shadow; the aspect never changes */
-  .plate--print .plate__mat { background: var(--plate); padding: var(--s-2); box-shadow: var(--shadow-plate); }
-  /* before: her intentionally dated material on a --before surround. --before alone is the paper's own value (it read
-     as nothing, and her screenshot as 16px mis-indented), so the surround is drawn as material: the 45° hatch of
-     existing work over --before, with an object-line edge */
-  .plate--before .plate__mat {
-    background: var(--hatch-45), var(--before); padding: var(--s-4);
-    box-shadow: 0 0 0 var(--lw-object) var(--line-2);
+  /* plate: radius --r and a 1 px inset --hair edge drawn OVER the media (so a white screenshot keeps its edge on the
+     white page); print: the small radius, no edge */
+  .plate--plate .plate__view { border-radius: var(--r); overflow: hidden; }
+  .plate--print .plate__view { border-radius: var(--r-xs); overflow: hidden; }
+  .plate--plate.plate--natural .plate__view::after {
+    content: ''; position: absolute; inset: 0; z-index: 2;
+    border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hair);
+    pointer-events: none;
   }
-  /* phone / bezel-dark: a device ring around her flat screen (geometry inline: her square corners are never hidden) */
-  .plate--phone .plate__mat { background: var(--bezel); }
-  .plate--bezel-dark .plate__mat { background: var(--bezel-dark); }
-  /* the device's metal band: a hairline rim outside the ring, so a dark device still reads on Dusk's dark paper */
-  :is(.plate--phone, .plate--bezel-dark) .plate__mat { box-shadow: 0 0 0 var(--lw-object) var(--line-2); }
-  /* phone-video: the baked device's white canvas corners are clipped (≈ 10 px, §6.4) */
+  /* soft: logo material composed on white (its white canvas vanishes, as on her site) */
+  .plate--soft .plate__view { background: var(--bg); }
+  /* phone / bezel-dark: an ink device ring around her flat screen (geometry inline: her square corners are never
+     hidden). The screen inside keeps its ground while it loads */
+  :is(.plate--phone, .plate--bezel-dark) .plate__mat { background: var(--_bezel); }
+  /* phone-video: the baked device's white canvas corners are clipped (≈ 10 px) */
   .plate--phone-video .plate__view { clip-path: inset(0 round 5% / 2.3%); }
   /* phone-baked: clipped to the device silhouette (inline polygon), sized BY HEIGHT so the phones read as one size */
   .plate--phone-baked { inline-size: fit-content; max-inline-size: 100%; margin-inline: auto; }
   .plate--phone-baked { --_ph: min(480px, 72svh); } /* component geometry: a baked phone's height outside a walkthrough */
   .plate--phone-baked .plate__view { block-size: var(--ph, var(--_ph)); inline-size: auto; }
-  /* a device on a stage (Play's pinned plates, a card): the device box sits in the stage like the layer would; its
-     media fills the content box (the ring is padding), and a GIF's poster canvas overlaps it (one grid cell) */
+  /* a device on a stage (Play, a card): the device box sits in the stage like the layer would; its media fills the
+     content box (the ring is padding), and a GIF's still canvas overlaps it (one grid cell) */
   .plate__dev { position: absolute; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
-  .plate__dev > :global(:is(.plate__media, .plate__poster, .ph)) { position: relative; inset: auto; grid-area: 1 / 1; }
-  .plate__dev > :global(.ph) { block-size: auto; z-index: var(--z-raised); }
-  .plate__dev--phone { background: var(--bezel); box-shadow: 0 0 0 var(--lw-object) var(--line-2); }
-  .plate__dev--bezel-dark { background: var(--bezel-dark); box-shadow: 0 0 0 var(--lw-object) var(--line-2); }
+  .plate__dev > :global(:is(.plate__media, .plate__poster)) { position: relative; inset: auto; grid-area: 1 / 1; }
+  :is(.plate__dev--phone, .plate__dev--bezel-dark) { background: var(--_bezel); }
   .plate__dev--phone-video { clip-path: inset(0 round 5% / 2.3%); }
-  /* browser: the mat is the window's glass */
-  .plate--browser .plate__mat { background: var(--plate); }
-  /* soft: logo material composed on white — a pure-white sheet (its white canvas vanishes, as on her white site), a
-     hairline, and the breathing room a logo sheet gives its marks */
-  .plate--soft .plate__mat { background: var(--white); box-shadow: 0 0 0 var(--lw-object) var(--line-2); padding: var(--s-5); }
 
-  /* ---------- the Enlarged-detail trigger covers the media (never the controls) ---------- */
+  /* a control host ([data-mc-host], e.g. a tone box around a device): the plate and its mat step out of positioning, so
+     the pause disc and the trigger anchor to the host's corner, off her screen (as the walkthrough panels do) */
+  :global(:where([data-mc-host])) { position: relative; }
+  :global([data-mc-host]) :is(.plate, .plate__mat) { position: static; }
+
+  /* ---------- the lightbox trigger: the media itself (§6.3) ---------- */
   .plate__open {
-    position: absolute; inset: 0; z-index: var(--z-raised);
+    position: absolute; inset: 0; z-index: 3;
     inline-size: 100%; block-size: 100%;
-    cursor: zoom-in;
-    background: transparent;
+    background: none; cursor: zoom-in;
   }
+  .plate--plate .plate__open { border-radius: var(--r); }
+  .plate--print .plate__open { border-radius: var(--r-xs); }
+  /* a device's trigger follows its ring (the mat's inline radius), so its focus ring is the device's outline */
+  :is(.plate--phone, .plate--bezel-dark) .plate__open { border-radius: inherit; }
+  .plate__open:focus-visible { outline-offset: -3px; }
 
-  /* The narrated video before its first play (Teachable, SPEC §5.4: "the bezel plus a centred button"): a phone that
-     is off. Its screen is dark glass a shade lifted from the bezel (a host may tint it, --plate-screen-off: Play tints
-     it with her stage colour), with no drafting X and no file facts — on a device's screen they read as a failed
-     asset. On it, centred, a play control (polish r1): a 56px disc (--plate: a device's control never inverts) with ▶, and
-     "0:48 · sound" as one mono line under it — the size of a real player's control at every screen width, where the
-     stamped box of stacked units read as a form label. Its name is the full string "Play · 0:48 · sound" (visually
-     hidden text; the drawn units are aria-hidden). */
-  .plate--sound .plate__view { container: plate-screen / inline-size; }
-  .plate--sound:not([data-played]) .plate__view {
-    background: var(--plate-screen-off, color-mix(in oklab, var(--bezel-dark) 86%, var(--ink-3)));
-  }
-  .plate--sound:not([data-played]) .plate__view > :global(.ph) { display: none; }
+  /* ---------- Teachable before its first play: a phone that is off, with one centred ▶ (§5.4, §6.3) ---------- */
+  .plate--sound:not([data-played]) .plate__view { background: var(--_screen-off); }
   .plate__sound {
-    position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; z-index: calc(var(--z-raised) + 1);
-    display: inline-flex; flex-direction: column; align-items: center; gap: var(--s-3);
-    inline-size: max-content; max-inline-size: calc(100% - 2 * var(--s-3));
-    padding: var(--s-2); background: none; border: 0;
-    font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code);
-    text-transform: uppercase; color: var(--plate);
+    position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; z-index: 4;
+    display: grid; place-items: center;
+    inline-size: 64px; block-size: 64px; border-radius: 50%;
   }
   .plate__sound-disc {
-    display: grid; place-items: center; inline-size: calc(var(--s-8) - var(--s-2)); block-size: calc(var(--s-8) - var(--s-2));
-    border-radius: var(--r-dot); background: var(--plate); color: var(--bezel);
-    box-shadow: 0 0 0 var(--lw-object) var(--bezel), var(--shadow-lift);
-    transition: background-color var(--dur-1) var(--ease-ui), color var(--dur-1) var(--ease-ui), scale var(--dur-2) var(--ease-ui);
+    display: grid; place-items: center; inline-size: 100%; block-size: 100%; border-radius: 50%;
+    background: rgb(255 255 255 / .88); color: var(--ink);
+    transition: background-color var(--dur) var(--ease);
   }
-  .plate__sound-l { display: inline-flex; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
-  .plate__sound-dot { opacity: .7; }
-  .plate__sound:hover .plate__sound-disc { background: var(--blush); color: var(--rust-deep); scale: 1.04; }
-  /* (focus: base.css's ring on the button itself. v1's disc ring read tokens v2 no longer defines, so it drew nothing;
-     WP4 restyles the control, §6.3) */
-  .plate__sound :global(.plate__sound-i) { flex: none; inline-size: var(--s-5); block-size: var(--s-5); translate: 2px 0; }
+  .plate__sound:hover .plate__sound-disc { background: var(--bg); }
+  .plate__sound :global(.plate__sound-i) { translate: 2px 0; }
+  .plate__sound:focus-visible { outline-color: var(--bg); outline-offset: 4px; }
   :global(.plate[data-played]) .plate__sound { display: none; }
-  /* before its first play, the sound video offers only "Play · 0:48 · sound"; then Pause, Restart and Mute appear */
-  .plate:has(.plate__sound):not([data-played]) :global(:is(.mc, .mprog)) { display: none; }
+  /* before its first play the narrated video offers only its ▶; then Pause and Mute */
+  .plate--sound:not([data-played]) :global(.mc) { display: none; }
 
   @media (forced-colors: active) {
-    .plate--plate .plate__mat, .plate--before .plate__mat, .plate--print .plate__mat { outline: var(--lw-object) solid CanvasText; }
+    .plate--plate.plate--natural .plate__view::after { box-shadow: inset 0 0 0 1px CanvasText; }
+    .plate__sound-disc { border: 1px solid ButtonText; }
   }
   @media print {
     .plate__open, .plate__poster, .plate__sound { display: none; }
+    .plate__media { opacity: 1 !important; }
   }
 </style>

@@ -1,110 +1,53 @@
 ---
 /**
- * DetailViewer · WP4b (SPEC §4.5). The Enlarged detail: ONE <dialog class="detail" data-dialog="detail"> per page,
- * rendered by Base. It is the theater for every figure: her ORIGINAL file (the same URL, usually already cached) on a
- * warm-black stage, pan/zoom to 1:1, and a title-block panel with the file's facts — "Original file · unaltered".
+ * DetailViewer · WP4 (SPEC-V2 §6.2). The lightbox: ONE <dialog class="detail" data-dialog="detail"> per page, rendered
+ * by Base. Her ORIGINAL file (the same URL, usually already cached), centred on white at 96 % (max 92vw × 86vh), with
+ * her caption (or the figure's context) under it at 15 px ink-2 — the dialog's name.
  *
- * This file is only the static shell (no JS or CSS cost until first use); scripts/media/detail.ts (lazy, with panzoom
- * and src/styles/detail.css) fills it on open. Opened from any plate's button.plate__open[data-enlarge], the Enlarge
- * control, or `sv:fig-open`. showModal() makes the page inert; Esc closes; focus returns to the trigger.
+ *   ┌──────────────────────────────────────────────────────── × ┐   × 44 px, top-right
+ *   │                                                           │
+ *   │ ‹              her file, fit  ↔  1:1 at the pointer     › │   ‹ › at the sides (desktop; at the foot on phones)
+ *   │                                                     (‖)  │   one pause button on a GIF or video
+ *   │                     her caption, 15 px ink-2              │
+ *   └───────────────────────────────────────────────────────────┘
+ *   Keys: Esc · ← → · Home End · (+ 1 at 1:1, − 0 back to fit) · Space plays/pauses. Swipe on touch. A click on the
+ *   file toggles fit ↔ 1:1 at the pointer (drag pans); a click beside it closes.
  *
- *   ┌──────────────────────────────── stage (--detail-bg) ────────────┬── panel (--sheet, a title block) ──┐
- *   │                                                                   │ FIG. 4.7                    12 / 31 │
- *   │              her original file, fit → pan/zoom to 1:1             │ her caption (cloned, verbatim)      │
- *   │                                                                   │ FILE · NATIVE · SIZE                │
- *   │ 48%                                                               │ ORIGINAL FILE · UNALTERED           │
- *   │                                                                   │ ↩ A-101 · Ideate                    │
- *   │                                                                   │ Fit 1:1 + − · ‖ ↻ · 0.5× 1×        │
- *   │                                                                   │ ← Prev  Next →      Close · Esc     │
- *   └───────────────────────────────────────────────────────────────────┴─────────────────────────────────────┘
- * Mobile (and portrait tablets): full screen; the panel is a bottom sheet collapsed to a 72px handle (FIG + the
- * caption's first line) that expands to 50vh; swipe left/right steps figures at fit scale.
+ * This file is only the static shell (no JS or CSS cost until first use): scripts/media/detail.ts (lazy, with panzoom
+ * and src/styles/detail.css) fills it on open. Opened from any plate's button.plate__open[data-enlarge] or
+ * `sv:fig-open`. showModal() makes the page inert; focus returns to the trigger. No side panel, file facts, figure
+ * numbers, count, way-back link or zoom readout.
  */
 import { ui } from '../../data/ui';
 import Icon from '../symbols/Icon.astro';
-// v2 WP0 M2: the words come from ui.media (the v1 parts WP4 removes keep theirs in ui.media.v1 until then)
-const m = { ...ui.media, ...ui.media.v1 };
-const d = m;
+const m = ui.media;
 ---
-<dialog class="detail" data-dialog="detail" aria-labelledby="dt-fig" aria-describedby="dt-cap" data-t-count={d.count} data-t-px={d.px} data-t-back={d.back} data-t-live={m.live}>
-  <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-dt-live></p>
+<dialog class="detail" data-dialog="detail" aria-labelledby="dt-cap" data-t-live={m.live} data-t-context={m.enlargeContext} data-t-caption={m.enlargeCaption} data-t-ofn={m.ofN}>
+  <p class="vh" role="status" aria-live="polite" aria-atomic="true" data-dt-live></p>
   <div class="dt" data-dt>
-    <div class="dt__stage" data-dt-stage>
-      <div class="dt__canvas" data-dt-canvas>
-        <div class="dt__flip" data-dt-flip>
-          <div class="dt__item" data-dt-item data-ph-host>
-            <span class="dt__ph" data-dt-ph aria-hidden="true">
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><path d="M0 0L100 100M100 0L0 100" vector-effect="non-scaling-stroke" /></svg>
-              <span class="dt__ph-l" data-dt-ph-label></span>
-            </span>
-            <img class="dt__media" data-dt-img alt="" width="1" height="1" hidden />
-            <video class="dt__media" data-dt-video playsinline muted preload="auto" hidden></video>
-            <canvas class="dt__media dt__poster" data-dt-poster aria-hidden="true" hidden></canvas>
-          </div>
-        </div>
+    <div class="dt__canvas" data-dt-canvas>
+      <div class="dt__item" data-dt-item>
+        <img class="dt__media" data-dt-img alt="" width="1" height="1" hidden />
+        <video class="dt__media" data-dt-video playsinline muted preload="none" hidden></video>
+        <canvas class="dt__media dt__poster" data-dt-poster aria-hidden="true" hidden></canvas>
       </div>
-      <p class="dt__zoom" data-dt-zoom aria-hidden="true">100%</p>
     </div>
-
-    <aside class="dt__panel" data-dt-panel>
-      <button type="button" class="dt__handle" data-dt-handle aria-expanded="false" aria-controls="dt-body">
-        <span class="dt__handle-bar" aria-hidden="true"></span>
-        <span class="dt__handle-t"><span data-dt-handle-fig></span><span class="dt__handle-cap" data-dt-handle-cap></span></span>
-        <span class="sr-only">{d.details}</span>
+    <p class="dt__cap" id="dt-cap" data-dt-cap></p>
+    <span class="dt__mc" data-dt-mc hidden>
+      <button type="button" class="dt__b dt__b--disc" data-dt-act="toggle" aria-label={m.pause} data-label-play={m.play} data-label-pause={m.pause}>
+        <Icon name="pause" size={14} class="dt__i-pause" /><Icon name="play" size={14} class="dt__i-play" />
       </button>
-      <div class="dt__body" id="dt-body">
-        <header class="dt__head">
-          <h2 id="dt-fig" class="dt__fig" tabindex="-1" data-dt-fig></h2>
-          <span class="dt__count" data-dt-count></span>
-        </header>
-        <p class="dt__ctx" data-dt-ctx hidden></p>
-        <div class="dt__cap" id="dt-cap" data-dt-cap></div>
-        <a class="dt__back" data-dt-back href="#main"><span data-dt-back-t></span></a>
-        <details class="dt__info">
-          <summary class="dt__info-s">{d.fileInfo}</summary>
-          <dl class="dt__facts">
-            <div class="dt__cell dt__cell--file"><dt>{d.file}</dt><dd class="dt__file" data-dt-file></dd></div>
-            <div class="dt__cell"><dt>{d.native}</dt><dd data-dt-native></dd></div>
-            <div class="dt__cell"><dt>{d.size}</dt><dd data-dt-size></dd></div>
-          </dl>
-        </details>
-
-        <div class="dt__tools" role="group" aria-label={d.zoom}>
-          <button type="button" class="dt__b" data-dt-act="fit"><Icon name="fit" size={15} />{d.fit}</button>
-          <button type="button" class="dt__b" data-dt-act="one">{d.oneToOne}</button>
-          <button type="button" class="dt__b dt__b--icon" data-dt-act="in" aria-label={d.zoomIn}><Icon name="plus" size={15} /></button>
-          <button type="button" class="dt__b dt__b--icon" data-dt-act="out" aria-label={d.zoomOut}><Icon name="minus" size={15} /></button>
-        </div>
-        <div class="dt__tools dt__tools--media" role="group" aria-label={m.walkthrough} data-dt-mediatools hidden>
-          <button type="button" class="dt__b dt__b--icon" data-dt-act="toggle" aria-label={m.pause} data-label-play={m.play} data-label-pause={m.pause}>
-            <Icon name="pause" size={15} class="dt__i-pause" /><Icon name="play" size={15} class="dt__i-play" />
-          </button>
-          <button type="button" class="dt__b dt__b--icon" data-dt-act="restart" aria-label={m.restart}><Icon name="restart" size={15} /></button>
-          <span class="dt__speed" data-dt-speed hidden role="radiogroup" aria-label={d.speed}>
-            <button type="button" class="dt__b" role="radio" aria-checked="false" data-dt-rate="0.5">{d.slow}</button>
-            <button type="button" class="dt__b" role="radio" aria-checked="true" data-dt-rate="1">{d.normal}</button>
-          </span>
-          <button type="button" class="dt__b dt__b--icon" data-dt-act="mute" aria-pressed="false" aria-label={m.unmute} data-label-mute={m.mute} data-label-unmute={m.unmute} hidden>
-            <Icon name="sound-off" size={15} class="dt__i-off" /><Icon name="sound-on" size={15} class="dt__i-on" />
-          </button>
-          <input class="dt__scrub" data-dt-scrub type="range" min="0" max="1000" value="0" step="1" aria-label={d.seek} hidden />
-          <span class="dt__time" data-dt-time aria-hidden="true" hidden></span>
-        </div>
-
-        <div class="dt__nav">
-          <button type="button" class="dt__b" data-dt-act="prev"><Icon name="arrow-left" size={15} />{m.prev}</button>
-          <button type="button" class="dt__b" data-dt-act="next">{m.next}<Icon name="arrow-right" size={15} /></button>
-        </div>
-      </div>
-      <button type="button" class="dt__close" data-dt-act="close" aria-label={m.close} aria-keyshortcuts="Escape"><Icon name="close" size={15} /><span>{m.close}</span><kbd aria-hidden="true">{d.esc}</kbd></button>
-    </aside>
+    </span>
+    <button type="button" class="dt__b dt__nav dt__nav--prev" data-dt-act="prev" aria-label={m.prev}><Icon name="chevron-left" size={24} /></button>
+    <button type="button" class="dt__b dt__nav dt__nav--next" data-dt-act="next" aria-label={m.next}><Icon name="chevron-right" size={24} /></button>
+    <button type="button" class="dt__b dt__close" data-dt-act="close" aria-label={m.close} aria-keyshortcuts="Escape"><Icon name="close" size={22} /></button>
   </div>
 </dialog>
 <script>
   // the page-wide `sv:fig-open` listener + lazy opener: every page answers a figure-open request, including pages that
-  // render no <Plate> (home: the Viewport's ⤢). The viewer itself (detail.ts, panzoom) still loads on first use.
+  // render no <Plate>. The viewer itself (detail.ts, panzoom) still loads on first use. print.ts: lazy images print.
   import '../../scripts/media/detail-open';
+  import '../../scripts/media/print';
 </script>
-<!-- The viewer's styles (src/styles/detail.css) load with the viewer: scripts/media/detail.ts imports them, and the
-     lazy import resolves only after they have loaded (WP7: 2.3 KB gzip off every page's first render). A closed
-     <dialog> needs none (the UA hides it). -->
+<!-- The viewer's styles (src/styles/detail.css) load with the viewer: scripts/media/detail.ts injects them, and the
+     dialog opens only after they have loaded. A closed <dialog> needs none (the UA hides it). -->

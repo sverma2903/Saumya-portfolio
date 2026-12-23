@@ -1,11 +1,11 @@
 /**
- * detail-open.ts · WP4b (split out at integration). The Enlarged detail's lazy opener and the page-wide
- * `sv:fig-open` listener.
+ * detail-open.ts · WP4 (SPEC-V2 §6.2). The lightbox's lazy opener and the page-wide `sv:fig-open` listener.
  *
  * DetailViewer.astro (rendered on every page by Base) loads this module, so a figure-open request is answered on every
- * page, including pages that render no <Plate> and so never load plates.ts: the home Viewport's ⤢ (WP3) emits
- * `sv:fig-open {el: .vp__box}`. plates.ts imports `openDetail` from here too; an ES module is evaluated once per page,
- * so there is exactly one listener. The viewer and panzoom (detail.ts) still load only on first use.
+ * page, including pages that render no <Plate> and so never load plates.ts: another package's element emits
+ * `sv:fig-open {el}` and its first img or video opens. plates.ts imports `openDetail` from here too; an ES module is
+ * evaluated once per page, so there is exactly one listener. The viewer and panzoom (detail.ts) still load only on
+ * first use.
  */
 import { listen } from '../core/bus';
 

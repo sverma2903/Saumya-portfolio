@@ -1,10 +1,12 @@
 /**
- * strip.ts · WP4b. Pan strips (Strip.astro): the region semantics + keyboard focus only while the strip is active
- * (below 768px, or always for the filmstrip), edge fades that follow the scroll position, mouse drag-to-scroll, and the
- * Enlarge button (a tap on a scroller must never open the viewer by accident).
+ * strip.ts · WP4 (SPEC-V2 §6 `media` wide). Pan strips (Strip.astro), while they scroll (below 768 px, or always for
+ * the filmstrip): the region semantics, edge fades that follow the scroll position, and mouse drag-to-scroll.
+ *
+ * The media is its own trigger (button.plate__open inside the scrolling content): a pan never opens the lightbox, a
+ * tap does, and the click that ends a mouse drag is swallowed. The strip's one tab stop is that trigger (arrow keys
+ * scroll the window it sits in); only a strip without one makes the window itself focusable.
  */
 import { $$, rafThrottle, ready } from '../core/dom';
-import { openDetail } from './plates';
 
 const narrow = matchMedia('(max-width: 767.98px)');
 
@@ -13,18 +15,6 @@ function wire(strip: HTMLElement): void {
   if (!win || strip.dataset.wired) return;
   strip.dataset.wired = '';
   const all = strip.classList.contains('strip--all');
-  // an image strip's plate cover (the full-size Enlarge over the image) yields to the explicit Enlarge button while the
-  // strip scrolls: out of the tab order and the a11y tree too, so keyboard users meet ONE "Enlarge FIG. n" (a cover as
-  // wide as the image, inside a narrow window, would also show a mostly clipped focus ring)
-  const cover = strip.classList.contains('strip--image') ? strip.querySelector<HTMLElement>('.plate__open') : null;
-  const coverTab = cover?.getAttribute('tabindex') ?? null;
-  const coverHidden = cover?.getAttribute('aria-hidden') ?? null;
-  const setCover = (on: boolean) => {
-    if (!cover) return;
-    const restore = (a: string, v: string | null) => (v == null ? cover.removeAttribute(a) : cover.setAttribute(a, v));
-    if (on) { cover.tabIndex = -1; cover.setAttribute('aria-hidden', 'true'); }
-    else { restore('tabindex', coverTab); restore('aria-hidden', coverHidden); }
-  };
 
   const edges = rafThrottle(() => {
     const max = win.scrollWidth - win.clientWidth;
@@ -34,9 +24,9 @@ function wire(strip: HTMLElement): void {
   const sync = () => {
     const on = all || narrow.matches;
     win.toggleAttribute('data-strip-on', on);
-    setCover(on && !!strip.querySelector('[data-strip-enlarge]'));
+    const trigger = !!win.querySelector('.plate__open[data-enlarge]');
     if (on) {
-      win.tabIndex = 0;
+      if (trigger) win.removeAttribute('tabindex'); else win.tabIndex = 0;
       win.setAttribute('role', 'region');
       if (win.dataset.label) win.setAttribute('aria-label', win.dataset.label);
     } else {
@@ -46,6 +36,17 @@ function wire(strip: HTMLElement): void {
     }
     edges();
   };
+  // keyboard focus on an item of a scrolling row brings the whole item clear of the edge fades
+  win.addEventListener('focusin', (e) => {
+    if (!win.hasAttribute('data-strip-on') || all) return;
+    const item = (e.target as Element).closest('.gallery__item') ?? (e.target as Element);
+    const wr = win.getBoundingClientRect();
+    const ir = item.getBoundingClientRect();
+    if (ir.width >= wr.width) return; // an image strip's trigger is the whole image: the reader pans it with the arrows
+    const fade = parseFloat(getComputedStyle(strip).getPropertyValue('--_fade')) || 24;
+    if (ir.left < wr.left + fade) win.scrollLeft -= wr.left + fade - ir.left;
+    else if (ir.right > wr.right - fade) win.scrollLeft += ir.right - (wr.right - fade);
+  });
   win.addEventListener('scroll', edges, { passive: true });
   narrow.addEventListener('change', sync);
   addEventListener('resize', edges, { passive: true });
@@ -73,13 +74,8 @@ function wire(strip: HTMLElement): void {
   };
   win.addEventListener('pointerup', end);
   win.addEventListener('pointercancel', end);
-  // a drag is not a click on the plate underneath
+  // a drag is not a click on the media underneath
   win.addEventListener('click', (e) => { if (moved > 4) { e.stopPropagation(); e.preventDefault(); moved = 0; } }, true);
-
-  strip.querySelector<HTMLElement>('[data-strip-enlarge]')?.addEventListener('click', (e) => {
-    const plate = strip.querySelector<HTMLElement>('[data-plate]');
-    if (plate) openDetail(plate, e.currentTarget as HTMLElement);
-  });
 }
 
 ready(() => { for (const s of $$<HTMLElement>('[data-strip]')) wire(s); });

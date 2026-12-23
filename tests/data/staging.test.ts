@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { staging } from '@/data/media-staging';
-import { dimsLabel, facts, formatBytes, frameOf, sniff } from '@/lib/staging';
+import { facts, formatBytes, frameOf, sniff } from '@/lib/staging';
 
 describe('media-staging.ts', () => {
   test('clip strings parse as four percentages (inset T R B L)', () => {
@@ -30,10 +30,8 @@ describe('media-staging.ts', () => {
       expect(!!s.video.audio, f).toBe(f === '6GwunOSeX0YVHJspIvJG7W3Q.mp4');
     }
   });
-  test('compare pair is the aligned 3456-wide wireframe/final', () => {
-    const c = staging['lR8M0Y29rJGG4GIE3nmmHsmo08.jpg'].compare!;
-    expect(facts(c.under).w).toBe(facts('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg').w);
-    expect(c.start).toBe(42);
+  test('every staged file exists in public/media (or is the remote video)', () => {
+    for (const f of Object.keys(staging)) expect(facts(f).bytes, f).toBeGreaterThan(0);
   });
 });
 
@@ -51,10 +49,11 @@ describe('lib/staging.ts', () => {
     expect(facts('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg').size).toBe('327 KB');
     expect(facts('6GwunOSeX0YVHJspIvJG7W3Q.mp4')).toMatchObject({ remote: true, bytes: 39132657, w: 868, h: 1920, kind: 'video' });
     expect(formatBytes(5154770)).toBe('4.9 MB');
-    expect(dimsLabel('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toBe('3456 × 2534 · JPG · 327 KB');
+    expect(facts('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toMatchObject({ w: 3456, h: 2534, format: 'JPG' });
   });
   test('frames resolve with a plate default', () => {
-    expect(frameOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe('browser');
+    expect(frameOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe('plate'); // v2: no browser bar
+    expect(frameOf('fvgOb7paqb8aI3RLh9ZvVpZoU8.gif')).toBe('phone-baked');
     expect(frameOf('ynF3JX3AYbXmF5u4ZKwl04aGc.png')).toBe('plate');
     expect(sniff(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).toBe('PNG');
   });

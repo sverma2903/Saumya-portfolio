@@ -1,5 +1,5 @@
 /**
- * staging.ts · P0. Build-time media facts + resolved staging (SPEC §6.3–6.4, §4.5).
+ * staging.ts · P0 → WP4. Build-time media facts + resolved staging (SPEC-V2 §6.3).
  *
  *   facts(m)      → { file, src, w, h, aspect, kind, format (by MAGIC BYTES), bytes (fs.statSync), size label … }
  *   stagingOf(f)  → the media-staging.ts entry ({} if none)
@@ -131,12 +131,4 @@ export function facts(m: Media | string): MediaFacts {
   };
   cache.set(file, f);
   return f;
-}
-
-/** Placeholder / figure-tag label: '2662 × 1716 · GIF · 6.2 MB' (chrome). */
-export function dimsLabel(m: Media | string, withSize = true): string {
-  const f = facts(m);
-  const parts = [`${f.w} × ${f.h}`, f.format];
-  if (withSize && f.size) parts.push(f.size);
-  return parts.join(' · ');
 }

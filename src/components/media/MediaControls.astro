@@ -1,119 +1,64 @@
 ---
 /**
- * MediaControls · WP4b (SPEC §6.3 GIF/video managers, §7.1 WCAG 2.2.2). The controls every GIF or video that loops
- * longer than 5 s carries, and its loop-progress hairline. Rendered by Plate (and the walkthroughs); driven by
- * scripts/media/{gif,video,walkthrough,player}.ts through data attributes only.
+ * MediaControls · WP4 (SPEC-V2 §6.3, WCAG 2.2.2). The one control a moving plate carries: a 36 px round pause/play
+ * button at its bottom-right corner (inset 12), white at 88 % with an ink icon. Its name and icon follow the state
+ * (scripts/media/state.ts sets data-playing on the group). Teachable alone adds Mute, once it has played.
  *
- *   part="buttons"  Pause/Play (one toggle; its label and icon follow the state) · Restart · [Mute/Unmute] · [Enlarge]
- *                   (v2 WP0 M2: named from ui.media; the group is "Walkthrough", the Enlarge button takes the plate's
- *                   enlarge label. WP4 reduces this to one pause button, SPEC-V2 §6.3)
- *   part="progress" a 2px rust hairline whose length is the loop's progress (CSS animation for GIFs, whose duration is
- *                   the file's known length from media-staging; driven from currentTime for videos)
- *
- *   variant  bar      inside the browser frame's bar (right-aligned, like toolbar buttons) — never over her pixels
- *            overlay  bottom-right over the media, shown on hover/focus-within; always shown on coarse pointers (44px)
- *            below    under a phone on its stage panel
+ *   visibility  shown while the media is really paused (its ▶ says it can move: the reader's Pause, reduced motion,
+ *               Save-Data, the two-large rule); while it plays or is on its way to (loading to play: it already says
+ *               Pause, state.ts `moving`), only on :hover / :focus-within of the plate; on touch screens (hover: none)
+ *               always, at 70 %
+ *   hit area    44 × 44 (the disc is 36; an invisible ring extends it)
  * Every button is data-js-only (no JS → the plain <noscript> media, which the browser controls itself).
  */
 import Icon from '../symbols/Icon.astro';
 import { ui } from '../../data/ui';
 interface Props {
-  part?: 'buttons' | 'progress';
-  variant?: 'bar' | 'overlay' | 'below';
-  /** the plate's enlarge label (SPEC-V2 §6.1): names the Enlarge button */
-  label?: string;
-  enlarge?: boolean;
+  /** the narrated video: Mute beside Pause (shown once it has played) */
   audio?: boolean;
-  /** loop length in seconds (the progress hairline) */
-  secs?: number;
   class?: string;
 }
-const { part = 'buttons', variant = 'overlay', label, enlarge = false, audio = false, secs, class: cls } = Astro.props;
-const m = { ...ui.media, ...ui.media.v1 };
+const { audio = false, class: cls } = Astro.props;
+const m = ui.media;
 ---
-{part === 'buttons' ? (
-  <span class:list={['mc', `mc--${variant}`, cls]} data-mc data-js-only role="group" aria-label={m.walkthrough}>
-    <button type="button" class="mc__b mc__toggle" data-mc-toggle aria-label={m.pause} data-label-play={m.play} data-label-pause={m.pause}>
-      <Icon name="pause" class="mc__i mc__i--pause" /><Icon name="play" class="mc__i mc__i--play" />
+<span class:list={['mc', cls]} data-mc data-js-only>
+  {audio && (
+    <button type="button" class="mc__b mc__mute" data-mc-mute aria-label={m.mute} data-label-mute={m.mute} data-label-unmute={m.unmute}>
+      <Icon name="sound-on" size={16} class="mc__i mc__i--on" /><Icon name="sound-off" size={16} class="mc__i mc__i--off" />
     </button>
-    <button type="button" class="mc__b" data-mc-restart aria-label={m.restart}><Icon name="restart" class="mc__i" /></button>
-    {audio && (
-      <button type="button" class="mc__b mc__mute" data-mc-mute aria-pressed="false" aria-label={m.unmute} data-label-mute={m.mute} data-label-unmute={m.unmute}>
-        <Icon name="sound-off" class="mc__i mc__i--off" /><Icon name="sound-on" class="mc__i mc__i--on" />
-      </button>
-    )}
-    {enlarge && label && (
-      <button type="button" class="mc__b" data-mc-enlarge aria-label={label}><Icon name="enlarge" class="mc__i" /></button>
-    )}
-  </span>
-) : (
-  <span class:list={['mprog', `mprog--${variant}`, cls]} data-mc-prog aria-hidden="true" style={secs ? `--_secs: ${secs}s` : undefined}><i></i></span>
-)}
+  )}
+  <button type="button" class="mc__b" data-mc-pause aria-label={m.play} data-label-play={m.play} data-label-pause={m.pause}>
+    <Icon name="pause" size={14} class="mc__i mc__i--pause" /><Icon name="play" size={14} class="mc__i mc__i--play" />
+  </button>
+</span>
 <style>
-  /* ---------- buttons ---------- */
-  /* component geometry: a fine-pointer button is one toolbar row tall (the browser bar's --_bar where it sits in one) */
-  .mc { --_row: 28px; display: inline-flex; align-items: center; }
+  .mc {
+    position: absolute; inset: auto 12px 12px auto; z-index: 4;
+    display: flex; gap: var(--s-2);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  /* really paused: the ▶ stays in view; playing or on its way: Pause appears under the pointer or with focus */
+  .mc:not([data-playing]), :global(.plate:is(:hover, :focus-within)) .mc, :global([data-walk-stage]:is(:hover, :focus-within)) .mc { opacity: 1; }
+  @media (hover: none) { .mc[data-playing] { opacity: .7; } }
   .mc__b {
     position: relative;
     display: grid; place-items: center;
-    inline-size: var(--_b, var(--_row)); block-size: var(--_b, var(--_row));
-    color: var(--ink-2);
-    transition: color var(--dur-1) var(--ease-ui), background-color var(--dur-1) var(--ease-ui);
+    inline-size: 36px; block-size: 36px; border-radius: 50%;
+    background: rgb(255 255 255 / .88); color: var(--ink);
+    /* the disc keeps its edge on a white screen */
+    box-shadow: 0 0 0 1px var(--hair);
+    transition: background-color var(--dur) var(--ease);
   }
-  .mc__b:hover { color: var(--rust); }
-  .mc__b::before { content: ''; position: absolute; inset: 50% auto auto 50%; inline-size: var(--hit); block-size: var(--hit); translate: -50% -50%; }
-  .mc__b :global(.mc__i) { inline-size: var(--s-4); block-size: var(--s-4); }
-  /* the toggle shows Pause while playing, Play otherwise (the scripts set data-playing on the group) */
-  .mc[data-playing] :global(.mc__i--play) { display: none; }
-  .mc[data-playing] :global(.mc__i--pause) { display: block; }
-  .mc:not([data-playing]) :global(.mc__i--pause) { display: none; }
-  .mc:not([data-playing]) :global(.mc__i--play) { display: block; }
-  /* Mute/Unmute: the icon shows the current state (sound off until the reader unmutes) */
-  .mc__mute :global(.mc__i--on) { display: none; }
-  .mc__mute[aria-pressed="true"] :global(.mc__i--on) { display: block; }
-  .mc__mute[aria-pressed="true"] :global(.mc__i--off) { display: none; }
-
-  /* bar: toolbar buttons at the right of the browser bar */
-  .mc--bar { block-size: 100%; }
-  .mc--bar .mc__b { --_b: var(--_bar, var(--_row)); }
-
-  /* overlay: bottom-right over the media; hover/focus on fine pointers, always on coarse ones */
-  .mc--overlay {
-    position: absolute; inset: auto var(--s-2) var(--s-2) auto; z-index: var(--z-control);
-    background: var(--sheet);
-    box-shadow: 0 0 0 var(--lw-object) var(--line-2);
-    opacity: 0;
-    transition: opacity var(--dur-2) var(--ease-ui);
-  }
-  :global(:is(.plate:hover, .plate:focus-within)) .mc--overlay, .mc--overlay:not([data-playing]) { opacity: 1; }
-  @media (pointer: coarse) {
-    .mc--overlay { opacity: 1; }
-    .mc--overlay .mc__b { --_b: var(--hit); }
-  }
-  /* below: a quiet row under a phone, centred */
-  .mc--below { justify-content: center; gap: var(--s-1); }
-  .mc--below .mc__b { --_b: var(--s-6); color: var(--_on-stage, var(--ink-2)); }
-  @media (pointer: coarse) { .mc--below .mc__b { --_b: var(--hit); } }
-
-  /* ---------- the loop hairline ---------- */
-  .mprog { display: block; block-size: var(--lw-cut); overflow: hidden; pointer-events: none; }
-  .mprog i {
-    display: block; block-size: 100%; inline-size: 100%;
-    background: var(--rust);
-    transform-origin: 0 50%;
-    transform: scaleX(var(--_p, 0));
-  }
-  .mprog--bar { position: absolute; inset: auto 0 calc(-1 * var(--lw-object)) 0; }
-  .mprog--overlay, .mprog--below { position: relative; }
-  /* the hairline runs as a CSS animation of the file's known length (media-staging secs), restarted on every (re)mount;
-     --_d offsets it to a video's currentTime; "once" for the walkthrough player (no loop); data-hold freezes it */
-  .mprog[data-run] i { animation: mprog-loop var(--_secs, 10s) linear var(--_d, 0s) infinite; }
-  .mprog[data-run="once"] i { animation-iteration-count: 1; animation-fill-mode: forwards; }
-  .mprog[data-hold] i { animation-play-state: paused; }
-  @keyframes mprog-loop { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  /* with Motion off nothing plays by itself; if the reader starts a GIF or video, its progress is state, not decoration */
-  :global(html[data-motion="reduce"]) .mprog[data-run] i { animation-duration: var(--_secs, 10s) !important; animation-iteration-count: infinite !important; }
-  :global(html[data-motion="reduce"]) .mprog[data-run="once"] i { animation-iteration-count: 1 !important; }
-  @media (forced-colors: active) { .mprog i { background: Highlight; } }
-  @media print { .mc, .mprog { display: none; } }
+  .mc__b:hover { background: var(--bg); }
+  .mc__b::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+  .mc__b:focus-visible { outline-offset: 2px; border-radius: 50%; }
+  /* the toggle shows Pause while playing, Play otherwise */
+  .mc[data-playing] :global(.mc__i--play), .mc:not([data-playing]) :global(.mc__i--pause) { display: none; }
+  .mc :global(.mc__i--play) { translate: 1px 0; }
+  /* Mute: the icon shows the current sound (on until the reader mutes it) */
+  .mc__mute :global(.mc__i--off), .mc__mute[data-muted] :global(.mc__i--on) { display: none; }
+  .mc__mute[data-muted] :global(.mc__i--off) { display: inline-block; }
+  @media (forced-colors: active) { .mc__b { border: 1px solid ButtonText; } }
+  @media print { .mc { display: none; } }
 </style>

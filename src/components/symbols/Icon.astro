@@ -6,22 +6,19 @@
  *
  * v2 set: arrow-right · arrow-left · arrow-down · arrow-up-right · play · pause · sound-on · sound-off · close ·
  *         chevron-left · chevron-right
- * LEGACY: v1 drawings still referenced by the v1 media system until WP4 rewrites it (enlarge, restart, fit, plus,
- *         minus). Do not use them in new code.
  */
 export type IconName =
   | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'arrow-up-right'
   | 'play' | 'pause' | 'sound-on' | 'sound-off' | 'close' | 'chevron-left' | 'chevron-right';
-type LegacyIconName = 'enlarge' | 'restart' | 'fit' | 'plus' | 'minus';
 interface Props {
-  name: IconName | LegacyIconName;
+  name: IconName;
   /** px; default 0.78em */
   size?: number;
   label?: string;
   class?: string;
 }
 const { name, size, label, class: cls } = Astro.props;
-const P: Record<IconName | LegacyIconName, { d: string; fill?: boolean }> = {
+const P: Record<IconName, { d: string; fill?: boolean }> = {
   'arrow-right': { d: 'M4.5 12h15M13.5 6l6 6-6 6' },
   'arrow-left': { d: 'M19.5 12h-15M10.5 6l-6 6 6 6' },
   'arrow-down': { d: 'M12 4.5v15M6 13.5l6 6 6-6' },
@@ -33,12 +30,6 @@ const P: Record<IconName | LegacyIconName, { d: string; fill?: boolean }> = {
   close: { d: 'M6 6l12 12M18 6 6 18' },
   'chevron-left': { d: 'M15 4.5 7.5 12l7.5 7.5' },
   'chevron-right': { d: 'M9 4.5l7.5 7.5L9 19.5' },
-  // LEGACY (see the header)
-  enlarge: { d: 'M14 3.5h6.5V10M20.5 3.5 13 11M10 20.5H3.5V14M3.5 20.5 11 13' },
-  restart: { d: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 3.5v3.7h3.7' },
-  fit: { d: 'M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15' },
-  plus: { d: 'M12 4.5v15M4.5 12h15' },
-  minus: { d: 'M4.5 12h15' },
 };
 const p = P[name];
 const dim = size ? String(size) : '0.78em';

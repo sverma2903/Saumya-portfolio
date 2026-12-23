@@ -1,27 +1,35 @@
 /**
- * detail.ts · WP4b (SPEC §4.5). The Enlarged detail — loaded on first use (with @panzoom/panzoom).
+ * detail.ts · WP4 (SPEC-V2 §6.2). The lightbox — loaded on first use (with @panzoom/panzoom and styles/detail.css).
  *
- *   open(el, trigger)  el = a [data-plate] (any figure) or another package's element (the home Viewport's box carries
- *                      data-file + its layers). Prev/Next step through EVERY figure on the page in DOM order.
- *   stage              her ORIGINAL file (same URL): an <img> (GIFs animate; Pause shows the poster frame, decoded at
- *                      native size), or a <video> with our own controls (so pan/zoom works on it too)
- *   pan/zoom           panzoom on a native-size box: min = fit, max = max(2 × fit, 1:1); wheel zooms (no modifier),
- *                      pinch, drag, double-click toggles fit ↔ 1:1 at the pointer; a zoom chip bottom-left
- *   panel              FIG · n / N · her nearest heading · her caption (cloned, verbatim) · a back-link to the sheet
- *                      and level · File info, folded: file · native px · size + real format (magic bytes, from the plate)
- *   keys               ← → prev/next (pan when zoomed) · + − · 0 fit · 1 1:1 · Space play/pause · Home/End · Esc
- *   opening            a 180 ms FLIP from the figure's rect when opened by pointer with Motion on; instant otherwise
- *   mobile             full screen; the panel is a 72px bottom sheet that expands to 50vh; swipe steps figures at fit
- * Keyboard-initiated actions never animate (§2.7 law 1). Everything is cleaned up on close (sources removed).
+ *   open(el, trigger)  el = a [data-plate] (any figure) or another package's element (its first img/video). Prev/Next
+ *                      step through every enlargeable figure on the page, in DOM order.
+ *   stage              her ORIGINAL file (the same URL): an <img> (GIFs animate; paused, a GIF shows its poster frame,
+ *                      decoded at native size), or a <video> (muted loop; the narrated one waits for its ▶ and plays
+ *                      with sound). One pause button on a GIF or video: at the file's bottom-right (beside a device
+ *                      frame; below 1280 in the foot row between ‹ ›, never on her UI). A device keeps the page's
+ *                      clip (its rounded screen or silhouette) and no hair box. Pause stops the
+ *                      motion at once (the frame on screen, or the page's own decoded still, until the poster is
+ *                      ready); under reduced motion a GIF opens on the page plate's still, never on an empty box. The
+ *                      <img> stays in the accessibility tree with her alt while a still stands in for it.
+ *   layout             the file and its caption form one group, centred: the file at fit (≤ 92vw × 86vh, never above
+ *                      1:1), her caption (or the figure's context) 12 px under it at 15 px ink-2
+ *   zoom               a click (or tap) on the file toggles fit ↔ 1:1 at the pointer; zoomed, a drag (or the wheel, or
+ *                      the arrow keys) pans; a click beside the file at fit closes. Pinch on touch. No buttons, readout
+ *                      or speed control. Zoomed, the ‹ › fade out and leave the tab order (inert)
+ *   keys               Esc · ← → step (pan when zoomed) · Home End · + 1 → 1:1 · − 0 → fit · Space plays/pauses
+ *   touch              a horizontal swipe at fit steps; the ‹ › buttons are the single-pointer alternative (2.5.7)
+ *   a11y               showModal() makes the page inert; the dialog is named by the caption; a polite status line says
+ *                      "Image i of n" on open and on every step; focus starts on Close and returns to the trigger
+ * The dialog fades in over 150 ms (opacity only). Everything is cleaned up on close (sources removed).
  */
 import detailCss from '../../styles/detail.css?url';
 import Panzoom, { type PanzoomObject } from '@panzoom/panzoom';
 import { motionOK } from '../core/dom';
 import { setHold } from './hold';
-import { frameStream } from './bytes';
+import { decodePoster } from './gif';
 
-/** The viewer's stylesheet (WP7): requested when this module first loads, and awaited before the dialog opens, so no
- *  page carries it in its first render (Astro would hoist a plain CSS import into every page's <head>). */
+/** The viewer's stylesheet: requested when this module first loads, and awaited before the dialog opens, so no page
+ *  carries it in its first render (Astro would hoist a plain CSS import into every page's <head>). */
 const cssReady: Promise<void> = new Promise((resolve) => {
   if (document.querySelector(`link[rel="stylesheet"][href="${detailCss}"]`)) { resolve(); return; }
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: detailCss });
@@ -38,19 +46,17 @@ interface Item {
   kind: Kind;
   w: number;
   h: number;
-  file: string;
-  fmt: string;
-  size: string;
-  fig: string;
   alt: string;
+  /** her caption (a clone of her figcaption, title or lede), else null */
   cap: () => Node | null;
-  capText: string;
-  back: { href: string; text: string } | null;
-  /** her nearest heading above the figure in its chapter (polish r1): the panel's context line */
-  ctx?: string;
+  /** the visible fallback: the figure's context, read from its enlarge label */
+  context: string;
   poster: number;
   sound: boolean;
-  zoom: string;
+  /** the page's frame clip of her file (a device's rounded screen or silhouette; percentages, so it scales), or '' */
+  clip: string;
+  /** a device frame (phone-video, phone-baked …): no hair box or ground around it, the disc beside it, never on it */
+  device: boolean;
 }
 
 const dlg = document.querySelector<HTMLDialogElement>('dialog.detail');
@@ -62,104 +68,111 @@ let trigger: HTMLElement | null = null;
 let pz: PanzoomObject | null = null;
 let fit = 1;
 let loadToken = 0;
-let byKeyboard = false;
-let rafTime = 0;
+/** the GIF's own Pause / Play: a newer press supersedes a still that is still decoding */
+let gifToken = 0;
+let gifAbort: AbortController | null = null;
+/** where the media is headed: what the pause button names (Pause while it moves or is on its way to) */
+let moving = false;
+/** the reader paused this video before it could start: it does not start by itself once loaded */
+let vidHeld = false;
 
-const stage = q('[data-dt-stage]');
 const canvas = q('[data-dt-canvas]');
-const flip = q('[data-dt-flip]');
 const box = q('[data-dt-item]');
 const img = q<HTMLImageElement>('[data-dt-img]');
 const vid = q<HTMLVideoElement>('[data-dt-video]');
 const poster = q<HTMLCanvasElement>('[data-dt-poster]');
-const phLabel = q('[data-dt-ph-label]');
-const zoomChip = q('[data-dt-zoom]');
-const panel = q('[data-dt-panel]');
-const mediaTools = q('[data-dt-mediatools]');
-const scrub = q<HTMLInputElement>('[data-dt-scrub]');
-const timeEl = q('[data-dt-time]');
+const capEl = q('[data-dt-cap]');
+const mc = q('[data-dt-mc]');
+const toggleBtn = q<HTMLButtonElement>('[data-dt-act="toggle"]');
+const navBtns = [q<HTMLButtonElement>('[data-dt-act="prev"]'), q<HTMLButtonElement>('[data-dt-act="next"]')];
+const live = q('[data-dt-live]');
 const tpl = (k: string, vars: Record<string, string | number>) =>
   (dlg!.dataset[k] ?? '').replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m));
 
 // ────────────────────────────── collecting figures ──────────────────────────────
 
-function kindOfFmt(fmt: string): Kind {
-  return fmt === 'GIF' ? 'gif' : fmt === 'MP4' ? 'video' : 'image';
-}
-
-function levelOf(el: Element): { href: string; text: string } | null {
-  // the nearest titled part of the sheet: a case chapter (section#id, its h2), or on About the love the figure belongs
-  // to (article#historical-fiction…, her h3) rather than the band around it (integration: WP6 review note)
-  const sec = el.closest<HTMLElement>('article[id][aria-labelledby], section[id]');
-  const block = el.closest<HTMLElement>('.blk[id], [id].blk--run') ?? el.closest<HTMLElement>('[id]');
-  // v2 WP0 M2: no sheet numbers; the way back names her chapter (or love) only
-  const label = sec ? (document.getElementById(`${sec.id}-h`)?.textContent ?? sec.querySelector('h2')?.textContent ?? '').trim() : '';
-  if (!block && !sec) return null;
-  const text = label;
-  return text ? { href: `#${(block ?? sec)!.id}`, text } : null;
-}
-
-/** Her nearest block heading (h3 of an `h` block) above the element, inside its chapter / section. */
-function headingOf(el: Element): string {
-  const sec = el.closest<HTMLElement>('section[id], article[id]');
-  if (!sec) return '';
-  let found = '';
-  for (const h of sec.querySelectorAll<HTMLElement>('h3[id]')) {
-    if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) found = (h.textContent ?? '').trim();
-    else break;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** "Enlarge image, Opportunity (2 of 4)" → "Opportunity" (the templates are the dialog's data-t-*, from ui.media):
+ *  the figure's context, shown under a figure that has no caption of hers. */
+function contextOf(label: string): string {
+  const ofn = esc(dlg!.dataset.tOfn ?? '').replace('\\{i\\}', '\\d+').replace('\\{n\\}', '\\d+');
+  const s = ofn ? label.replace(new RegExp(`${ofn}$`), '') : label;
+  for (const [k, slot] of [['tContext', 'context'], ['tCaption', 'caption']] as const) {
+    const [pre, post = ''] = (dlg!.dataset[k] ?? '').split(`{${slot}}`);
+    if (pre && s.startsWith(pre) && s.endsWith(post)) return s.slice(pre.length, s.length - post.length);
   }
-  return found;
+  return s;
+}
+
+function topMedia(plate: HTMLElement): HTMLImageElement | HTMLVideoElement | null {
+  const all = [...plate.querySelectorAll<HTMLImageElement | HTMLVideoElement>('.plate__media:not(.plate__media--ns)')];
+  return all[all.length - 1] ?? null;
+}
+
+/**
+ * The caption is a copy of her title or lede, kept to its words and emphasis: no second copy of an id (the legacy
+ * anchors' spans, any other id), and no link inside the dialog (her link stays on the page; its text stays here, its ↗
+ * goes). Her text is unchanged: the anchors carry none, the icon is aria-hidden.
+ */
+function quiet(f: DocumentFragment): DocumentFragment {
+  for (const n of f.querySelectorAll('.legacy-anchor')) n.remove();
+  for (const n of f.querySelectorAll('[id]')) n.removeAttribute('id');
+  for (const a of f.querySelectorAll('a[href]')) {
+    for (const i of a.querySelectorAll('svg.icon')) i.remove();
+    a.replaceWith(...a.childNodes);
+  }
+  for (const n of f.querySelectorAll('[tabindex]')) n.removeAttribute('tabindex');
+  return f;
+}
+
+/** The clip that frames her file on the page (a frame, never a change to the file), and whether it is a device. */
+function frameOf(plate: HTMLElement): { clip: string; device: boolean } {
+  const host = plate.querySelector<HTMLElement>('.plate__dev') ?? plate.querySelector<HTMLElement>('.plate__view');
+  const c = host ? getComputedStyle(host).clipPath : 'none';
+  const clip = c && c !== 'none' ? c : '';
+  const device = /\bplate--(phone-video|phone-baked|dev-[\w-]+)\b/.test(plate.className);
+  return { clip, device: device && !!clip };
 }
 
 function fromPlate(plate: HTMLElement): Item {
-  const [w, h] = (plate.dataset.native ?? '0×0').split('×').map(Number);
-  const fmt = plate.dataset.fmt ?? '';
-  const media = plate.querySelector<HTMLImageElement | HTMLVideoElement>('.plate__view > .plate__media:last-of-type, .plate__media');
+  const media = topMedia(plate);
+  const isVid = media instanceof HTMLVideoElement;
+  const isGif = !!media?.hasAttribute('data-gif');
   const capId = plate.dataset.capId;
   const tplCap = plate.querySelector<HTMLTemplateElement>('template[data-cap]');
   const capSrc = capId ? document.getElementById(capId) : null;
   return {
     el: plate,
     plate,
-    src: plate.dataset.srcOrig ?? '',
-    kind: kindOfFmt(fmt),
-    w, h,
-    file: plate.dataset.file ?? '',
-    fmt,
-    size: plate.dataset.size ?? '',
-    // v2 WP0 M2: no figure numbers; the heading is the plate's enlarge label (SPEC-V2 §6.1) until WP4's lightbox
-    fig: plate.querySelector('.plate__open[data-enlarge]')?.getAttribute('aria-label') ?? '',
+    src: (media?.dataset.src ?? media?.getAttribute('src') ?? '').split('#')[0],
+    kind: isVid ? 'video' : isGif ? 'gif' : 'image',
+    w: Number(media?.getAttribute('width')) || 1,
+    h: Number(media?.getAttribute('height')) || 1,
     alt: (media?.getAttribute('alt') ?? media?.getAttribute('aria-label') ?? '') || '',
     cap: () => {
-      if (capSrc) { const f = document.createDocumentFragment(); for (const n of capSrc.childNodes) f.append(n.cloneNode(true)); return f; }
-      return tplCap ? tplCap.content.cloneNode(true) : null;
+      if (capSrc) { const f = document.createDocumentFragment(); for (const n of capSrc.childNodes) f.append(n.cloneNode(true)); return quiet(f); }
+      return tplCap ? quiet(tplCap.content.cloneNode(true) as DocumentFragment) : null;
     },
-    capText: (capSrc?.textContent ?? tplCap?.content.textContent ?? '').trim(),
-    back: levelOf(plate),
-    ctx: headingOf(plate),
+    context: contextOf(plate.querySelector('.plate__open[data-enlarge]')?.getAttribute('aria-label') ?? ''),
     poster: Number(plate.querySelector<HTMLElement>('img[data-gif]')?.dataset.poster ?? 0),
     sound: !!plate.querySelector('[data-mc-sound]'),
-    zoom: plate.dataset.zoom ?? '',
+    ...frameOf(plate),
   };
 }
 
-/** Another package's element (the home Viewport's box): its file, its layers and the facts label it carries. */
+/** Another package's element: its first img or video, shown as one figure without a caption. */
 function fromForeign(el: Element): Item | null {
-  const layers = [...el.querySelectorAll<HTMLImageElement | HTMLVideoElement>('img, video')];
-  const top = layers[layers.length - 1];
-  const file = (el as HTMLElement).dataset.file ?? '';
-  if (!top || !file) return null;
-  const src = top.getAttribute('src') ?? (top as HTMLElement).dataset.src ?? '';
-  const host = el.closest<HTMLElement>('[data-ph], [data-dims]');
-  const label = host?.dataset.ph ?? host?.dataset.dims ?? '';
-  const [dims = '', fmt = '', size = ''] = label.split(' · ');
-  const [w, h] = dims.split('×').map((s) => Number(s.trim()));
+  const m = el.matches('img, video') ? (el as HTMLImageElement | HTMLVideoElement) : el.querySelector<HTMLImageElement | HTMLVideoElement>('img, video');
+  if (!m) return null;
+  const src = (m.dataset.src ?? m.getAttribute('src') ?? '').split('#')[0];
+  if (!src) return null;
+  const isVid = m instanceof HTMLVideoElement;
   return {
-    el, plate: null, src: src.split('#')[0], kind: kindOfFmt(fmt || (file.endsWith('.mp4') ? 'MP4' : file.endsWith('.gif') ? 'GIF' : '')),
-    w: w || Number(top.getAttribute('width')) || 0, h: h || Number(top.getAttribute('height')) || 0,
-    file, fmt, size, fig: host?.dataset.no ?? '', alt: (el as HTMLElement).dataset.alt ?? '', cap: () => null, capText: '',
-    back: host?.dataset.href ? { href: host.dataset.href, text: host.dataset.no ?? '' } : null,
-    poster: Number(host?.querySelector<HTMLElement>('[data-frame]')?.dataset.frame ?? 0), sound: false, zoom: '',
+    el, plate: null, src, kind: isVid ? 'video' : /\.gif$/i.test(src) ? 'gif' : 'image',
+    w: Number(m.getAttribute('width')) || (m as HTMLImageElement).naturalWidth || 1,
+    h: Number(m.getAttribute('height')) || (m as HTMLImageElement).naturalHeight || 1,
+    alt: m.getAttribute('alt') ?? m.getAttribute('aria-label') ?? '', cap: () => null, context: '', poster: 0, sound: false,
+    clip: '', device: false,
   };
 }
 
@@ -167,298 +180,293 @@ function collect(el: Element): { list: Item[]; at: number } {
   const plate = el.closest<HTMLElement>('[data-plate]');
   if (plate && plate.closest('main') && plate.querySelector('.plate__open[data-enlarge]')) {
     const plates = [...document.querySelectorAll<HTMLElement>('main [data-plate]')].filter((p) => p.querySelector('.plate__open[data-enlarge]'));
-    const list = plates.map(fromPlate);
-    const at = Math.max(0, plates.indexOf(plate));
-    return { list, at };
+    return { list: plates.map(fromPlate), at: Math.max(0, plates.indexOf(plate)) };
   }
   if (plate) return { list: [fromPlate(plate)], at: 0 };
   const f = fromForeign(el);
   return { list: f ? [f] : [], at: 0 };
 }
 
-// ────────────────────────────── pan / zoom ──────────────────────────────
+// ────────────────────────────── layout and zoom ──────────────────────────────
 
-const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
-/**
- * Centre the native-size box on the canvas with MARGINS, not left/top: panzoom's focal-point math (wheel zoom,
- * zoomToPoint) measures the element from its parent's content origin plus its margins, so a left/top offset would
- * make every zoom-at-the-pointer drift away from the pointer.
- */
-function centre(cw: number, ch: number, item: Item): void {
-  box.style.marginLeft = `${(cw - item.w) / 2}px`;
-  box.style.marginTop = `${(ch - item.h) / 2}px`;
-}
-
-function layout(item: Item): void {
-  const cw = canvas.clientWidth;
-  const ch = canvas.clientHeight;
-  const margin = cw < 768 ? 12 : 32;
-  fit = Math.min(1, (cw - 2 * margin) / item.w, (ch - 2 * margin) / item.h);
+/** Place the file and its caption as one centred group (see the header); `keepZoom` keeps a reader's 1:1. */
+function layout(item: Item, keepZoom = false): void {
+  const vw = dlg!.clientWidth;
+  const vh = dlg!.clientHeight;
+  // below 1280 (phones, tablets, small laptops) the ‹ › and the pause disc sit in a row at the foot, so the file takes
+  // the width: beside it they would cost 160 px and open a wide figure narrower than its track on the page (90vw)
+  const compact = vw < 1280;
+  const top = vw < 768 ? 64 : 72;     // clear of the 44 px close button
+  const bottom = compact ? 76 : 40;   // the ‹ › row at the foot
+  const side = compact ? 16 : 80;     // ≥ 1280: clear of the ‹ › at the sides
+  const gap = 12;
+  const maxW = Math.max(40, Math.min(vw * 0.92, vw - 2 * side));
+  const capH = capEl.hidden ? 0 : capEl.getBoundingClientRect().height;
+  const maxH = Math.max(40, Math.min(vh * 0.86, vh - top - bottom - (capH ? gap + capH : 0)));
+  fit = Math.min(1, maxW / item.w, maxH / item.h);
+  const iw = item.w * fit;
+  const ih = item.h * fit;
+  const groupH = ih + (capH ? gap + capH : 0);
+  const y = top + Math.max(0, (vh - top - bottom - groupH) / 2);
   box.style.width = `${item.w}px`;
   box.style.height = `${item.h}px`;
-  centre(cw, ch, item);
-  // the void's label is set at the file's native size; keep it legible at fit
-  phLabel.style.transform = `scale(${1 / Math.max(fit, 0.05)})`;
-  const max = Math.max(2 * fit, 1);
+  // centre with MARGINS, not left/top: panzoom's focal-point maths measures the element from its parent's origin plus
+  // its margins, so an offset would make every zoom-at-the-pointer drift. The box scales about its own centre.
+  box.style.marginLeft = `${vw / 2 - item.w / 2}px`;
+  box.style.marginTop = `${y + ih / 2 - item.h / 2}px`;
+  capEl.style.top = `${y + ih + gap}px`;
+  // the pause disc: < 1280 centred in the foot row (styles/detail.css), never on her UI; ≥ 1024 at the file's
+  // bottom-right corner, or beside a device's frame (its corner is her bezel or screen)
+  mc.toggleAttribute('data-foot', compact);
+  if (compact) { mc.style.left = ''; mc.style.top = ''; }
+  else {
+    mc.style.left = `${item.device ? (vw + iw) / 2 + 12 : (vw + iw) / 2 - 12 - 36}px`;
+    mc.style.top = `${y + ih - (item.device ? 0 : 12) - 36}px`;
+  }
+  canvas.toggleAttribute('data-zoomable', fit < 0.999);
+  const opts = { minScale: fit, maxScale: Math.max(1, fit), startScale: fit };
   if (!pz) {
     pz = Panzoom(box, {
-      minScale: fit, maxScale: max, startScale: fit, step: 0.28,
-      animate: false, duration: parseFloat(css('--dur-2', '180')) || 180, easing: css('--ease-ui', 'ease'),
-      // canvas: a drag or pinch may start anywhere on the stage, not only on the image (the dark surround shows
-      // whenever an edge is in view); the cursor is ours (CSS: zoom-in at fit, grab once zoomed)
+      ...opts, animate: false, duration: 150, easing: 'cubic-bezier(.2, 0, 0, 1)',
+      // canvas: a drag or pinch may start anywhere on the stage, not only on the file; the cursor is ours
       canvas: true, cursor: '', panOnlyWhenZoomed: true,
       handleStartEvent: (e: Event) => { e.preventDefault(); },
     });
     box.addEventListener('panzoomchange', onZoom as EventListener);
   } else {
-    pz.setOptions({ minScale: fit, maxScale: max, startScale: fit });
+    pz.setOptions(opts);
   }
+  if (keepZoom && zoomed()) { onZoom(); return; }
   pz.zoom(fit, { animate: false, force: true });
   pz.pan(0, 0, { animate: false, force: true });
   onZoom();
 }
 
-function onZoom(): void {
-  if (!pz) return;
-  const s = pz.getScale();
-  zoomChip.textContent = `${Math.round(s * 100)}%`;
-  const atFit = s <= fit * 1.01;
-  canvas.toggleAttribute('data-zoomed', !atFit);
-  q<HTMLButtonElement>('[data-dt-act="fit"]').disabled = atFit;
-  q<HTMLButtonElement>('[data-dt-act="out"]').disabled = atFit;
-  q<HTMLButtonElement>('[data-dt-act="in"]').disabled = s >= Math.max(2 * fit, 1) * 0.99;
-  q<HTMLButtonElement>('[data-dt-act="one"]').disabled = Math.abs(s - 1) < 0.01 || fit >= 1;
-}
-
 const zoomed = (): boolean => !!pz && pz.getScale() > fit * 1.01;
 
-function zoomTo(scale: number, point?: { clientX: number; clientY: number }): void {
+function onZoom(): void {
+  if (pz) box.style.setProperty('--_px', String(1 / pz.getScale()));
+  const z = zoomed();
+  canvas.toggleAttribute('data-zoomed', z);
+  dlg!.toggleAttribute('data-zoomed', z);
+  // zoomed, the ‹ › are faded out: they leave the tab order too (never an invisible focus); a focus on one moves to Close
+  if (z && navBtns.some((b) => b === document.activeElement)) q<HTMLButtonElement>('[data-dt-act="close"]').focus({ preventScroll: true });
+  for (const b of navBtns) b.inert = z;
+}
+
+function zoomTo(scale: number, point?: { clientX: number; clientY: number }, animate = false): void {
   if (!pz) return;
-  const animate = motionOK() && !byKeyboard;
   if (scale <= fit * 1.001) { pz.zoom(fit, { animate }); pz.pan(0, 0, { animate, force: true }); return; }
   if (point) pz.zoomToPoint(scale, point, { animate });
   else pz.zoom(scale, { animate });
 }
 
+/** Is a client point on the file (at its current scale)? */
+function onFile(x: number, y: number): boolean {
+  const r = box.getBoundingClientRect();
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+/** Zoomed, a pan by (dx, dy) screen px. */
+function panBy(dx: number, dy: number): void {
+  if (!pz) return;
+  const s = pz.getScale();
+  const p = pz.getPan();
+  pz.pan(p.x + dx / s, p.y + dy / s, { animate: false });
+}
+
 // ────────────────────────────── media ──────────────────────────────
 
-const setMedia = (state: 'loading' | 'ready' | 'playing' | 'paused') => {
+function setMedia(state: 'loading' | 'ready' | 'playing' | 'paused', toward = state === 'playing'): void {
   box.dataset.state = state;
-  mediaTools.toggleAttribute('data-playing', state === 'playing');
-  const t = q<HTMLButtonElement>('[data-dt-act="toggle"]');
-  t.setAttribute('aria-label', (state === 'playing' ? t.dataset.labelPause : t.dataset.labelPlay) ?? '');
-};
+  moving = toward;
+  mc.toggleAttribute('data-playing', toward);
+  toggleBtn.setAttribute('aria-label', (toward ? toggleBtn.dataset.labelPause : toggleBtn.dataset.labelPlay) ?? '');
+}
 
 function clearMedia(): void {
   loadToken++;
+  gifToken++;
+  gifAbort?.abort();
+  gifAbort = null;
   img.hidden = true;
   img.removeAttribute('src');
   img.alt = '';
   vid.pause();
   vid.hidden = true;
   if (vid.getAttribute('src')) { vid.removeAttribute('src'); vid.load(); }
+  vid.removeAttribute('aria-label');
   poster.hidden = true;
   poster.width = 0;
   poster.height = 0;
-  cancelAnimationFrame(rafTime);
-}
-
-async function drawPosterNative(item: Item, token: number): Promise<boolean> {
-  const D = (window as unknown as { ImageDecoder?: new (i: { data: ReadableStream<Uint8Array>; type: string }) => { decode(o: { frameIndex: number }): Promise<{ image: CanvasImageSource & { close(): void } }>; close(): void } }).ImageDecoder;
-  if (!D) return false;
-  // the page's own download of this file when there is one (bytes.ts), else a request that stops at the poster frame
-  const s = await frameStream(item.src);
-  if (!s) return false;
-  try {
-    if (token !== loadToken) return false;
-    const dec = new D({ data: s.body, type: 'image/gif' });
-    const { image } = await dec.decode({ frameIndex: item.poster });
-    if (token !== loadToken) { image.close(); dec.close(); return false; }
-    poster.width = item.w;
-    poster.height = item.h;
-    poster.getContext('2d')?.drawImage(image, 0, 0, item.w, item.h);
-    image.close();
-    dec.close();
-    return true;
-  } catch {
-    return false;
-  } finally {
-    s.done();
-  }
-}
-
-function fmtTime(s: number): string {
-  if (!isFinite(s)) return '0:00';
-  const t = Math.floor(s);
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-}
-
-function tickTime(): void {
-  if (vid.hidden) return;
-  const d = vid.duration || 0;
-  if (d && document.activeElement !== scrub) scrub.value = String(Math.round((vid.currentTime / d) * 1000));
-  timeEl.textContent = `${fmtTime(vid.currentTime)} / ${fmtTime(d)}`;
-  if (!vid.paused) rafTime = requestAnimationFrame(tickTime);
 }
 
 function loadMedia(item: Item): void {
   clearMedia();
   const token = loadToken;
-  setMedia('loading');
-  phLabel.textContent = [`${item.w} × ${item.h}`, item.fmt, item.size].filter(Boolean).join(' · ');
-  const isVideo = item.kind === 'video';
-  mediaTools.hidden = item.kind === 'image';
-  q('[data-dt-speed]').hidden = !isVideo;
-  scrub.hidden = !isVideo;
-  timeEl.hidden = !isVideo;
-  const mute = q<HTMLButtonElement>('[data-dt-act="mute"]');
-  mute.hidden = !(isVideo && item.sound);
-  if (isVideo) {
+  mc.hidden = item.kind === 'image';
+  box.dataset.kind = item.kind;
+  box.style.clipPath = item.clip;
+  box.toggleAttribute('data-device', item.device);
+  box.toggleAttribute('data-clip', !!item.clip);
+  if (item.kind === 'video') {
+    vidHeld = false;
+    setMedia('loading', motionOK() && !item.sound);
     vid.hidden = false;
-    vid.muted = true; // sound only on an explicit Unmute (the one file with audio)
-    mute.setAttribute('aria-pressed', 'false');
-    mute.setAttribute('aria-label', mute.dataset.labelUnmute ?? '');
-    vid.loop = true;
-    vid.playbackRate = 1;
-    for (const b of dlg!.querySelectorAll<HTMLElement>('[data-dt-rate]')) b.setAttribute('aria-checked', String(b.dataset.dtRate === '1'));
-    // the one narrated video (38 MB, remote) waits on its first frame: its sound is the point, so it never starts by
-    // itself, and only its metadata + first frame load until the reader presses Play
+    vid.muted = !item.sound;
+    vid.loop = !item.sound;
+    // the narrated video (38 MB, remote) waits on its first frame: its sound is the point, so it never starts by itself
     vid.preload = item.sound ? 'metadata' : 'auto';
     vid.src = item.sound ? `${item.src}#t=0.001` : item.src;
     vid.setAttribute('aria-label', item.alt);
     vid.addEventListener('loadeddata', () => {
       if (token !== loadToken) return;
-      setMedia('paused');
-      if (motionOK() && !item.sound) vid.play().catch(() => {});
-      tickTime();
+      if (motionOK() && !item.sound && !vidHeld) vid.play().catch(() => setMedia('paused'));
+      else setMedia('paused');
     }, { once: true });
     return;
   }
+  // her file, named by her alt, is in the accessibility tree from the start; it is transparent until it has pixels
+  // (detail.css), and stays (src-less, named) while a still stands in for a paused GIF
   img.alt = item.alt;
   img.setAttribute('width', String(item.w));
   img.setAttribute('height', String(item.h));
-  img.src = item.src;
+  img.hidden = false;
+  // reduced motion: a GIF opens on its poster frame, never on its motion
+  if (item.kind === 'gif' && !motionOK()) { stillGif(item, true); return; }
+  setMedia('loading', item.kind === 'gif');
+  const t = gifToken;
   const reveal = () => {
-    if (token !== loadToken) return;
-    img.hidden = false;
-    if (item.kind === 'gif' && !motionOK()) { pauseGif(item, token); return; }
+    if (token !== loadToken || t !== gifToken) return; // a newer Pause or Play has taken over
     setMedia(item.kind === 'gif' ? 'playing' : 'ready');
   };
+  img.src = item.src;
   if (img.complete && img.naturalWidth) reveal();
   else img.decode().then(reveal, () => img.addEventListener('load', reveal, { once: true }));
 }
 
-function pauseGif(item: Item, token = loadToken): void {
-  setMedia('paused');
-  drawPosterNative(item, token).then((ok) => {
-    if (!ok || token !== loadToken) return;
-    poster.hidden = false;
-    img.removeAttribute('src');
-    img.hidden = true;
+/**
+ * Something to show at once while the poster decodes: on Pause, the frame on screen (as the page plates do); on open
+ * (reduced motion), the page plate's own decoded poster, scaled up. Drawn into the poster canvas; false if neither.
+ */
+function seedStill(item: Item, opening: boolean): boolean {
+  const pc = item.plate?.querySelector<HTMLCanvasElement>('canvas.plate__poster');
+  const pagePoster = pc && pc.dataset.pw && pc.dataset.frame === String(item.poster) && pc.width ? pc : null;
+  const onScreen = !opening && img.getAttribute('src') && img.complete && img.naturalWidth ? img : null;
+  const from = pagePoster ?? onScreen;
+  if (!from) return false;
+  try {
+    poster.width = item.w;
+    poster.height = item.h;
+    const ctx = poster.getContext('2d');
+    if (!ctx) return false;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(from, 0, 0, item.w, item.h);
+  } catch {
+    return false;
+  }
+  poster.hidden = false;
+  return true;
+}
+
+/** A GIF stands still: the motion stops now (a seed still), then its poster frame at native size replaces the seed. */
+function stillGif(item: Item, opening = false): void {
+  const t = ++gifToken;
+  const token = loadToken;
+  gifAbort?.abort();
+  const ac = (gifAbort = new AbortController());
+  const seeded = seedStill(item, opening);
+  img.removeAttribute('src'); // the motion stops; the <img> keeps its alt (and its place in the tree)
+  // nothing to show yet: the tint ground of a loading file (detail.css), with ▶
+  setMedia(seeded ? 'paused' : 'loading', false);
+  // decoded off-screen, then drawn in one go: a stale decode can never paint over a newer still
+  const scratch = document.createElement('canvas');
+  decodePoster(item.src, item.poster, scratch, item.w, item.w / item.h, ac.signal).then((ok) => {
+    if (t !== gifToken || token !== loadToken) { scratch.width = 0; return; }
+    if (ok) {
+      poster.width = scratch.width;
+      poster.height = scratch.height;
+      poster.getContext('2d')?.drawImage(scratch, 0, 0);
+      poster.hidden = false;
+    }
+    scratch.width = 0;
+    // nothing decoded and no seed (a network error): the tint ground and ▶ stay; the file never moves by itself
+    setMedia(ok || seeded ? 'paused' : 'loading', false);
   });
+}
+
+/** Play a paused GIF: the still stays up until the file is ready to take over. */
+function playGif(item: Item): void {
+  const t = ++gifToken;
+  const token = loadToken;
+  gifAbort?.abort();
+  gifAbort = null;
+  setMedia(poster.hidden ? 'loading' : 'paused', true);
+  img.src = item.src;
+  const go = () => {
+    if (t !== gifToken || token !== loadToken) return;
+    poster.hidden = true;
+    setMedia('playing');
+  };
+  if (img.complete && img.naturalWidth) go();
+  else img.decode().then(go, () => img.addEventListener('load', go, { once: true }));
 }
 
 function toggleMedia(): void {
   const item = items[idx];
   if (!item) return;
   if (item.kind === 'video') {
-    if (vid.paused) { vid.play().catch(() => {}); } else vid.pause();
+    // the button does what it says: Pause while the video plays or is on its way to
+    if (moving) {
+      vidHeld = true;
+      vid.pause();
+      setMedia(vid.readyState >= 2 ? 'paused' : 'loading', false);
+    } else {
+      vidHeld = false;
+      if (item.sound) { vid.preload = 'auto'; vid.muted = false; }
+      setMedia(vid.readyState >= 2 ? 'paused' : 'loading', true);
+      vid.play().catch(() => {});
+    }
     return;
   }
   if (item.kind === 'gif') {
-    if (box.dataset.state === 'playing') pauseGif(item);
-    else { poster.hidden = true; img.hidden = false; img.src = item.src; setMedia('playing'); }
+    if (moving) stillGif(item);
+    else playGif(item);
   }
 }
 
-function restartMedia(): void {
-  const item = items[idx];
-  if (!item) return;
-  if (item.kind === 'video') { vid.currentTime = 0; vid.play().catch(() => {}); return; }
-  if (item.kind === 'gif') {
-    poster.hidden = true;
-    img.removeAttribute('src');
-    requestAnimationFrame(() => { img.src = item.src; img.hidden = false; setMedia('playing'); });
-  }
-}
-
-vid.addEventListener('play', () => { setMedia('playing'); tickTime(); });
+vid.addEventListener('play', () => setMedia('playing'));
 vid.addEventListener('pause', () => { if (!vid.hidden && vid.getAttribute('src')) setMedia('paused'); });
-scrub.addEventListener('input', () => { const d = vid.duration || 0; if (d) { vid.currentTime = (Number(scrub.value) / 1000) * d; tickTime(); } });
 
-// ────────────────────────────── the panel ──────────────────────────────
+// ────────────────────────────── showing a figure ──────────────────────────────
 
-function fillPanel(item: Item): void {
-  q('[data-dt-fig]').textContent = item.fig || item.file;
-  q('[data-dt-count]').textContent = items.length > 1 ? tpl('tCount', { i: idx + 1, n: items.length }) : '';
-  const cap = q('[data-dt-cap]');
-  cap.replaceChildren();
+function fillCaption(item: Item): void {
+  capEl.replaceChildren();
   const c = item.cap();
-  if (c) cap.append(c);
-  q('[data-dt-handle-fig]').textContent = item.fig || item.file;
-  const ctx = q('[data-dt-ctx]');
-  ctx.textContent = item.ctx ?? '';
-  ctx.hidden = !item.ctx;
-  q('[data-dt-handle-cap]').textContent = item.capText || item.ctx || '';
-  q('[data-dt-file]').textContent = item.file;
-  q('[data-dt-native]').textContent = tpl('tPx', { w: item.w, h: item.h });
-  q('[data-dt-size]').textContent = [item.size, item.fmt].filter(Boolean).join(' · ');
-  const back = q<HTMLAnchorElement>('[data-dt-back]');
-  back.hidden = !item.back;
-  if (item.back) {
-    back.href = item.back.href;
-    q('[data-dt-back-t]').textContent = item.back.text;
-    back.setAttribute('aria-label', tpl('tBack', { where: item.back.text }));
-  }
-  // deep-zoom showpieces put the 1:1 forward; soft ones never advertise legibility at 1:1
-  const one = q<HTMLElement>('[data-dt-act="one"]');
-  one.toggleAttribute('data-emph', item.zoom === 'deep');
-  q<HTMLButtonElement>('[data-dt-act="prev"]').disabled = items.length < 2;
-  q<HTMLButtonElement>('[data-dt-act="next"]').disabled = items.length < 2;
+  if (c) capEl.append(c);
+  else capEl.textContent = item.context;
+  capEl.hidden = !capEl.textContent?.trim();
 }
 
-/**
- * Put figure i on the stage. `say`: a step (Prev / Next, ← →, Home / End, a swipe) replaces the figure, its number
- * and caption while focus stays on the control, so the polite status line says which figure is showing now (a11y r1,
- * SC 4.1.3). Not on open: the focused FIG heading and the dialog's description already speak.
- */
 let liveTimer = 0;
-function show(i: number, say = true): void {
+/** Put figure i on the stage, and say which one it is (the polite status line: on open, and on every step). */
+function show(i: number): void {
   if (!items.length) return;
   idx = (i + items.length) % items.length;
   const item = items[idx];
-  fillPanel(item);
+  fillCaption(item);
   layout(item);
   loadMedia(item);
-  const live = q('[data-dt-live]');
+  const single = items.length < 2;
+  q<HTMLButtonElement>('[data-dt-act="prev"]').hidden = single;
+  q<HTMLButtonElement>('[data-dt-act="next"]').hidden = single;
   window.clearTimeout(liveTimer);
   live.textContent = ''; // cleared first, so the same figure (a one-figure page, Home twice) is said again
-  if (!say) return;
-  const head = tpl('tLive', { fig: item.fig || item.file, i: idx + 1, n: items.length });
-  liveTimer = window.setTimeout(() => { live.textContent = item.capText ? `${head}. ${item.capText}` : head; }, 60);
+  const text = tpl('tLive', { i: idx + 1, n: items.length });
+  liveTimer = window.setTimeout(() => { live.textContent = text; }, 120);
 }
 
 // ────────────────────────────── open / close ──────────────────────────────
-
-function flipFrom(el: Element): void {
-  const src = (el.querySelector('.plate__view') ?? el).getBoundingClientRect();
-  if (!src.width || !pz) return;
-  const c = canvas.getBoundingClientRect();
-  const item = items[idx];
-  const tw = item.w * fit;
-  const th = item.h * fit;
-  const tl = c.left + (c.width - tw) / 2;
-  const tt = c.top + (c.height - th) / 2;
-  const s = src.width / tw;
-  const tx = src.left - c.left - (tl - c.left) * s;
-  const ty = src.top - c.top - (tt - c.top) * s;
-  const dur = parseFloat(css('--dur-2', '180')) || 180;
-  const ease = css('--ease-pen', 'ease-out');
-  flip.animate([{ transform: `translate(${tx}px, ${ty}px) scale(${s})` }, { transform: 'none' }], { duration: dur, easing: ease });
-  dlg!.animate([{ backgroundColor: 'transparent' }, { backgroundColor: getComputedStyle(dlg!).backgroundColor }], { duration: dur, easing: ease });
-  panel.animate([{ transform: `translateX(${css('--s-4', '16px')})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur, easing: ease });
-}
 
 export function open(el: Element, from?: HTMLElement | null): void {
   cssReady.then(() => openStyled(el, from));
@@ -470,18 +478,10 @@ function openStyled(el: Element, from?: HTMLElement | null): void {
   if (!list.length) return;
   items = list;
   trigger = from ?? null;
-  byKeyboard = !!from && from.matches(':focus-visible');
   if (!dlg.open) dlg.showModal();
   setHold(true);
-  panel.removeAttribute('data-open');
-  q('[data-dt-handle]').setAttribute('aria-expanded', 'false');
-  show(at, false);
-  if (motionOK() && !byKeyboard && list[at].plate) flipFrom(list[at].el);
-  // focus lands on the FIG heading for screen readers; its ring shows only once the reader Tabs back to it (a shortcut
-  // key after opening must not box the heading)
-  const head = q('[data-dt-fig]');
-  head.setAttribute('data-autofocus', '');
-  head.focus({ preventScroll: true });
+  show(at);
+  q<HTMLButtonElement>('[data-dt-act="close"]').focus({ preventScroll: true });
 }
 
 function close(): void {
@@ -490,135 +490,82 @@ function close(): void {
 
 dlg?.addEventListener('close', () => {
   clearMedia();
+  window.clearTimeout(liveTimer);
+  live.textContent = '';
   setHold(false);
   const plate = items[idx]?.plate;
   items = [];
+  if (pz) { pz.zoom(fit, { animate: false, force: true }); pz.pan(0, 0, { animate: false, force: true }); onZoom(); }
   const back = trigger && trigger.isConnected && trigger.getClientRects().length ? trigger
-    : plate?.querySelector<HTMLElement>('[data-mc-enlarge]') ?? plate?.querySelector<HTMLElement>('.plate__open[data-enlarge]') ?? null;
+    : plate?.querySelector<HTMLElement>('.plate__open[data-enlarge]') ?? null;
   back?.focus({ preventScroll: true });
   trigger = null;
 });
 
 // ────────────────────────────── input ──────────────────────────────
 
-/** The phone / portrait-tablet bottom sheet: 72px handle ↔ 50vh (the attribute is inert on the side-panel layout). */
-function sheet(open: boolean): void {
-  panel.toggleAttribute('data-open', open);
-  q('[data-dt-handle]').setAttribute('aria-expanded', String(open));
-}
-// a11y r1: Tab past the handle reaches the sheet's body (Back, Fit, 1:1, ±, Prev, Next); focus there opens the sheet,
-// so the focused control and its ring are never clipped under the stage's bottom edge
-q('#dt-body').addEventListener('focusin', () => { if (!panel.hasAttribute('data-open')) sheet(true); });
-
 dlg?.addEventListener('click', (e) => {
-  const t = e.target instanceof Element ? e.target : null;
-  const b = t?.closest<HTMLElement>('[data-dt-act], [data-dt-rate], [data-dt-handle], [data-dt-back]');
+  const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-dt-act]') : null;
   if (!b) return;
-  byKeyboard = e.detail === 0; // a keyboard "click" on a button never animates
-  if (b.matches('[data-dt-handle]')) {
-    sheet(!panel.hasAttribute('data-open'));
-    return;
-  }
-  if (b.matches('[data-dt-back]')) {
-    e.preventDefault();
-    const href = (b as HTMLAnchorElement).getAttribute('href') ?? '';
-    const plate = items[idx]?.plate;
-    close();
-    if (href.startsWith('#')) {
-      const target = plate ?? document.querySelector(href);
-      target?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
-    } else if (href) location.href = href;
-    return;
-  }
-  if (b.matches('[data-dt-rate]')) {
-    vid.playbackRate = Number(b.dataset.dtRate);
-    for (const r of dlg.querySelectorAll<HTMLElement>('[data-dt-rate]')) r.setAttribute('aria-checked', String(r === b));
-    return;
-  }
   switch (b.dataset.dtAct) {
     case 'close': close(); break;
     case 'prev': show(idx - 1); break;
     case 'next': show(idx + 1); break;
-    case 'fit': zoomTo(fit); break;
-    case 'one': zoomTo(1); break;
-    case 'in': pz?.zoomIn({ animate: motionOK() && !byKeyboard }); break;
-    case 'out': if (pz && pz.getScale() / 1.28 <= fit) zoomTo(fit); else pz?.zoomOut({ animate: motionOK() && !byKeyboard }); break;
     case 'toggle': toggleMedia(); break;
-    case 'restart': restartMedia(); break;
-    case 'mute': {
-      vid.muted = !vid.muted;
-      b.setAttribute('aria-pressed', String(!vid.muted));
-      b.setAttribute('aria-label', (vid.muted ? b.dataset.labelUnmute : b.dataset.labelMute) ?? '');
-      break;
-    }
   }
 });
 
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  byKeyboard = false;
-  if (!pz) return;
-  if (e.deltaY > 0 && pz.getScale() <= fit * 1.001) return;
-  pz.zoomWithWheel(e);
-  if (pz.getScale() <= fit * 1.001) pz.pan(0, 0, { force: true });
-}, { passive: false });
-
-canvas.addEventListener('dblclick', (e) => {
-  byKeyboard = false;
-  if (!pz) return;
-  if (zoomed()) zoomTo(fit);
-  else zoomTo(Math.max(1, fit * 2 > 1 ? fit * 2 : 1), { clientX: e.clientX, clientY: e.clientY });
+// a click (not a drag) on the file toggles fit ↔ 1:1 at the pointer; beside it, at fit, it closes
+let down = { x: 0, y: 0 };
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('click', (e) => {
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return; // a pan or a swipe, not a click
+  if (zoomed()) { zoomTo(fit, undefined, motionOK()); return; }
+  if (!onFile(e.clientX, e.clientY)) { close(); return; }
+  if (fit < 0.999) zoomTo(1, { clientX: e.clientX, clientY: e.clientY }, motionOK());
 });
 
-// swipe between figures at fit scale (panzoom pans only when zoomed)
+// the cursor says what a click will do: zoom in on the file, zoom out when zoomed (a drag pans)
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') canvas.toggleAttribute('data-over-file', onFile(e.clientX, e.clientY));
+});
+
+// zoomed, the wheel (or a trackpad) pans; a pinch (ctrl + wheel) zooms between fit and 1:1
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (!pz) return;
+  if (e.ctrlKey) { pz.zoomWithWheel(e); if (!zoomed()) pz.pan(0, 0, { force: true }); return; }
+  if (zoomed()) panBy(-e.deltaX, -e.deltaY);
+}, { passive: false });
+
+// a horizontal swipe at fit steps (panzoom pans only when zoomed)
 let sx = 0, sy = 0, st = 0, pid = -1;
 canvas.addEventListener('pointerdown', (e) => { if (zoomed() || e.pointerType === 'mouse') return; sx = e.clientX; sy = e.clientY; st = performance.now(); pid = e.pointerId; });
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerId !== pid) return;
   pid = -1;
   const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (!zoomed() && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - st < 600) show(idx + (dx < 0 ? 1 : -1));
+  if (!zoomed() && items.length > 1 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - st < 600) {
+    show(idx + (dx < 0 ? 1 : -1));
+  }
 });
 
 dlg?.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const t = e.target as HTMLElement;
-  if (e.key === 'Tab') q('[data-dt-fig]').removeAttribute('data-autofocus');
-  if (t === scrub) return; // the range owns its arrows
-  byKeyboard = true;
-  const onButton = t.closest('button, a[href]') != null;
-  const step = Math.round(canvas.clientWidth * 0.1);
+  const onButton = (e.target as HTMLElement).closest('button, a[href]') != null;
+  const step = Math.round(dlg.clientWidth * 0.1);
   switch (e.key) {
-    case 'ArrowRight': e.preventDefault(); if (zoomed()) pz?.pan(-step, 0, { relative: true }); else show(idx + 1); break;
-    case 'ArrowLeft': e.preventDefault(); if (zoomed()) pz?.pan(step, 0, { relative: true }); else show(idx - 1); break;
-    case 'ArrowUp': if (zoomed()) { e.preventDefault(); pz?.pan(0, step, { relative: true }); } break;
-    case 'ArrowDown': if (zoomed()) { e.preventDefault(); pz?.pan(0, -step, { relative: true }); } break;
-    case '+': case '=': e.preventDefault(); pz?.zoomIn({ animate: false }); break;
-    case '-': case '_': e.preventDefault(); if (pz && pz.getScale() / 1.28 <= fit) zoomTo(fit); else pz?.zoomOut({ animate: false }); break;
-    case '0': e.preventDefault(); zoomTo(fit); break;
-    case '1': e.preventDefault(); zoomTo(1); break;
+    case 'ArrowRight': e.preventDefault(); if (zoomed()) panBy(-step, 0); else show(idx + 1); break;
+    case 'ArrowLeft': e.preventDefault(); if (zoomed()) panBy(step, 0); else show(idx - 1); break;
+    case 'ArrowUp': if (zoomed()) { e.preventDefault(); panBy(0, step); } break;
+    case 'ArrowDown': if (zoomed()) { e.preventDefault(); panBy(0, -step); } break;
+    case '+': case '=': case '1': e.preventDefault(); if (fit < 0.999) zoomTo(1); break;
+    case '-': case '_': case '0': e.preventDefault(); zoomTo(fit); break;
     case 'Home': e.preventDefault(); show(0); break;
     case 'End': e.preventDefault(); show(items.length - 1); break;
     case ' ': if (!onButton && items[idx]?.kind !== 'image') { e.preventDefault(); toggleMedia(); } break;
   }
 });
 
-/**
- * The stage changes size with the window AND with the mobile sheet (72px ↔ 50vh, animated): at fit the figure re-fits
- * every frame of that change; zoomed, the reader's scale and pan are kept and only the frame of reference moves.
- */
-function relayout(): void {
-  const item = items[idx];
-  if (!dlg?.open || !item || !pz) return;
-  if (!zoomed()) { layout(item); return; }
-  const cw = canvas.clientWidth;
-  const ch = canvas.clientHeight;
-  const margin = cw < 768 ? 12 : 32;
-  fit = Math.min(1, (cw - 2 * margin) / item.w, (ch - 2 * margin) / item.h);
-  centre(cw, ch, item);
-  pz.setOptions({ minScale: fit, maxScale: Math.max(2 * fit, 1) });
-  onZoom();
-}
-new ResizeObserver(() => relayout()).observe(canvas);
-// once focus has left the FIG heading, coming back to it (Shift+Tab) shows the ring as usual
-dlg?.querySelector('[data-dt-fig]')?.addEventListener('blur', (e) => (e.currentTarget as HTMLElement).removeAttribute('data-autofocus'));
+/** The window changes size: at fit the figure re-fits; zoomed, the reader's scale and pan are kept. */
+if (dlg) new ResizeObserver(() => { const item = items[idx]; if (dlg.open && item) layout(item, true); }).observe(dlg);
