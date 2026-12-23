@@ -9,8 +9,8 @@
  * gutters), and its focus ring is drawn 8 px round that box; the media is decorative here
  * (aria-hidden, alt=""): it repeats the next page's cover. A GIF shows its still and plays only while the block is
  * hovered or holds focus ([data-hover-play], WP4), never under reduced motion or Save-Data.
- * Desktop (≥ 961): text 5/12 beside media 7/12, vertically centred, on the wide track. At 960 and below: text, then
- * media, on the measure — the reading axis every chapter above it keeps there. Hook: [data-next].
+ * On the wide track at every width, so its text starts on the page container's edge with the footer under it (as at
+ * 1440). From 768: text 5/12 beside media 7/12, vertically centred. Below 768: text, then media. Hook: [data-next].
  */
 import { caseEntry, nextCase } from '../../data/cases';
 import { ui } from '../../data/ui';
@@ -66,11 +66,8 @@ const media = next.card
   .next__line { max-inline-size: 34em; }
   .next__media { min-inline-size: 0; border-radius: var(--r); overflow: hidden; }
   .next__media :global(.next__plate) { inline-size: 100%; }
-  @media (min-width: 961px) {
+  @media (min-width: 768px) {
     .next { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
-  }
-  @media (max-width: 960px) {
-    .next { max-inline-size: calc(var(--measure) + 2 * var(--gutter)); }
   }
   @media (forced-colors: active) { .next:has(.next__link:focus-visible)::before { outline-color: Highlight; } }
 </style>

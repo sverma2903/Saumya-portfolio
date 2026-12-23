@@ -11,7 +11,8 @@
  *
  * A full-page capture leaves `content-visibility: auto` subtrees (the case chapters) unpainted, so the block shots
  * force every chapter visible first (as tools/shoot.mjs and check.mjs do). The run fails (exit 1) when any image it
- * writes is under MIN_BYTES — a blank capture.
+ * writes is blank: a single flat colour (pixel standard deviation under MIN_SPREAD) or under MIN_BYTES. (A plain text
+ * block on white, such as her one-line lede at 390, is a real capture of about 2.6 KB, so size alone cannot tell.)
  *
  *   node qa/v2/wp3/shots.mjs [--port=N] [slug …]      (needs a build; writes webp with ImageMagick `convert`)
  */
@@ -58,15 +59,17 @@ const BLOCKS = [
 const WIDTHS = [[1440, 900], [390, 844]];
 const HEAD_WIDTHS = [[1440, 900], [1280, 800], [834, 1112], [390, 844]];
 
-/** a capture this small is blank (a white or single-colour frame) */
-const MIN_BYTES = 3000;
+/** a capture this flat, or this small, is blank (a white or single-colour frame: the v1 blanks were 368–1200 B, σ 0) */
+const MIN_SPREAD = 0.01;
+const MIN_BYTES = 1500;
 const blank = [];
 const webp = (png, name) => {
   const out = path.join(OUT, `${name}.webp`);
+  const spread = Number(execFileSync('convert', [png, '-format', '%[fx:standard_deviation]', 'info:']).toString());
   execFileSync('convert', [png, '-quality', '78', out]);
   fs.rmSync(png);
   const n = fs.statSync(out).size;
-  if (n < MIN_BYTES) { blank.push(`${name}.webp (${n} B)`); console.log(`BLANK ${name}.webp: ${n} bytes`); }
+  if (n < MIN_BYTES || !(spread >= MIN_SPREAD)) { blank.push(`${name}.webp (${n} B, σ ${spread.toFixed(4)})`); console.log(`BLANK ${name}.webp: ${n} bytes, σ ${spread}`); }
 };
 
 async function open(b, base, slug, w, h) {

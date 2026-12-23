@@ -9,11 +9,12 @@
  *              fade), aria-current="location" on the last chapter whose top has passed 40 % of the viewport, and
  *              hidden again once Next enters; and steady: scanning the page in 75 px steps, no stretch it is shown for is
  *              shorter than a quarter of the viewport (no flash on and off between two wide blocks)
- *   axis       at 834, every text-bearing block (labels, prose, headings, cards, captions, the timeline, the tab list,
- *              stats, insight text, Next) starts on the measure's left edge (± 1 px)
+ *   axis       at 834, every text-bearing block of the chapters (labels, prose, headings, cards, captions, the
+ *              timeline, the tab list, stats, insight text) starts on the measure's left edge (± 1 px); Next sits on the
+ *              page container's edge with the footer, as at 1440
  *   insights   at 1440, each insight row spans the wide track: her text from its left edge, her evidence to its right
- *   concept    at 320 and 390, every concept image fits the pan's clear window (row width − 2 × 24 px fade) and rests
- *              wholly inside it at its snap point
+ *   concept    at 320 and 390, every concept image fits the pan's clear window (row width less its two edge fades, and
+ *              never wider than row − 2 × 24 px) and rests wholly inside that window at its snap point
  *   next       at 390, the Next block's keyboard ring lies on screen
  *   print      with print media, every tab panel and its label is shown (her three Educademy personas)
  *
@@ -166,7 +167,7 @@ await withServer(async (base) => {
       await p.waitForTimeout(300);
       const off = await p.evaluate(() => {
         const axis = document.querySelector('.case-head__text').getBoundingClientRect().left + parseFloat(getComputedStyle(document.querySelector('.case-head__text')).paddingLeft);
-        const sels = ['.chapter__label:not(.vh)', '.chapter > .blk--p', '.chapter > .blk--h', '.cards', '.fig__cap', '.timeline', '.tabs__list', '.chapter > .blk--stats', '.insight__text', '.next__text'];
+        const sels = ['.chapter__label:not(.vh)', '.chapter > .blk--p', '.chapter > .blk--h', '.cards', '.fig__cap', '.timeline', '.tabs__list', '.chapter > .blk--stats', '.insight__text'];
         const bad = [];
         for (const sel of sels) for (const el of document.querySelectorAll(sel)) {
           // two-column blocks (a split's second side) and a capped figure's caption (under its centred plate) have
@@ -209,14 +210,16 @@ await withServer(async (base) => {
       await p.addStyleTag({ content: '.chapter { content-visibility: visible !important; }' });
       await p.waitForTimeout(200);
       const res = await p.evaluate(async () => {
-        const FADE = 24;
         const bad = [];
         let n = 0;
         for (const [ri, row] of [...document.querySelectorAll('.concept__row')].entries()) {
           const items = [...row.querySelectorAll('.concept__item')];
+          // the fade is as wide as the row's inline padding (the gutter); the item must also clear a 24 px fade
+          const FADE = parseFloat(getComputedStyle(row).paddingLeft);
           for (const [i, it] of items.entries()) {
             n++;
-            if (it.getBoundingClientRect().width > row.clientWidth - 2 * FADE + 0.5) bad.push(`row ${ri + 1} item ${i + 1}: ${it.getBoundingClientRect().width.toFixed(0)} px > ${row.clientWidth - 2 * FADE}`);
+            const iw = it.getBoundingClientRect().width;
+            if (iw > row.clientWidth - 2 * Math.max(FADE, 24) + 0.5) bad.push(`row ${ri + 1} item ${i + 1}: ${iw.toFixed(0)} px > ${row.clientWidth - 2 * Math.max(FADE, 24)}`);
             row.scrollTo({ left: it.offsetLeft - parseFloat(getComputedStyle(row).scrollPaddingLeft), behavior: 'instant' });
             await new Promise((r) => requestAnimationFrame(() => r()));
             const rr = row.getBoundingClientRect();

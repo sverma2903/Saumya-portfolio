@@ -66,19 +66,20 @@ const analysis = block.analysis && block.analysis.length > 0 ? block.analysis : 
   .concept__alabel { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); }
   .concept__lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); color: var(--ink-2); }
 
-  /* phones: a horizontal pan into the gutters, soft at both edges. Each image is 260 px tall unless that would make it
-     wider than the pan's clear window (the row less its two 24 px fades, less a 32 px peek of the next image): then it
+  /* phones: a horizontal pan into the gutters, soft at both edges (each fade exactly as wide as the gutter, so at rest
+     her first image starts on the reading axis, wholly clear of it). Each image is 260 px tall unless that would make
+     it wider than the pan's clear window (the row less its two fades, less a 32 px peek of the next image): then it
      takes that width and her aspect sets its height, so every image and its caption can rest whole in view at its
-     snap point, with the next one showing at the edge. The row's inset is never narrower than the fade. */
+     snap point, with the next one showing at the edge. */
   @media (max-width: 639.98px) {
     .concept__row {
       --_h: 260px;
-      --_in: max(var(--gutter), var(--s-5));
+      --_in: var(--gutter);
       display: flex; gap: var(--s-3); max-inline-size: none; inline-size: auto;
       margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--_in); scroll-padding-inline: var(--_in);
       overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
-      mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--_in), #000 calc(100% - var(--_in)), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 var(--_in), #000 calc(100% - var(--_in)), transparent);
     }
     .concept__row::-webkit-scrollbar { display: none; }
     .concept__item {

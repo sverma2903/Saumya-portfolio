@@ -172,9 +172,10 @@ export function blkAttrs(t: Block['t'] | 'run', ctx: BlockCtx, extra?: string | 
 export const STAT_PHRASES: readonly string[] = ['of user data', 'AI adoption'];
 /** a phrase value's leading figure with its sign and unit ("> 13 PB", "> 3", "44,000"): never split from itself */
 const FIGURE_LEAD = /^[>~≈]?\s?[\d.,]+\s?(?:%|K|M|PB)?(?=\s)/;
-/** the phrases kept whole in one stat value (decoded): its leading figure, then STAT_PHRASES */
+/** the phrases kept whole in one stat value (decoded): its leading figure (a value that is all figure is kept whole by
+ * the numeral row's nowrap already), then STAT_PHRASES */
 export const statPhrases = (v: string): readonly string[] => {
-  const m = FIGURE_LEAD.exec(v);
+  const m = NUMERAL.test(v.trim()) ? null : FIGURE_LEAD.exec(v);
   return m ? [m[0], ...STAT_PHRASES] : STAT_PHRASES;
 };
 export const NEXT_PHRASES: readonly string[] = ['Simplifying E-learning', 'Faculty Workload', 'Emergency Spending', 'Resource Center'];
