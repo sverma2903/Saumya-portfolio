@@ -4,12 +4,14 @@
  * v2 WP0 M2: the section cut (Compare) and the figure-facts checks are gone with those parts; the lightbox checks from
  * integration.test.ts and a11y-r1.test.ts moved here (SPEC-V2 §10). WP4 replaces this file with media.test.ts.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { cases } from '@/content/site';
 import { ui } from '@/data/ui';
 import { stripHtml } from '@/lib/text';
 import type { CaseSlug } from '@/lib/verbatim';
-import { distExists, load, PAGES } from './helpers';
+import { DIST, distExists, load, PAGES } from './helpers';
 
 beforeAll(() => {
   if (!distExists()) throw new Error('dist/ is missing — run `npm run build` first.');
@@ -149,6 +151,20 @@ describe('mobile strips', () => {
     expect(strip.querySelectorAll('.gallery--phones [data-plate]')).toHaveLength(6);
     expect(strip.querySelector('[data-strip-enlarge]')).toBeNull();
     expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toBeTruthy(); // its region name
+  });
+  test('below 768 the PFF phone row is a flex row of 160 px phones (as a grid in a max-content track, each phone is 0 × 0)', () => {
+    const { root } = load('pff');
+    const linked = root.querySelectorAll('link[rel=stylesheet]').map((l) => l.getAttribute('href') ?? '').filter((h) => h.startsWith('/_astro/'));
+    const css = [...root.querySelectorAll('style').map((s) => s.text), ...linked.map((h) => fs.readFileSync(path.join(DIST, h), 'utf8'))].join('\n');
+    const blocks = [...css.matchAll(/@media \((?:max-width:\s*767\.98px|width\s*<=\s*767\.98px)\)\s*\{/g)].map((m) => {
+      let depth = 1, i = m.index! + m[0].length;
+      for (; i < css.length && depth; i++) depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0;
+      return css.slice(m.index! + m[0].length, i - 1);
+    });
+    const sel = String.raw`\.gallery--phones(?:\[data-astro-cid-\w+\])?`;
+    const row = blocks.find((b) => new RegExp(String.raw`(?:^|\})${sel}\{[^}]*\bdisplay:\s*flex\b`).test(b));
+    expect(row, 'a .gallery--phones { display: flex } rule inside @media (max-width: 767.98px)').toBeTruthy();
+    expect(row).toMatch(new RegExp(String.raw`${sel}\s*>\s*\.gallery__item(?:\[data-astro-cid-\w+\])?\{[^}]*\bflex:\s*0 0 calc\(var\(--s-10\) \+ var\(--s-6\)\)`));
   });
   // below 768 every strip window is a focusable named region (strip.ts), so its name must be its own (axe
   // landmark-unique) and must say it scrolls: never a bare heading, never a chapter's region name

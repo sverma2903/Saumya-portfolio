@@ -2,8 +2,9 @@
  * Vocabulary (v2 WP0 M2, SPEC-V2 §9 WP0 M2 task 9): none of v1's drawing-set words survive in what we add to a page.
  *
  * Scope, on every page: the text outside [data-v] (with <script>/<style> removed; the [data-chrome] text inside her
- * elements counts as ours), every aria-label, every title attribute, the <title>, og:image:alt, and the runtime
- * templates scripts turn into names (data-t-*). A match is ignored when it falls inside one of her corpus strings
+ * elements counts as ours), every aria-label, every title attribute, the <title>, og:image:alt, and the names scripts
+ * set at runtime: the templates they fill (data-t-*) and the labels they copy into aria-label (data-label on a strip
+ * window or the player, data-label-play / -pause / -mute / -unmute on a control; v1 shipped its strip names this way). A match is ignored when it falls inside one of her corpus strings
  * (pageAllowed(page)): an aria-label may quote her caption or heading, and she writes "account-level" and "high-level".
  */
 import { parse, type HTMLElement, type Node } from 'node-html-parser';
@@ -38,7 +39,7 @@ function ourText(raw: string): { where: string; text: string }[] {
   for (const el of root.querySelectorAll('*')) {
     const tag = el.tagName.toLowerCase();
     for (const [k, v] of Object.entries(el.attributes)) {
-      if (k === 'aria-label' || k === 'title' || k.startsWith('data-t-')) push(`${tag}[${k}]`, v);
+      if (k === 'aria-label' || k === 'title' || k === 'data-label' || k.startsWith('data-label-') || k.startsWith('data-t-')) push(`${tag}[${k}]`, v);
     }
   }
   // text nodes outside [data-v], plus [data-chrome] inside it
@@ -100,12 +101,15 @@ describe('the scan has teeth', () => {
   test('v1 words are caught; her own "high-level" is not', () => {
     const page = '<html><head><title>A-101 · Sheet</title></head><body><main><p>Key plan</p><button aria-label="Enlarge FIG. 2.1">x</button>'
       + '<p data-v>Revision cloud</p><span title="≈ 4 min · 3 levels"></span><p>Enlarge image, High-level user flow</p>'
-      + '<svg role="img"><title>Sheet A-101 · key plan</title></svg><span>levels</span></main></body></html>';
+      + '<svg role="img"><title>Sheet A-101 · key plan</title></svg><span>levels</span>'
+      + '<div data-strip-win data-label="FIG. 3.2, scrollable"></div><button data-label-pause="Pause FIG. 2.1"></button></main></body></html>';
     const hits = ourText(page).filter((p) => V1_VOCABULARY.test(p.text));
     expect(hits.map((h) => `${h.where}: ${h.text}`)).toEqual([
       '<title>: A-101 · Sheet',
       'button[aria-label]: Enlarge FIG. 2.1',
       'span[title]: ≈ 4 min · 3 levels',
+      'div[data-label]: FIG. 3.2, scrollable', // names scripts copy into aria-label at runtime
+      'button[data-label-pause]: Pause FIG. 2.1',
       'text: Key plan',
       'text: Enlarge image, High-level user flow',
       'text: Sheet A-101 · key plan', // an inline SVG's <title> is our text too

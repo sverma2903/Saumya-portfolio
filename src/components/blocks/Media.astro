@@ -85,4 +85,11 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('r
     .gallery:not(.gallery--phones) { grid-template-columns: minmax(0, 1fr); }
     .logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  /* the PFF phone row (v1's rules, unchanged): 6-up in the wide area; below 768px a row of 160px phones inside a Strip
+     (row variant). Without the flex row the 6-track grid sits in a max-content track, and every phone measures 0 × 0 */
+  .gallery--phones { align-items: end; }
+  @media (max-width: 767.98px) {
+    .gallery--phones { display: flex; gap: var(--s-3); padding-block-end: var(--s-2); }
+    .gallery--phones > .gallery__item { flex: 0 0 calc(var(--s-10) + var(--s-6)); scroll-snap-align: start; } /* 160px phones */
+  }
 </style>

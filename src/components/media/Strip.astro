@@ -79,7 +79,9 @@ const style = variant === 'image' ? `--sh: ${height}px; --sa: ${Math.round(aspec
   .strip[data-at-start] .strip__win { --_fl: 0px; }
   .strip[data-at-end] .strip__win { --_fr: 0px; }
   .strip__win[data-dragging] { cursor: grabbing; user-select: none; }
-  .strip__win:focus-visible { outline: var(--lw-cut) solid var(--focus); outline-offset: var(--s-1); }
+  /* keyboard focus: base.css's ring. The edge-fade mask clips anything painted outside the window, and a ring drawn
+     inside it sits under the scrolled image, so the fade steps aside while the window holds focus (WP4 restyles) */
+  .strip .strip__win:focus-visible { -webkit-mask-image: none; mask-image: none; }
   /* in an image strip the plate's own enlarge cover yields to scrolling: the Enlarge button below opens the viewer
      (in a row, each item is its own figure: a tap opens that one, a drag is swallowed by strip.ts) */
   .strip--image .strip__win[data-strip-on] :global(.plate__open) { pointer-events: none; }

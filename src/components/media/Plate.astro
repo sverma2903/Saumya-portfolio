@@ -371,8 +371,8 @@ const rootAttrs = {
   .plate__sound-l { display: inline-flex; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
   .plate__sound-dot { opacity: .7; }
   .plate__sound:hover .plate__sound-disc { background: var(--blush); color: var(--rust-deep); scale: 1.04; }
-  .plate__sound:focus-visible { outline: none; }
-  .plate__sound:focus-visible .plate__sound-disc { outline: var(--lw-cut) solid var(--plate); outline-offset: var(--s-1); }
+  /* (focus: base.css's ring on the button itself. v1's disc ring read tokens v2 no longer defines, so it drew nothing;
+     WP4 restyles the control, §6.3) */
   .plate__sound :global(.plate__sound-i) { flex: none; inline-size: var(--s-5); block-size: var(--s-5); translate: 2px 0; }
   :global(.plate[data-played]) .plate__sound { display: none; }
   /* before its first play, the sound video offers only "Play · 0:48 · sound"; then Pause, Restart and Mute appear */

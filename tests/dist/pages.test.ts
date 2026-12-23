@@ -6,6 +6,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { caseEntries } from '@/data/cases';
+import { ui } from '@/data/ui';
+import { stripHtml } from '@/lib/text';
 import { DIST, distExists, load, PAGES } from './helpers';
 
 beforeAll(() => {
@@ -87,5 +90,27 @@ describe('v2 foundation (WP0 M1)', () => {
   });
   test('the Sheet-list search index is gone', () => {
     expect(fs.readdirSync(DIST).filter((f) => f.startsWith('search-index'))).toEqual([]);
+  });
+});
+
+// the 404's contract (SPEC-V2 §5.5; final in WP0 M2): v1's compact index listed every page; v2 lists her six case
+// titles (cases.ts, in her order) as links, after the way home, with the ⊥ tile hidden from assistive tech
+describe('404 (§5.5)', () => {
+  test('"Page not found." (h1), Back to home, her six case titles as links in her order, the tile aria-hidden', () => {
+    const { root } = load('404');
+    const nf = root.querySelector('section.nf')!;
+    expect(nf).toBeTruthy();
+    expect(stripHtml(nf.querySelector('h1')?.innerHTML ?? '')).toBe(ui.notFound.h1);
+    const back = nf.querySelectorAll('.nf__back a');
+    expect(back).toHaveLength(1);
+    expect(back[0].getAttribute('href')).toBe('/');
+    expect(stripHtml(back[0].innerHTML)).toBe(ui.notFound.back);
+    const cases = nf.querySelectorAll('ul.nf__cases a[data-v]');
+    expect(cases.map((a) => a.getAttribute('href'))).toEqual(caseEntries.map((e) => e.href));
+    expect(cases.map((a) => stripHtml(a.innerHTML))).toEqual(caseEntries.map((e) => stripHtml(e.title.text)));
+    expect(nf.querySelectorAll('ul.nf__cases a')).toHaveLength(caseEntries.length); // nothing else in the list
+    const tile = nf.querySelectorAll('.nf__tile');
+    expect(tile).toHaveLength(1);
+    expect(tile[0].getAttribute('aria-hidden')).toBe('true');
   });
 });
