@@ -1,14 +1,14 @@
 /**
- * media-lib.ts · WP4b. Build-time helpers for the media components (Plate, Placeholder, DimString, Compare, Strip,
- * the walkthroughs and the Media/Feature blocks). BUILD-TIME ONLY: it reads file headers with node:fs (via
- * lib/staging's MEDIA_DIR) and must never be imported from a browser script.
+ * media-lib.ts · WP4 (SPEC-V2 §6.3). Build-time helpers for the media components (Plate, Strip, the walkthroughs) and
+ * the blocks that place them. BUILD-TIME ONLY: it reads file headers with node:fs (via lib/staging's MEDIA_DIR) and
+ * must never be imported from a browser script.
  *
  * Nothing here changes a file: it only reads facts (size, format, transparency) to decide how to FRAME a file.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Media } from '../../lib/blocks';
-import { MEDIA_DIR, facts, fileOf, stagingOf, type MediaFacts } from '../../lib/staging';
+import { MEDIA_DIR, facts, fileOf, stagingOf } from '../../lib/staging';
 
 export type MediaKind = 'image' | 'gif' | 'video';
 
@@ -22,7 +22,8 @@ const alphaCache = new Map<string, boolean>();
 /**
  * Does the file carry transparency? PNG: colour type 4/6 or a tRNS chunk before IDAT. WEBP: the VP8X alpha flag or a
  * VP8L stream (lossless may carry alpha; treated as transparent). JPG/GIF/MP4: no (the GIFs here are opaque canvases).
- * Used to keep the drafting-X placeholder from showing THROUGH a transparent image while it is still decoding.
+ * A natural plate grounds an opaque file on --tint while it loads (the ground is then hidden under her pixels); a
+ * transparent file gets no ground at all, so nothing ever shows THROUGH it.
  */
 export function hasAlpha(m: Media | string): boolean {
   const file = fileOf(m);
@@ -63,20 +64,6 @@ export function hasAlpha(m: Media | string): boolean {
   return alpha;
 }
 
-/** Bytes above which a still gets the drafting-X loading placeholder (heavy media reads as intentional while it loads). */
-export const HEAVY_BYTES = 100 * 1024;
-
-/**
- * The drafting X is for heavy media: every GIF and video, and opaque stills ≥ 100 KB. Transparent stills never get
- * one (it would show through them), and light stills paint before a placeholder could matter.
- */
-export function wantsPlaceholder(m: Media | string): boolean {
-  const k = kindOf(m);
-  if (k !== 'image') return true;
-  const f = facts(m);
-  return (f.bytes ?? 0) >= HEAVY_BYTES && !hasAlpha(m);
-}
-
 /** The box of a layer contained in a box of aspect `A` with `pad`% stage margin, in % of that box. */
 export function containRect(aspect: number, A: number, pad = 0): { l: number; t: number; w: number; h: number } {
   const inner = 100 - 2 * pad;
@@ -96,17 +83,7 @@ export function clock(secs: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Is this file enlargeable? Every figure except icons, logos and avatars (§6.2 "Zoom"); staging zoom:'none' opts out. */
+/** Is this file enlargeable? Every figure except a logo (staging zoom: 'none'); the caller decides with `enlarge`. */
 export function enlargeable(m: Media | string): boolean {
   return stagingOf(m).zoom !== 'none';
-}
-
-/** The facts the Enlarged detail needs, as data attributes on the plate (read at runtime; no second lookup). */
-export function factAttrs(f: MediaFacts): Record<string, string> {
-  return {
-    'data-src-orig': f.src,
-    'data-native': `${f.w}×${f.h}`,
-    'data-fmt': f.format,
-    'data-size': f.size,
-  };
 }

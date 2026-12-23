@@ -1,20 +1,18 @@
 /**
- * walkthrough.ts · WP4b (SPEC §6.2 WalkthroughPhone). The sticky phone: ≥ 1024px with Motion on (JS only).
+ * walkthrough.ts · WP4 (SPEC-V2 §6 `feature` run, phone). The sticky phone: ≥ 1024 px with motion allowed (JS only).
  *   · the active step is the one crossing the viewport's centre line (a zero-height IntersectionObserver band)
- *   · two stacked views swap her GIFs: the incoming one is decoded first, then cross-fades over --dur-2; the outgoing
+ *   · two stacked views swap her GIFs: the incoming one is decoded first, then cross-fades over 150 ms; the outgoing
  *     view drops its src (memory). A swap restarts the GIF from frame 0.
- *   · mounted within 1 viewport, parked beyond 3; Pause shows the step's poster frame (ImageDecoder), Restart re-sets
- *     the src; Enlarge opens the active step's own figure. Below 1024px / Motion off: the stacked layout, where each
- *     step's Plate is an ordinary managed GIF (plates.ts). Save-Data: the stacked layout too (polish r1).
+ *   · mounted within 1 viewport, parked beyond 3; Pause shows the step's poster frame (ImageDecoder, else gifuct-js);
+ *     the phone itself opens the active step's own figure in the lightbox. Below 1024 px / reduced motion / Save-Data:
+ *     the stacked layout, where each step's Plate is an ordinary managed GIF (plates.ts).
  */
 import { $$, motionOK, ready, saveData } from '../core/dom';
 import { observe, viewportMargin } from '../core/io';
 import { on as onPref } from '../core/prefs';
-import { openDetail } from './plates';
+import { openDetail } from './detail-open';
 import { setState } from './state';
-// without ImageDecoder (Safari) the paused phone holds the GIF's first frame (firstFrame), so Pause still stops the
-// motion and never empties the stage
-import { decodePoster, firstFrame } from './gif';
+import { decodePoster } from './gif';
 import { isHeld, onHold } from './hold';
 
 const wide = matchMedia('(min-width: 1024px)');
@@ -27,23 +25,19 @@ function wire(grid: HTMLElement): void {
   if (!stageEl || !steps.length) return;
   const stage: HTMLElement = stageEl;
   const views = $$<HTMLElement>('[data-walk-view]', stage);
-  const figLabel = stage.querySelector<HTMLElement>('[data-walk-fig]');
-  const enlarge = stage.querySelector<HTMLButtonElement>('[data-mc-enlarge]');
+  const enlarge = stage.querySelector<HTMLButtonElement>('[data-enlarge]');
   const src = steps.map((s) => s.querySelector<HTMLElement>('img[data-gif]')?.dataset.src ?? '');
   const alts = steps.map((s) => s.querySelector<HTMLImageElement>('img[data-gif]')?.alt ?? '');
   const plates = steps.map((s) => s.querySelector<HTMLElement>('[data-plate]'));
   const posters = steps.map((s) => Number(s.querySelector<HTMLElement>('img[data-gif]')?.dataset.poster ?? 0));
   let active = 0, shown = -1, front = 0, near = false, far = false, paused = false, sticky = false, token = 0;
 
-  const secsOf = (i: number) => plates[i]?.style.getPropertyValue('--_secs') || '10s';
   const viewStyleOf = (i: number) => plates[i]?.querySelector<HTMLElement>('.plate__view')?.getAttribute('style') ?? '';
 
+  /** the phone opens the active step's own figure: its name follows the step */
   function label(i: number) {
-    // v2 WP0 M2: no figure numbers; the stage's Enlarge takes the active step's enlarge label
-    if (figLabel) figLabel.textContent = '';
     const lbl = plates[i]?.querySelector<HTMLElement>('.plate__open')?.getAttribute('aria-label');
     if (enlarge && lbl) enlarge.setAttribute('aria-label', lbl);
-    stage.style.setProperty('--_secs', secsOf(i));
   }
 
   /** show step i in the back view, then cross-fade (decoded pixels first: nothing flashes) */
@@ -65,7 +59,7 @@ function wire(grid: HTMLElement): void {
       for (const o of views) if (o !== v) { o.removeAttribute('data-on'); const oi = o.querySelector('img')!; oi.alt = ''; setTimeout(() => { if (!o.hasAttribute('data-on')) oi.removeAttribute('src'); }, 400); }
       v.setAttribute('data-on', '');
       front = nextFront; shown = i;
-      setState(stage, paused ? 'paused' : 'playing', { restartProgress: true });
+      setState(stage, paused ? 'paused' : 'playing');
     };
     if (!near || far || isHeld()) { setState(stage, 'idle'); shown = -1; return; }
     if (paused) {
@@ -73,11 +67,10 @@ function wire(grid: HTMLElement): void {
       const nh = Number(img.getAttribute('height')) || 800;
       const w = Math.min(nw, Math.round((v.clientWidth || nw) * Math.min(devicePixelRatio || 1, 2)));
       decodePoster(src[i], posters[i], cv, w, nw / nh)
-        .then((ok) => ok || firstFrame(src[i], cv, w, nw / nh))
         .then((ok) => { if (ok && t === token) { cv.hidden = false; img.removeAttribute('src'); reveal(); } });
       return;
     }
-    // the same URL again (Restart, Educademy's return to so2bh2) must start from frame 0: drop the src, re-set it next frame
+    // the same URL again (Educademy's return to so2bh2) must start from frame 0: drop the src, re-set it next frame
     if (img.getAttribute('src')) img.removeAttribute('src');
     requestAnimationFrame(() => {
       if (t !== token) return;
@@ -99,7 +92,7 @@ function wire(grid: HTMLElement): void {
     sticky = on;
     grid.toggleAttribute('data-sticky', on);
     stage.hidden = !on;
-    // the stacked plates are the page's GIFs again below 1024 / with Motion off; in sticky mode they stay unmounted
+    // the stacked plates are the page's GIFs again below 1024 / under reduced motion; in sticky mode they stay unmounted
     for (const p of plates) p?.toggleAttribute('data-walk-hidden', on);
     if (on) { shown = -1; show(active); } else park();
   }
@@ -118,16 +111,15 @@ function wire(grid: HTMLElement): void {
   observe(grid, (en) => { far = !en.isIntersecting; if (far && sticky && shown !== -1) park(); }, { rootMargin: viewportMargin(3) });
 
   stage.addEventListener('click', (e) => {
-    const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mc-toggle], [data-mc-restart], [data-mc-enlarge]') : null;
+    const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mc-pause], [data-enlarge]') : null;
     if (!b) return;
-    if (b.matches('[data-mc-enlarge]')) { const p = plates[active]; if (p) openDetail(p, b); return; }
-    if (b.matches('[data-mc-restart]')) { paused = false; shown = -1; show(active); return; }
+    if (b.matches('[data-enlarge]')) { const p = plates[active]; if (p) openDetail(p, b); return; }
     paused = stage.dataset.state === 'playing';
     shown = -1;
     show(active);
   });
 
-  // the Enlarged detail is open over the page: the stage stands down (parked), and comes back on the active step
+  // the lightbox is open over the page: the stage stands down (parked), and comes back on the active step
   onHold((held) => {
     if (!sticky) return;
     if (held) { if (shown !== -1) park(); } else if (near && !far) { shown = -1; show(active); }

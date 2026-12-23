@@ -1,7 +1,11 @@
 /**
- * media-staging.ts · P0 creates → WP4b owns. Every per-file staging decision (SPEC §6.4).
- * Values from research/media-audit.md, then verified by WP4b against the files themselves (frame by frame for the GIFs).
+ * media-staging.ts · P0 creates → WP4 owns. Every per-file staging decision (SPEC-V2 §6.3).
+ * Values from research/media-audit.md, then verified against the files themselves (frame by frame for the GIFs).
  * No entry here may alter a pixel: frames, clips (only the five baked phone GIFs), caps, scales, strips.
+ *
+ * v2 (WP4): the browser bar, the "before" surround and the section cut are gone. Her desktop captures, the legacy
+ * screens and every other unstaged file sit on the default `plate` (radius + a 1 px inset edge); photographs keep
+ * `print` (the plate with the small radius and no edge). Device frames, clips, caps, strips and zooms are unchanged.
  *
  * WP4b verification notes (2026-09-28):
  *  - GIF posters are the frame shown while a GIF is paused or under reduced motion, so each is a COMPLETE,
@@ -24,12 +28,18 @@
  *    dropped), traced row by row and simplified to ≤ 1 native px (Douglas–Peucker), in % of the canvas. A rectangle
  *    either leaves white slivers beside the rim between the side buttons or cuts the buttons off; the silhouette keeps
  *    every device pixel (buttons included) and removes only the white canvas (§6.4 integrity exception 1).
- *  - The W4 section cut pair (lR8M0Y final / iaZFTm wireframe) was measured on its rules: every card and table edge of
- *    the wireframe sits 6 px LEFT of the final's (so dx +6), and its rows sit 20–48 px LOWER (its vertical rhythm is
- *    looser: cards +48, charts +36…48, table +20…32). dy −34 balances the residual to ±14 native px (±4 CSS px at the
- *    wide column); the spec's −1.15 % of width (−40 px) left −20 px on the table rows.
  */
-export type Frame = 'plate' | 'bare' | 'soft' | 'browser' | 'phone' | 'phone-baked' | 'phone-video' | 'bezel-dark' | 'print' | 'before';
+/**
+ * plate        radius --r + a 1 px inset --hair edge (the default: her screenshots, captures, diagrams)
+ * print        the plate with --r-xs and no edge (photographs, sketches)
+ * bare         nothing: no radius, no edge, no ground
+ * soft         logo material on white: no radius, no edge
+ * phone        a CSS device ring around a flat mobile screen (BEZEL maths in Plate)
+ * phone-baked  clipped to the device silhouette baked into the GIF (`outline`)
+ * phone-video  a baked device video: its white canvas corners clipped
+ * bezel-dark   a dark device ring (the Teachable video)
+ */
+export type Frame = 'plate' | 'bare' | 'soft' | 'phone' | 'phone-baked' | 'phone-video' | 'bezel-dark' | 'print';
 
 export interface Staging {
   frame?: Frame;
@@ -64,8 +74,6 @@ export interface Staging {
    *  up to that frame only. Also a complete state. Default: the poster. */
   gif?: { secs: number; frames: number; poster: number; still?: number };
   video?: { secs: number; audio?: boolean; remote?: boolean };
-  /** SM6a section cut: the aligned file beneath; dx/dy = its offset in its own native px (measured, see the header) */
-  compare?: { under: string; dx: number; dy: number; start: number };
 }
 
 /** Device silhouettes of the five baked phones (see the header). */
@@ -76,16 +84,16 @@ const O_so2bh2 = '79.38% 0.74%, 83.33% 1.61%, 85.21% 2.61%, 85.62% 2.61%, 86.04%
 const O_n8B6Uj = '84.22% 0.5%, 88.83% 1.36%, 90.29% 2.1%, 91.5% 2.35%, 91.99% 2.85%, 92.72% 2.97%, 92.96% 3.47%, 94.17% 4.08%, 94.9% 5.2%, 95.63% 5.69%, 96.36% 8.66%, 96.36% 31.93%, 97.09% 32.05%, 97.09% 43.81%, 96.36% 43.94%, 96.36% 90.1%, 95.63% 93.07%, 94.9% 93.56%, 94.66% 94.31%, 92.96% 95.3%, 92.96% 95.54%, 88.83% 97.4%, 85.44% 98.14%, 82.04% 98.39%, 17.72% 98.39%, 14.32% 98.14%, 12.86% 97.9%, 12.14% 97.52%, 10.92% 97.4%, 9.47% 96.66%, 8.98% 96.66%, 5.83% 94.93%, 5.1% 93.81%, 4.37% 93.44%, 3.88% 92.45%, 3.4% 88.86%, 3.16% 19.55%, 3.64% 7.3%, 4.37% 5.32%, 5.1% 4.95%, 5.1% 4.58%, 5.83% 3.84%, 6.8% 3.47%, 6.8% 3.22%, 10.92% 1.36%, 12.14% 1.24%, 12.86% 0.87%, 15.78% 0.5%';
 
 export const staging: Record<string, Staging> = {
-  // ── browser frame (chrome-less desktop captures) ──
-  'xVY62d93p5rA2uqmmKmIQwjR8I.gif': { frame: 'browser', gif: { secs: 27.7, frames: 346, poster: 330, still: 0 } },
-  '0JYHrpqh8iEliclxggLD75ZEjk0.gif': { frame: 'browser', gif: { secs: 34.4, frames: 430, poster: 190 } },
-  'aOQ6T1UV764GiQaZId5sGFokWHg.gif': { frame: 'browser', gif: { secs: 18.2, frames: 227, poster: 135 } },
-  '0lWQvXlWN92Ca4YkYqStcDEKY.gif': { frame: 'browser', gif: { secs: 17.5, frames: 219, poster: 210 } },
-  'lR8M0Y29rJGG4GIE3nmmHsmo08.jpg': { frame: 'browser', zoom: 'deep', compare: { under: 'iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg', dx: 6, dy: -34, start: 42 } },
-  'kDWwW64PagR7INZeCK4xW3Duw.mp4': { frame: 'browser', video: { secs: 30.82 } },
-  'TJ24G62X9MOl407PtXBovxgoWw.mp4': { frame: 'browser', video: { secs: 27.7 } },
-  'Eh8LAs7UnxnzOIQPRHsvnBUH3c.mp4': { frame: 'browser', video: { secs: 24.12 } },
-  'HuYD94DXbwjbqrO9Wx52NbnYB6Y.mp4': { frame: 'browser', video: { secs: 24.13 } },
+  // ── her desktop captures (v1's browser frame; v2: the default plate) ──
+  'xVY62d93p5rA2uqmmKmIQwjR8I.gif': { gif: { secs: 27.7, frames: 346, poster: 330, still: 0 } },
+  '0JYHrpqh8iEliclxggLD75ZEjk0.gif': { gif: { secs: 34.4, frames: 430, poster: 190 } },
+  'aOQ6T1UV764GiQaZId5sGFokWHg.gif': { gif: { secs: 18.2, frames: 227, poster: 135 } },
+  '0lWQvXlWN92Ca4YkYqStcDEKY.gif': { gif: { secs: 17.5, frames: 219, poster: 210 } },
+  'lR8M0Y29rJGG4GIE3nmmHsmo08.jpg': { zoom: 'deep' },       // Cloudflare W4: her final screen, a normal stacked feature
+  'kDWwW64PagR7INZeCK4xW3Duw.mp4': { video: { secs: 30.82 } },
+  'TJ24G62X9MOl407PtXBovxgoWw.mp4': { video: { secs: 27.7 } },
+  'Eh8LAs7UnxnzOIQPRHsvnBUH3c.mp4': { video: { secs: 24.12 } },
+  'HuYD94DXbwjbqrO9Wx52NbnYB6Y.mp4': { video: { secs: 24.13 } },
   // ── flat mobile screens → CSS phone bezel (no island) ──
   'rwBl3lDOsRL93A0emJbOPZscQ.png': { frame: 'phone' }, 'Ygiz9GXYTtHfJxyhFo3ZtxiiAg.png': { frame: 'phone' },
   'DwwVAuH70SeP3rU3yJ1Jvvrjs.png': { frame: 'phone' }, '1ABh6bvuchQUxfEwZb89Hmczo.png': { frame: 'phone' },
@@ -135,8 +143,8 @@ export const staging: Record<string, Staging> = {
   'DrPQJPmSFy5hqs5Q33Xlj71rEI.jpg': { wide: true }, 'qJAYarE3qicN2WRsYUtomwBoo.jpg': { wide: true },   // PFF wireframes
   'EgnqSR6ad98l2JnHCdSrBFjxc.jpg': { wide: true },
   'IjZYvkNkj0rsZjAE1UAFgcJGI.png': { wide: true }, 'GPyEID7TRoGnv0r6CsAwJ9Sj4J4.jpg': { wide: true },  // CSBS ServiceNow captures
-  'pIpSTafpDbOaomutvkKp5sbo0.png': { frame: 'before', zoom: 'deep' },     // legacy InCEP login
-  '0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg': { frame: 'before', zoom: 'deep' },   // old NMLS Resource Center (her caption says so)
+  'pIpSTafpDbOaomutvkKp5sbo0.png': { zoom: 'deep' },     // legacy InCEP login (v1's "before" surround; v2: a plate)
+  '0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg': { zoom: 'deep' },   // old NMLS Resource Center (her caption says so)
   // ── mobile pan strips (px height on < 768; cR6Uph also on desktop) ──
   'WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg': { strip: 220, zoom: 'deep', wide: true }, 'sudZxkOuimVHarWvtdxTiwKIfoc.jpg': { strip: 220, zoom: 'deep', wide: true },
   'gwd84tZNvsOf3CHmMADJctg6nA.jpg': { strip: 220, zoom: 'deep', wide: true }, 'HidTdRa7ANxckQkjLgegX1Htik.jpg': { strip: 220, zoom: 'deep', wide: true },

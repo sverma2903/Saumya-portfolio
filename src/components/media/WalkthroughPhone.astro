@@ -1,23 +1,23 @@
 ---
 /**
- * WalkthroughPhone · WP4b (SPEC §6.2 `feature`, WalkthroughPhone). A run of ≥ 2 features whose media are all phones
- * (U-Up: 3 GIFs; Educademy: so2bh2 → n8B6Uj → so2bh2).
+ * WalkthroughPhone · WP4 (SPEC-V2 §6 `feature` run, phone). A run of ≥ 2 features whose media are all phones (U-Up:
+ * 3 GIFs; Educademy: so2bh2 → n8B6Uj → so2bh2).
  *
- *   stacked (no JS · Motion off · < 1024px)  each step: her title + html, then its phone on the case's --stage panel
- *   sticky  (≥ 1024px, Motion on)             steps in 6/12, each ≥ 72vh; the active step (the one on the viewport's
- *            centre line) gets a rust rule, the others ink-3. ONE phone (5/12) stays sticky on the --stage panel, sized
- *            by height (--ph: min(560px, 70vh)); two stacked views (A/B) swap her GIFs, cross-fading over --dur-2 — a
- *            swap restarts the GIF from frame 0, so Educademy's repeat of so2bh2 reads as "back to the dashboard".
- *   Text never sits on the stage panel — only the phone does. Controls (Pause, Restart, Enlarge), the loop hairline
- *   and the FIG number sit under the panel, on the paper.
+ *   stacked (no JS · reduced motion · Save-Data · < 1024 px)  each step: her title and text, then its own phone on a
+ *            --tint panel (beside the text from 768 px up)
+ *   sticky  (≥ 1024 px, motion allowed)  her steps in 6/12, each ≥ 72vh; the active step (the one crossing the
+ *            viewport's centre line) is ink, the others ink-3. ONE phone (5/12) stays sticky on the tint panel, sized by
+ *            height (min(560px, 70vh)); two stacked views swap her GIFs, cross-fading over 150 ms — a swap restarts the
+ *            GIF from frame 0, so Educademy's repeat of so2bh2 reads as "back to the dashboard".
+ *   The panel carries the one pause button (bottom-right) and the phone itself is the lightbox trigger (it opens the
+ *   active step's own figure). No rules, numbers or captions of ours.
  * Each phone is clipped to its device silhouette (media-staging `outline`); nothing else of her GIFs is touched.
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { stripHtml } from '../../lib/text';
-import { facts, fileOf, stagingOf } from '../../lib/staging';
-import { STAGES } from '../../data/cases';
+import { facts, fileOf } from '../../lib/staging';
 import { alt } from '../../data/alt';
 import Plate from './Plate.astro';
 import MediaControls from './MediaControls.astro';
@@ -25,18 +25,12 @@ import LegacyAnchors from '../case/LegacyAnchors.astro';
 
 interface Props { blocks: Extract<Block, { t: 'feature' }>[]; ctxs: BlockCtx[] }
 const { blocks, ctxs } = Astro.props;
-const slug = ctxs[0]?.slug ?? '';
-// a dark stage (U-Up's plum) turns the focus ring to --plate (§4.13)
-const stage = (STAGES as Record<string, string>)[slug] ?? '';
-const hex = /#([0-9a-f]{6})/i.exec(stage)?.[1];
-const dark = hex ? (() => { const n = parseInt(hex, 16); const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18; })() : false;
 const widest = Math.max(...blocks.map((b) => facts(b.media[0]).aspect));
 const first = blocks[0].media[0];
-const firstSecs = stagingOf(first).gif?.secs ?? 10;
-// each step's enlarge label (SPEC-V2 §6.1): her step title as context (the figure numbers are gone)
+// each step's enlarge label (SPEC-V2 §6.1): her step title as its context
 const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stripHtml(b.title) : ctxs[i].context }, { capId: b.title ? `${ctxs[i].id}-t` : undefined }));
 ---
-<div class:list={['blk', 'blk--run', 'is-wide', 'wkp', { 'wkp--dark': dark }]} data-block="run" data-renderer="phone" style={`--_w: ${Math.round(widest * 10000) / 10000}`}>
+<div class="blk blk--run is-wide wkp" data-block="run" data-renderer="phone" style={`--_w: ${Math.round(widest * 10000) / 10000}`}>
   <div class="blk__main wkp__grid" data-walk>
     <ol class="wkp__steps" role="list">
       {blocks.map((b, i) => {
@@ -61,16 +55,14 @@ const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stri
         );
       })}
     </ol>
-    <div class="wkp__stage" data-walk-stage data-state="idle" style={`--_secs: ${firstSecs}s`} hidden>
+    <div class="wkp__stage" data-walk-stage data-state="idle" hidden>
       <div class="wkp__panel wkp__panel--sticky">
         <div class="wkp__phone">
           <div class="wkp__view" data-walk-view data-ph-host><img class="wkp__img" data-walk-img alt="" width={facts(first).w} height={facts(first).h} decoding="async" /><canvas class="wkp__poster" hidden aria-hidden="true"></canvas></div>
           <div class="wkp__view" data-walk-view data-ph-host><img class="wkp__img" data-walk-img alt="" width={facts(first).w} height={facts(first).h} decoding="async" /><canvas class="wkp__poster" hidden aria-hidden="true"></canvas></div>
+          {enl[0] && <button type="button" class="plate__open wkp__open" data-enlarge data-js-only aria-label={enl[0].label}></button>}
         </div>
-      </div>
-      <div class="wkp__below">
-        <MediaControls part="progress" variant="below" secs={firstSecs} />
-        <MediaControls variant="below" label={enl[0]?.label} enlarge={!!enl[0]} />
+        <MediaControls />
       </div>
     </div>
   </div>
@@ -81,108 +73,85 @@ const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stri
   </script>
 </div>
 <style>
-  /* §6.1: walkthroughs take --flow-xxl above and below (a heading stays tight to what it introduces) */
-  /* another component's module script may render between two blocks (it is written where the component first
-     appears): the rhythm steps over it */
-  :global(.blk:not(.blk--h)) + .wkp, :global(.blk:not(.blk--h)) + :global(script) + .wkp { margin-block-start: var(--flow-xxl); }
-  .wkp + :global(.blk), .wkp + :global(script) + :global(.blk) { margin-block-start: var(--flow-xxl); }
   /* --ph, the phone's height, is sized by the viewport's height AND capped by its column's width, so the phone and its
-     stage never outgrow their track (a tall-but-narrow viewport, 1024 × 900, gave a 560px phone a 316px column). The
-     walkthrough's grid is a size container (not the root: .blk is a subgrid, which containment would break): --_col is the phone column's width (the whole block when stacked, 5/12 at ≥ 1024),
-     --_pad the stage panel's inline padding. (--_w, the widest phone's aspect, is inline on the root, so --ph resolves
-     here and cqi where it is used.) The stacked height is lower than the sticky spec's min(560px, 70vh): stacked, three
-     phones follow one another in the flow, and at 560px each would fill a laptop screen by itself. */
-  .wkp__grid { container-type: inline-size; }
+     panel never outgrow their track. The walkthrough's grid is a size container: --_col is the phone column's width
+     (the whole block when stacked, 5/11 of it beside the text), --_pad the panel's inline padding; --_w, the widest
+     phone's aspect, is inline on the root. Stacked phones are lower than the sticky one: three follow one another. */
+  .wkp__grid { container-type: inline-size; min-inline-size: 0; }
   .wkp {
-    /* component geometry: the phone's height caps, sticky (§6.2: min(560px, 70vh)) and stacked */
+    /* component geometry: the phone's height caps, sticky (§6: min(560px, 70vh)) and stacked */
     --_ph-max: 560px;
     --_ph-stacked: 480px;
     --_col: 100cqi;
-    --_pad: var(--s-4);
+    --_pad: var(--s-5);
     --_fit: calc((var(--_col) - 2 * var(--_pad)) / var(--_w, 0.6));
     --ph: min(var(--_ph-stacked), 72svh, var(--_fit));
   }
-  .wkp__grid { min-inline-size: 0; }
-  .wkp__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--flow-xl); }
+  .wkp__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-9); }
   .wkp__step { margin: 0 !important; }
-  .wkp__text { display: grid; gap: var(--s-3); max-inline-size: var(--measure); }
-  .wkp__title { font-family: var(--font-serif); font-size: var(--fs-h); font-weight: var(--wt-h); line-height: var(--lh-h); letter-spacing: var(--tr-h); color: var(--ink); text-wrap: balance; }
-  .wkp__lede { font-size: var(--fs-lede-sm); line-height: var(--lh-lede-sm); color: var(--ink); }
-  .wkp__html { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--ink-2); }
-  .wkp__fig { margin: var(--flow-m) 0 0; display: grid; gap: var(--s-2); }
-  /* stacked (below 1024): the stage panel is as wide as its phone plus a --s-9 margin each side at most, so a tablet's
-     measure doesn't turn every step into a full-width slab of colour; it keeps the text's left edge */
-  .wkp__fig .wkp__panel { max-inline-size: calc(var(--ph) * var(--_w, 0.6) + 2 * var(--s-9)); }
+  .wkp__text { display: grid; gap: var(--s-3); align-content: start; max-inline-size: var(--measure); }
+  .wkp__title {
+    font-family: var(--serif); font-size: var(--fs-title); font-weight: var(--w-serif); line-height: 1.18;
+    letter-spacing: -0.01em; color: var(--ink); text-wrap: balance;
+  }
+  .wkp__lede { font-family: var(--serif); font-size: var(--fs-lede); line-height: 1.42; color: var(--ink); text-wrap: pretty; }
+  .wkp__html { font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
+  .wkp__fig { margin: var(--s-6) 0 0; }
   .wkp__panel {
+    position: relative;
     display: grid; place-items: center;
-    padding: var(--s-6) var(--s-4);
-    background: var(--stage);
+    padding: var(--s-6) var(--_pad);
+    border-radius: var(--r);
+    background: var(--tint);
   }
-  .wkp--dark .wkp__panel { --focus: var(--plate); }
-  .wkp__no { font-family: var(--font-sans); font-size: var(--fs-code); font-weight: var(--wt-code); letter-spacing: var(--tr-code); color: var(--ink-2); margin: 0; }
-  /* stacked: the phone's controls sit on the stage panel, so they take its contrast */
-  .wkp--dark .wkp__fig .wkp__panel :global(.mc__b) { color: var(--plate); }
-  .wkp--dark .wkp__fig .wkp__panel :global(.mc__b:hover) { color: var(--blush); }
+  /* stacked (below 768): the panel is as wide as its phone plus a margin, never a full-width slab of colour */
+  .wkp__fig .wkp__panel { max-inline-size: calc(var(--ph) * var(--_w, 0.6) + 2 * var(--s-9)); }
 
-  /* ---------- sticky walkthrough (≥ 1024, JS, Motion on) ---------- */
-  .wkp__stage[hidden] { display: none !important; }
-  /* portrait tablets (768–1023): the ≥ 1024 split, stacked — each step's text in 6/11 beside its own phone in 5/11, so
-     the stage is a plate paired with its words, not a 463px block hanging left in a 770px column (mobile r1) */
-  @media (min-width: 768px) and (max-width: 1023.98px) {
-    .wkp { --_col: calc((100cqi - var(--s-6)) * 5 / 11); --_pad: var(--s-5); }
-    .wkp__step { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-6); align-items: center; }
-    .wkp__fig { margin: 0; }
-    .wkp__fig .wkp__panel { max-inline-size: none; padding: var(--s-6) var(--s-5); }
+  /* ---------- 768–1023 and the no-sticky layout ≥ 1024: each step's text beside its own phone ---------- */
+  @media (min-width: 768px) {
+    .wkp { --_col: calc((100cqi - var(--s-8)) * 5 / 11); }
+    .wkp__grid:not([data-sticky]) .wkp__step { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-8); align-items: center; }
+    .wkp__grid:not([data-sticky]) .wkp__fig { margin: 0; }
+    .wkp__grid:not([data-sticky]) .wkp__fig .wkp__panel { max-inline-size: none; }
   }
+
+  /* ---------- sticky walkthrough (≥ 1024, JS, motion allowed) ---------- */
+  .wkp__stage[hidden] { display: none !important; }
   @media (min-width: 1024px) {
-    /* the phone is centred on the viewport (§6.2); --_below is what hangs under it (panel padding, the gap, the
-       controls + FIG line, a margin), so the whole stage always fits a short viewport (1280×800, 1024×768) */
-    /* the phone column is 5/12 of the block (6fr + 5fr tracks with an --s-7 gap), in both the sticky and the split
-       stacked layout; its panel has --s-6 on every side */
-    .wkp { --_col: calc((100cqi - var(--s-7)) * 5 / 11); --_pad: var(--s-6); }
+    /* the phone is centred on the viewport; --_below is what hangs under it (the panel's padding and a margin), so the
+       whole panel always fits a short viewport (1280 × 800, 1024 × 768) */
     :global(html.js:not([data-motion="reduce"])) .wkp {
-      --_below: calc(var(--s-6) + var(--s-3) + var(--s-8) + var(--s-4));
+      --_below: calc(var(--s-6) + var(--s-6));
       --ph: min(var(--_ph-max), 70vh, calc(100vh - 2 * var(--_below)), var(--_fit));
     }
-    /* stacked at ≥ 1024 (no JS, Motion off): the sticky layout's rhythm without the stickiness — each step's text in
-       6/12, its own phone beside it in 5/12, on a stage panel only as large as its phone */
-    .wkp__grid:not([data-sticky]) .wkp__step {
-      display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-7); align-items: center;
-    }
-    .wkp__grid:not([data-sticky]) .wkp__fig { margin: 0; }
-    .wkp__grid:not([data-sticky]) .wkp__fig .wkp__panel { padding: var(--s-6); }
     :global(html.js:not([data-motion="reduce"])) .wkp__grid[data-sticky] {
-      display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-7); align-items: start;
+      display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: var(--s-8); align-items: start;
     }
-    /* the run ends only once the last step has been centred under a still-sticky phone */
+    /* the run ends only once the last step has been centred beside a still-sticky phone */
     .wkp__grid[data-sticky] .wkp__steps { gap: 0; padding-block-end: max(0px, calc(var(--ph) / 2 + var(--_below) - 36vh)); }
     .wkp__grid[data-sticky] .wkp__step { min-block-size: 72vh; display: grid; align-content: center; }
-    .wkp__grid[data-sticky] .wkp__text {
-      padding-block: var(--s-2); padding-inline-start: var(--s-5);
-      border-inline-start: var(--lw-cut) solid var(--line-1);
-      transition: border-color var(--dur-2) var(--ease-ui);
-    }
-    .wkp__grid[data-sticky] .wkp__step[aria-current="step"] .wkp__text { border-inline-start-color: var(--rust); }
+    .wkp__grid[data-sticky] .wkp__step :is(.wkp__title, .wkp__lede, .wkp__html) { transition: color var(--dur) var(--ease); }
     .wkp__grid[data-sticky] .wkp__step:not([aria-current="step"]) :is(.wkp__title, .wkp__lede, .wkp__html) { color: var(--ink-3); }
-    .wkp__grid[data-sticky] .wkp__step :is(.wkp__title, .wkp__lede, .wkp__html) { transition: color var(--dur-2) var(--ease-ui); }
     .wkp__grid[data-sticky] .wkp__fig { display: none; }
     .wkp__grid[data-sticky] .wkp__stage {
-      display: grid; gap: var(--s-3);
       position: sticky; inset-block-start: calc(50vh - var(--ph) / 2 - var(--s-6));
     }
-    .wkp__panel--sticky { padding: var(--s-6); }
   }
   .wkp__phone { position: relative; block-size: var(--ph); inline-size: calc(var(--ph) * var(--_w, 0.6)); }
   .wkp__view {
     position: absolute; inset-block: 0; inset-inline-start: 50%; translate: -50% 0;
     block-size: 100%;
-    opacity: 0; transition: opacity var(--dur-2) var(--ease-ui);
+    opacity: 0; transition: opacity var(--dur) var(--ease);
   }
   .wkp__view[data-on] { opacity: 1; }
   .wkp__img, .wkp__poster { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; max-inline-size: none; }
   .wkp__img:not([src]) { opacity: 0; }
-  .wkp__poster { z-index: var(--z-raised); }
-  .wkp__below { display: grid; justify-items: center; gap: var(--s-2); }
-  .wkp__below :global(.mprog) { inline-size: calc(var(--ph) * var(--_w, 0.6)); }
-  @media print { .wkp__stage { display: none !important; } .wkp__fig { display: grid !important; } }
+  .wkp__poster { z-index: 1; }
+  .wkp__open { position: absolute; inset: 0; z-index: 3; background: none; cursor: zoom-in; border-radius: var(--r); }
+  .wkp__open:focus-visible { outline-offset: -3px; }
+  /* a stacked step's panel is its media box: the phone's trigger covers the whole panel and its pause button sits at
+     the panel's corner, never on the device (the plate and its mat step out of positioning; its view keeps it) */
+  .wkp__fig .wkp__panel :global(:is(.plate, .plate__mat)) { position: static; }
+  .wkp__fig .wkp__panel :global(.plate__open) { border-radius: var(--r); }
+  @media print { .wkp__stage { display: none !important; } .wkp__fig { display: block !important; } }
 </style>

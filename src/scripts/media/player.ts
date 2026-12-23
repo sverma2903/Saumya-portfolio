@@ -1,5 +1,5 @@
 /**
- * player.ts · WP4b (SPEC §6.2 WalkthroughPlayer — PFF Highlights).
+ * player.ts · WP4 (SPEC-V2 §6 `feature` run, player — PFF Highlights).
  *   ≥ 1024: the WAI-ARIA tabs pattern (vertical, automatic activation; arrows, Home, End). Plays only while ≥ 35 % of
  *           the player is visible. Auto-advance runs once through (video `ended`, or the GIF's known length) and stops
  *           after the last step; selecting a step turns it off, and the selected step then loops (WCAG 2.2.2).
@@ -15,9 +15,7 @@
 import { $$, motionOK, ready, saveData, slowLink } from '../core/dom';
 import { observe, viewportMargin } from '../core/io';
 import { on as onPref } from '../core/prefs';
-import { ui } from '../../data/ui';
-import { openDetail } from './plates';
-import { phNote, setState } from './state';
+import { setState } from './state';
 import { freezePlate, pausePlate, posterPlate } from './gif';
 import { isHeld, onHold } from './hold';
 import { load, objectUrl, release } from './bytes';
@@ -66,7 +64,7 @@ function wire(root: HTMLElement): void {
       if (plates[i].dataset.state !== 'paused') setState(plates[i], 'idle');
     } else if (g && g.getAttribute('src')) {
       pausePlate(plates[i]);
-      setState(plates[i], 'paused', { once: !chosen && auto });
+      setState(plates[i], 'paused');
     }
   }
 
@@ -74,10 +72,7 @@ function wire(root: HTMLElement): void {
   function rest(i: number) {
     if (!gifs[i]) { prime(i); return; }
     if (gifs[i]!.getAttribute('src')) { stop(i); return; }
-    if (plates[i].dataset.state !== 'paused') {
-      setState(plates[i], 'paused');
-      if (!plates[i].querySelector<HTMLCanvasElement>('canvas.plate__poster')?.dataset.pw) phNote(plates[i], ui.media.v1.paused);
-    }
+    if (plates[i].dataset.state !== 'paused') setState(plates[i], 'paused');
     void posterPlate(plates[i]);
   }
 
@@ -115,7 +110,7 @@ function wire(root: HTMLElement): void {
       const start = () => {
         if (!g.getAttribute('src')) return;
         if (cv) cv.hidden = true; // the poster stays up until the GIF is ready to take over
-        setState(plates[i], 'playing', { restartProgress: true, once: !loop });
+        setState(plates[i], 'playing');
         clearTimeout(timer);
         if (desktop && auto && !chosen && i < tabs.length - 1) timer = window.setTimeout(() => advance(i), secs[i] * 1000);
       };
@@ -162,7 +157,7 @@ function wire(root: HTMLElement): void {
     if (desktop) {
       tabsBox.setAttribute('role', 'tablist');
       tabsBox.setAttribute('aria-orientation', 'vertical');
-      tabsBox.setAttribute('aria-label', tabsBox.dataset.label ?? '');
+      if (tabsBox.dataset.labelledby && document.getElementById(tabsBox.dataset.labelledby)) tabsBox.setAttribute('aria-labelledby', tabsBox.dataset.labelledby);
       for (const [k, t] of tabs.entries()) {
         t.setAttribute('role', 'tab');
         t.setAttribute('aria-controls', panels[k].id);
@@ -171,7 +166,7 @@ function wire(root: HTMLElement): void {
       }
       select(active, false);
     } else {
-      tabsBox.removeAttribute('role'); tabsBox.removeAttribute('aria-orientation'); tabsBox.removeAttribute('aria-label');
+      tabsBox.removeAttribute('role'); tabsBox.removeAttribute('aria-orientation'); tabsBox.removeAttribute('aria-labelledby');
       for (const [k, t] of tabs.entries()) {
         for (const a of ['role', 'aria-controls', 'aria-selected', 'tabindex']) t.removeAttribute(a);
         panels[k].hidden = false;
@@ -198,8 +193,8 @@ function wire(root: HTMLElement): void {
   for (const [k, v] of vids.entries()) {
     if (!v) continue;
     v.addEventListener('loadeddata', () => { if (plates[k].dataset.state === 'loading') setState(plates[k], v.paused ? 'ready' : 'playing'); });
-    v.addEventListener('playing', () => setState(plates[k], 'playing', { restartProgress: true, at: v.currentTime, once: !v.loop }));
-    v.addEventListener('pause', () => { if (v.getAttribute('src') && !v.ended) setState(plates[k], 'paused', { once: !v.loop }); });
+    v.addEventListener('playing', () => setState(plates[k], 'playing'));
+    v.addEventListener('pause', () => { if (v.getAttribute('src') && !v.ended) setState(plates[k], 'paused'); });
     v.addEventListener('ended', () => { setState(plates[k], 'paused'); if (desktop) advance(k); });
   }
   tabs.forEach((t, k) => t.addEventListener('click', () => { if (desktop) select(k, true); }));
@@ -217,14 +212,13 @@ function wire(root: HTMLElement): void {
     select(to, true);
     tabs[to].focus();
   });
+  // the one pause button of each panel (the capture itself opens the lightbox: plates.ts)
   root.addEventListener('click', (e) => {
-    const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mc-toggle], [data-mc-restart], [data-mc-enlarge]') : null;
+    const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mc-pause]') : null;
     if (!b) return;
     const k = panels.findIndex((p) => p.contains(b));
     if (k < 0) return;
-    if (b.matches('[data-mc-enlarge]')) { openDetail(plates[k], b); return; }
     if (desktop && k !== active) select(k, true);
-    if (b.matches('[data-mc-restart]')) { userPaused.delete(k); chosen = chosen || desktop; play(k, true); return; }
     const playing = plates[k].dataset.state === 'playing' || plates[k].dataset.state === 'loading';
     if (playing) { userPaused.add(k); stop(k); if (desktop) auto = false; }
     else { userPaused.delete(k); if (desktop) { chosen = true; auto = false; } play(k); }
