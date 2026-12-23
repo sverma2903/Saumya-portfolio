@@ -1,13 +1,23 @@
 ---
 /**
- * Hero · v2 WP0 M2 stub (SPEC-V2 §3.5, §8.3; WP1 builds the monolith). No props. It renders the final markup of her
- * headline and sub-line — section.hero[data-hero], the h1 (her headline, her ✦ drawn by Ornament, "AI-assisted" kept
- * whole) and the sub — with an empty stage. WP1 fills `.hero__stage` (canvas, FlatTiles, the press button) and styles it.
+ * Hero · v2 WP1 (SPEC-V2 §3). No props (§8.3); home composes it. Her headline (h1) and sub-line on the container's
+ * left axis, and the MONOLITH stage: her thirty crossword tiles as one glazed slab (scripts/hero/*, lazy, WebGL2),
+ * or her flat tiles where WebGL should not run (no JS, Save-Data, no WebGL2, little memory, any failure; and print).
+ *
+ *   ≥ 961 px  the copy is vertically centred in the hero; the stage is bounded to the container's right columns
+ *             (min(40 %, 560 px) wide, the hero's full height), so the slab's shadow fades out inside it
+ *   ≤ 960 px  stacked: the stage first (full bleed, clamp(330, 90vw, 540) tall), then the copy; DOM order unchanged
+ *
+ * The press button covers the slab's projected bounds (published by the scene as --fx/--fy/--fw/--fh), so its focus
+ * ring hugs the sculpture. Its name and hint, and the flat tiles' name, are chrome (ui.hero). The canvas is aria-hidden.
+ * data-state on the stage is the public hook: loading · intro · rest · moving · still · flat (§3.4).
  */
 import { home } from '../../content/site';
+import { ui } from '../../data/ui';
 import { rich } from '../../lib/rich';
 import { splitOrnament } from '../../lib/text';
 import Ornament from '../symbols/Ornament.astro';
+import FlatTiles from './FlatTiles.astro';
 const head = splitOrnament(home.headline);
 // presentation only: her compound never breaks at its hyphen (textContent unchanged)
 const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assisted</span>');
@@ -17,12 +27,62 @@ const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assiste
     <h1 class="display" id="hero-h" data-v><Fragment set:html={headline} />{head.ornament && <Fragment> <Ornament /></Fragment>}</h1>
     <p class="hero__sub" data-v set:html={rich(home.sub)} />
   </div>
-  <div class="hero__stage" data-hero-stage data-state="loading"></div>
+  <div class="hero__stage" data-hero-stage data-state="loading">
+    <canvas aria-hidden="true"></canvas>
+    <FlatTiles />
+    <button type="button" class="hero__press" aria-label={ui.hero.pressLabel} aria-describedby="hero-press-hint" hidden></button>
+    <span id="hero-press-hint" class="vh">{ui.hero.pressHint}</span>
+  </div>
 </section>
+<script>
+  import '../../scripts/hero/boot';
+</script>
 <style>
-  .hero { padding-block: var(--s-9) var(--s-8); }
-  .hero__copy { display: grid; gap: var(--s-5); }
-  .hero h1 { max-inline-size: 11.2em; }
+  .hero {
+    position: relative;
+    min-height: clamp(560px, calc(100svh - var(--nav-h) - 64px), 840px);
+    display: flex; align-items: center;
+  }
+  /* the copy layer lies over the stage's left edge: only its words take the pointer */
+  .hero__copy { position: relative; z-index: 2; padding-block: var(--s-8) var(--s-9); pointer-events: none; }
+  .hero__copy > * { pointer-events: auto; }
+  .hero .display { max-width: 11.2em; } /* 4 lines at 1440 */
   .hero h1 :global(mark:not(.orn)) { color: var(--rust); }
-  .hero__sub { max-inline-size: 34em; font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2); }
+  .hero__sub { margin-top: var(--s-5); max-width: 29em; color: var(--ink-2); }
+
+  /* the stage: right-aligned to the container (percentages of the hero, so a classic scrollbar never skews it) */
+  .hero__stage {
+    position: absolute; top: 0; bottom: 0; z-index: var(--z-hero);
+    right: max(var(--gutter), calc((100% - var(--wrap)) / 2)); width: min(40%, 560px);
+    touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+  }
+  .hero__stage canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 600ms var(--ease);
+    /* the floor fades out before the stage's right and bottom edges */
+    -webkit-mask-image: linear-gradient(to left, transparent 0, #000 12%), linear-gradient(to top, transparent 0, #000 10%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to left, transparent 0, #000 12%), linear-gradient(to top, transparent 0, #000 10%);
+    mask-composite: intersect;
+  }
+  .hero__stage:is([data-state='intro'], [data-state='rest'], [data-state='moving'], [data-state='still']) canvas { opacity: 1; }
+  .hero__stage[data-skip] canvas { transition-duration: 300ms; }
+  :global(html[data-motion='reduce']) .hero__stage canvas { transition: none; }
+
+  /* her flat tiles: the no-JS state, and the fallback for everything that should not run WebGL */
+  :global(html.js) .hero__stage:not([data-state='flat']) :global(.flat) { display: none; }
+
+  .hero__press {
+    position: absolute; z-index: 1;
+    left: var(--fx, 30%); top: var(--fy, 20%); width: var(--fw, 40%); height: var(--fh, 60%);
+    background: transparent; border: 0; padding: 0; border-radius: 12px; cursor: pointer;
+  }
+  .hero__press:focus-visible { outline: 2px solid var(--rust-deep); outline-offset: 10px; border-radius: 12px; }
+
+  @media (max-width: 960px) {
+    .hero { flex-direction: column; align-items: stretch; min-height: 0; }
+    .hero__stage { position: relative; inset: auto; order: -1; width: 100%; height: clamp(330px, 90vw, 540px); }
+    .hero__copy { padding-block: var(--s-2) var(--s-8); }
+    .hero .display { max-width: 13em; }
+  }
 </style>
