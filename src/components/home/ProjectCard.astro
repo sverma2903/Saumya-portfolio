@@ -1,0 +1,85 @@
+---
+/**
+ * ProjectCard · v2 WP2 (SPEC-V2 §5.1). One of her four selected projects on the home page, in her words and her
+ * imagery, with no chrome of ours beyond the " · " between her eyebrow and her date:
+ *
+ *   [her card cover on her tone, 3:2]       aria-hidden: the card's link already names it; a GIF shows its still frame
+ *   [her client's logo]                     a fixed 28 px band (logo-optics.ts sets each logo's share of it), so the
+ *                                           titles of a row start on one line whatever the logos' proportions
+ *   Her title                               serif --fs-title; THE link, stretched over the whole card (::after)
+ *   Her line                                body, ink-2
+ *   HER EYEBROW · her date                  13 px Inter 500 ink-3 (cases.ts tags: her eyebrow, the date of her Role)
+ *
+ * Hover underlines the title, and (WP4, [data-hover-play]) plays a GIF cover; keyboard focus rings the whole card.
+ * Her media fit (site.ts `fit`) goes to <Plate> as given: 'shot' (Cloudflare's screen on its tone), 'cover' (PFF),
+ * 'contain' (CSBS, CMU). Hooks: article.card[data-hover-play] (SPEC-V2 §8.9).
+ */
+import Plate from '../media/Plate.astro';
+import { alt } from '../../data/alt';
+import type { CaseEntry } from '../../data/cases';
+import { fileOf, srcOf } from '../../lib/staging';
+import { keepCompounds } from '../../lib/typeset';
+import { logoK } from './logo-optics';
+import { isCaps } from './caps';
+
+interface Props { entry: CaseEntry }
+const { entry } = Astro.props;
+const card = entry.card!;
+const logo = fileOf(card.logo);
+---
+<article class="card" data-hover-play>
+  <div class="card__media" aria-hidden="true" style={`background: ${card.tone}`}>
+    <Plate layers={[card.cover]} aspect={3 / 2} fit={card.fit} frame="bare" still enlarge={false} alt="" class="card__plate" />
+  </div>
+  <div class="card__band">
+    <img class="card__logo" src={srcOf(logo)} width={card.logo.w} height={card.logo.h} alt={alt(logo)} loading="lazy" decoding="async" style={`--k: ${logoK(logo)}`} />
+  </div>
+  <h3 class="title card__title"><a class="card__link" href={entry.href} data-v set:html={keepCompounds(entry.title.text)} /></h3>
+  <p class="card__text" data-v>{entry.line.text}</p>
+  <p class="card__meta">{entry.tags.map((t, i) => (
+    <Fragment>{i > 0 && <span class="card__dot" data-chrome aria-hidden="true"> · </span>}<span class:list={['card__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span></Fragment>
+  ))}</p>
+</article>
+<style>
+  /* the card is one link (its title, stretched): the ring and the hit area are the article's box */
+  .card { position: relative; display: flex; flex-direction: column; min-inline-size: 0; }
+
+  /* her cover on her tone, 3:2; the plate draws her file inside it per her fit (the tone shows while it loads) */
+  .card__media {
+    position: relative; aspect-ratio: 3 / 2; overflow: hidden; isolation: isolate;
+    border-radius: var(--r);
+  }
+  .card__media :global(.card__plate) { position: absolute; inset: 0; }
+
+  /* the logo band: 28 px tall on every card; each logo takes its optical share (--k) and sits on the band's foot,
+     so the title below always starts 12 px under the band, level with its neighbour's */
+  .card__band { display: flex; align-items: flex-end; block-size: 28px; margin-block-start: var(--s-5); }
+  .card__logo {
+    display: block; block-size: calc(28px * var(--k, .75)); inline-size: auto; max-inline-size: 100%;
+    object-fit: contain; object-position: left bottom;
+  }
+
+  .card__title { margin-block-start: var(--s-3); color: var(--ink); }
+  .card__link { color: inherit; text-decoration-line: none; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+  .card__link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 18px; }
+  .card__link:hover { color: inherit; }
+  .card:hover .card__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  /* keyboard focus rings the whole card, not the words */
+  .card__link:focus-visible { outline: none; }
+  .card__link:focus-visible::after { outline: 2px solid var(--rust-deep); outline-offset: 8px; }
+
+  .card__text {
+    margin-block-start: var(--s-2); max-inline-size: 34em;
+    font-size: var(--fs-body); line-height: 1.6; color: var(--ink-2);
+  }
+  .card__meta {
+    margin-block-start: var(--s-3);
+    font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.4; color: var(--ink-3);
+  }
+  /* her all-caps strings (as she typed them) get the eyebrow's tracking; her title-case dates do not */
+  .card__tag.is-caps { letter-spacing: .05em; }
+
+  @media (forced-colors: active) {
+    .card__link:focus-visible::after { outline-color: Highlight; }
+  }
+</style>
