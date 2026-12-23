@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   COLORS, COLS, DEAL, FIRST_DEAL, GRID, LABEL_WORDS, ROWS, WORDS, dealColors, indexOf, isVoid, letterColor, mulberry32,
-  readingOrder, redeal, sameColourNeighbours, type Deal,
+  readingOrder, redeal, sameColourColumnNeighbours, sameColourNeighbours, sameColourRowNeighbours, type Deal,
 } from '@/lib/crossword';
 import { ui } from '@/data/ui';
 
@@ -109,7 +109,7 @@ describe('the re-deal', () => {
     expect(cur).toEqual([...FIRST_DEAL]);
   });
 
-  test('of its candidates it keeps the one with the fewest same-coloured horizontal neighbours', () => {
+  test('of its candidates it keeps the one with the fewest same-coloured neighbours, across and down', () => {
     // the winner is never worse than a plain derangement drawn from the same seed
     let cur: Deal = FIRST_DEAL;
     for (let press = 1; press <= 20; press++) {
@@ -121,5 +121,23 @@ describe('the re-deal', () => {
       if (deranged) expect(sameColourNeighbours(next)).toBeLessThanOrEqual(sameColourNeighbours(p));
       cur = next;
     }
+  });
+
+  test('a deal never stacks like cubes into a bar: over 50 presses no column holds three of a colour in a row, and no deal has more like pairs down than her own', () => {
+    expect(sameColourNeighbours(FIRST_DEAL)).toBe(sameColourRowNeighbours(FIRST_DEAL) + sameColourColumnNeighbours(FIRST_DEAL));
+    const hers = sameColourColumnNeighbours(FIRST_DEAL);
+    let across = 0;
+    for (const deal of run(50)) {
+      expect(sameColourColumnNeighbours(deal)).toBeLessThanOrEqual(hers);
+      across += sameColourRowNeighbours(deal);
+      const colours = GRID.map((row) => row.map((t) => t.c as string));
+      deal.forEach((cell, i) => { colours[DEAL[i][0]][DEAL[i][1]] = GRID[DEAL[cell][0]][DEAL[cell][1]].c; });
+      for (let r = 2; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const three = colours[r][c] === colours[r - 1][c] && colours[r][c] === colours[r - 2][c];
+        expect(three, `column ${c}, rows ${r - 2}–${r}: ${deal.join()}`).toBe(false);
+      }
+    }
+    // and across stays all but clean
+    expect(across).toBeLessThanOrEqual(2);
   });
 });

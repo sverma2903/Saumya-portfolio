@@ -56,7 +56,7 @@ function boot(stage: HTMLElement): void {
       });
       if (!canvas || !gl) return flat();
       const { mountMonolith } = await import('./monolith');
-      settle(await mountMonolith(stage, { mode, t0: performance.now(), debug, canvas, gl, onFail: flat }));
+      settle(await mountMonolith(stage, { mode, debug, canvas, gl, onFail: flat }));
     } catch {
       // a failed import or scene: give the GPU its memory back, and show her flat tiles
       gl?.getExtension('WEBGL_lose_context')?.loseContext();

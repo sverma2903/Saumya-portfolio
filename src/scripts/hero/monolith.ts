@@ -34,8 +34,6 @@ import { makeFloorMaterial, PCF_MOVING, PCF_SETTLED } from './floor-shadow';
 export type Mode = 'live' | 'still';
 export interface MountOptions {
   mode: Mode;
-  /** performance.now() when boot decided to mount */
-  t0: number;
   /** the ?hero= value, or null */
   debug: string | null;
   canvas: HTMLCanvasElement;
@@ -182,7 +180,9 @@ export async function mountMonolith(stage: HTMLElement, opts: MountOptions): Pro
 
   /* ---------- renderer ---------- */
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse && memory <= 4 ? 1.5 : 2));
+  /** the device's pixel ratio, capped (§3.4); read on every frame, so zoom or a move to another screen re-renders sharp */
+  const pixelRatio = () => Math.min(devicePixelRatio || 1, coarse && memory <= 4 ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1;
@@ -317,6 +317,8 @@ varying vec2 vMapUv2; varying float vMix;`)
   function frame(): void {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
+    const dpr = pixelRatio();
+    if (dpr !== renderer.getPixelRatio()) renderer.setPixelRatio(dpr); // resizes the buffer at the last CSS size
     if (w !== size.w || h !== size.h) {
       renderer.setSize(w, h, false);
       size.w = w; size.h = h;
@@ -614,6 +616,7 @@ varying vec2 vMapUv2; varying float vMix;`)
     ro.disconnect();
     io.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
+    dprQuery?.removeEventListener('change', onDpr);
     hero.removeEventListener('pointermove', onMove);
     hero.removeEventListener('pointerleave', onLeave);
     button?.removeEventListener('click', press);
@@ -632,6 +635,18 @@ varying vec2 vMapUv2; varying float vMix;`)
   const onVisibility = () => { if (!document.hidden && dirty) kick(); };
   // a new size gets one new frame (the observer's first, unchanged report is ignored)
   const ro = new ResizeObserver(() => { if (ready && (stage.clientWidth !== size.w || stage.clientHeight !== size.h)) kick(); });
+  // a new pixel ratio with no new CSS size (the window moved to another screen) also gets one new frame; the query
+  // matches one ratio only, so it is re-armed after each change
+  let dprQuery: MediaQueryList | null = null;
+  function watchDpr(): void {
+    dprQuery?.removeEventListener('change', onDpr);
+    dprQuery = matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`);
+    dprQuery.addEventListener('change', onDpr);
+  }
+  function onDpr(): void {
+    watchDpr();
+    if (ready) kick();
+  }
   const io = new IntersectionObserver((entries) => {
     onScreen = entries[entries.length - 1].isIntersecting;
     if (onScreen && dirty && ready) kick();
@@ -645,6 +660,7 @@ varying vec2 vMapUv2; varying float vMix;`)
   ro.observe(stage);
   io.observe(stage);
   document.addEventListener('visibilitychange', onVisibility);
+  watchDpr();
   button?.addEventListener('click', press);
   if (pointerOK) {
     hero.addEventListener('pointermove', onMove);

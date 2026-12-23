@@ -94,22 +94,42 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** how many horizontally adjacent tile pairs in the whole grid share a colour, with `deal` applied */
-export function sameColourNeighbours(deal: Deal): number {
+/** the whole grid's colours, with `deal` applied */
+function gridColours(deal: Deal): ColorKey[][] {
   const colours = GRID.map((row) => row.map((t) => t.c as ColorKey));
   deal.forEach((cell, i) => { colours[DEAL[i][0]][DEAL[i][1]] = dealColor(cell); });
+  return colours;
+}
+
+/** how many horizontally adjacent tile pairs in the whole grid share a colour, with `deal` applied */
+export function sameColourRowNeighbours(deal: Deal): number {
   let n = 0;
-  for (const row of colours) for (let c = 1; c < row.length; c++) if (row[c] === row[c - 1]) n++;
+  for (const row of gridColours(deal)) for (let c = 1; c < row.length; c++) if (row[c] === row[c - 1]) n++;
   return n;
 }
+
+/** how many vertically adjacent tile pairs in the whole grid share a colour, with `deal` applied */
+export function sameColourColumnNeighbours(deal: Deal): number {
+  const colours = gridColours(deal);
+  let n = 0;
+  for (let r = 1; r < colours.length; r++) for (let c = 0; c < COLS; c++) if (colours[r][c] === colours[r - 1][c]) n++;
+  return n;
+}
+
+/**
+ * how many adjacent tile pairs in the whole grid share a colour, with `deal` applied: across and down (deviation from
+ * §3.4, which counts across only: scored across only, a deal can stack three like cubes in a column, which reads as a
+ * bar rather than a fresh deal)
+ */
+export const sameColourNeighbours = (deal: Deal): number => sameColourRowNeighbours(deal) + sameColourColumnNeighbours(deal);
 
 const isDerangement = (next: Deal, current: Deal): boolean => next.every((cell, i) => dealColor(cell) !== dealColor(current[i]));
 
 /**
  * The arrangement after press number `pressCount` (1, 2, …): a colour derangement of `current`, so no cube keeps its
  * colour. Fisher–Yates shuffles of the 10 cells are drawn from mulberry32(pressCount); the first 20 that are colour
- * derangements are kept (at most 500 draws), and the one with the fewest same-coloured horizontal neighbours wins
- * (ties go to the earliest). Pure and deterministic: the same (current, pressCount) always gives the same deal.
+ * derangements are kept (at most 500 draws), and the one with the fewest same-coloured neighbours, across and down,
+ * wins (ties go to the earliest). Pure and deterministic: the same (current, pressCount) always gives the same deal.
  */
 export function redeal(current: Deal, pressCount: number): number[] {
   const rand = mulberry32(pressCount);

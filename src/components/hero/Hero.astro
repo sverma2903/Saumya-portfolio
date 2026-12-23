@@ -6,10 +6,13 @@
  *
  *   ≥ 961 px  the copy is vertically centred in the hero; the stage is bounded to the container's right columns
  *             (min(40 %, 560 px) wide, the hero's full height), so the slab's shadow fades out inside it
- *   ≤ 960 px  stacked: the stage first (full bleed, clamp(330, 90vw, 540) tall), then the copy; DOM order unchanged
+ *   ≤ 960 px  stacked: the stage first (full bleed, clamp(330, 90vw, 540) tall; less on a phone held sideways), then
+ *             the copy; DOM order unchanged
  *
  * The press button covers the slab's projected bounds (published by the scene as --fx/--fy/--fw/--fh), so its focus
  * ring hugs the sculpture. Its name and hint, and the flat tiles' name, are chrome (ui.hero). The canvas is aria-hidden.
+ * The hint is `hidden`, not .vh: aria-describedby still reads it to the button, but it is never loose text in the
+ * reading order (where, with the button hidden in the flat state, it would ask for a press that cannot happen).
  * data-state on the stage is the public hook: loading · intro · rest · moving · still · flat (§3.4).
  */
 import { home } from '../../content/site';
@@ -31,7 +34,7 @@ const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assiste
     <canvas aria-hidden="true"></canvas>
     <FlatTiles />
     <button type="button" class="hero__press" aria-label={ui.hero.pressLabel} aria-describedby="hero-press-hint" hidden></button>
-    <span id="hero-press-hint" class="vh">{ui.hero.pressHint}</span>
+    <span id="hero-press-hint" hidden>{ui.hero.pressHint}</span>
   </div>
 </section>
 <script>
@@ -83,9 +86,20 @@ const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assiste
   @media (max-width: 960px) {
     .hero { flex-direction: column; align-items: stretch; min-height: 0; }
     .hero__stage { position: relative; inset: auto; order: -1; width: 100%; height: clamp(330px, 90vw, 540px); }
-    /* a phone held sideways keeps her headline on the first screen */
-    @supports (height: 1svh) { .hero__stage { height: min(clamp(330px, 90vw, 540px), max(240px, 70svh)); } }
+    /* a phone held sideways keeps her headline on the first screen: the stage takes what the nav and the headline's
+       first lines leave (8rem), never less than 200 px; portrait sizes keep the clamp */
+    @supports (height: 1svh) {
+      .hero__stage { height: min(clamp(330px, 90vw, 540px), max(200px, calc(100svh - var(--nav-h) - 8rem))); }
+    }
     .hero__copy { padding-block: var(--s-2) var(--s-8); }
     .hero .display { max-width: 13em; }
+  }
+
+  /* print: her flat tiles in a stage just their size, and the headline and sub-line together on the first page */
+  @media print {
+    .hero__copy { break-inside: avoid; }
+  }
+  @media print and (max-width: 960px) {
+    .hero__stage { height: 400px; }
   }
 </style>

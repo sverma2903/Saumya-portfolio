@@ -102,7 +102,9 @@ describe('the hero markup (§3.5, §3.6)', () => {
     expect(label).toContain(LABEL_WORDS);
     const hint = root.querySelector(`#${b[0].getAttribute('aria-describedby')}`);
     expect(hint?.textContent).toBe(ui.hero.pressHint);
-    expect(hint?.classList.contains('vh')).toBe(true);
+    // invisible and out of the reading order; aria-describedby still takes its text
+    expect(hint?.hasAttribute('hidden')).toBe(true);
+    expect(hint?.classList.contains('vh')).toBe(false);
   });
 
   test('the canvas is aria-hidden; her headline and sub-line stay the h1 and the paragraph beside it', () => {
