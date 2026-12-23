@@ -1,11 +1,15 @@
 /**
- * Case structure (lib/blocks-ctx.ts, lib/features.ts). v2 WP0 M2: the figure-numbering and SHEET_NO parts went with
- * lib/figures.ts and data/sheets.ts (SPEC-V2 §10); WP3 owns this file from here.
+ * Case structure (lib/blocks-ctx.ts, lib/features.ts; SPEC-V2 §5.2, §6; WP3): block ids and contexts, heading levels,
+ * wide resolution, the label-repeats-heading rule, the stats numeral rule, the enlarge and pan-strip names, and the
+ * feature renderers.
  */
 import { describe, expect, test } from 'vitest';
 import { cases } from '@/content/site';
-import { chapterCtxs, resolveWide, splitChildCtx } from '@/lib/blocks-ctx';
+import {
+  ENLARGE_MAX, chapterCtxs, enlargeLabel, enlargeOf, isNumeralRow, labelRepeatsHeading, resolveWide, splitChildCtx, stripsOf,
+} from '@/lib/blocks-ctx';
 import { groupFeatures, singleRenderer } from '@/lib/features';
+import type { Block } from '@/lib/blocks';
 
 const bySlug = (s: string) => cases.find((c) => c.slug === s)!;
 
@@ -53,6 +57,58 @@ describe('blocks-ctx', () => {
     expect(resolveWide(find('define', (b) => b.t === 'media' && b.items[0].src.includes('WgCbjK')))).toBe(true); // staging wide
     expect(resolveWide(find('empathize', (b) => b.t === 'h'))).toBe(false);
     expect(resolveWide(find('prototype', (b) => b.t === 'feature'))).toBe(true);
+  });
+});
+
+describe('blocks-ctx: v2 rules', () => {
+  test('always wide: feature, stories, timeline, insights, split, tabs, concept; never wide: prose, stats, cta, callout', () => {
+    const all = cases.flatMap((c) => c.sections.flatMap((s) => s.blocks));
+    for (const b of all) {
+      if (['feature', 'stories', 'timeline', 'insights', 'split', 'tabs', 'concept'].includes(b.t)) expect(resolveWide(b), b.t).toBe(true);
+      if (['h', 'h3', 'lede', 'p', 'small', 'list', 'stats', 'cta', 'callout', 'spacer'].includes(b.t)) expect(resolveWide(b), b.t).toBe(false);
+    }
+  });
+  test('cards are wide with four or more columns, or plain cards with images', () => {
+    const cards = cases.flatMap((c) => c.sections.flatMap((s) => s.blocks)).filter((b): b is Extract<Block, { t: 'cards' }> => b.t === 'cards');
+    for (const b of cards) expect(resolveWide(b)).toBe((b.cols ?? 1) >= 4 || ((b.variant ?? 'plain') === 'plain' && b.items.some((i) => i.img)));
+  });
+  test('a chapter label is hidden only where it repeats her first heading (Cloudflare and Orbit "Reflection")', () => {
+    const hidden = cases.flatMap((c) => c.sections.filter(labelRepeatsHeading).map((s) => `${c.slug}#${s.id}`));
+    expect(hidden).toEqual(['cloudflare#reflection', 'orbit#reflection']);
+  });
+  test('stats: a row of figures gets the large numerals; any phrase makes the row a phrase row', () => {
+    expect(isNumeralRow(['6', '3', '900'])).toBe(true);
+    expect(isNumeralRow(['50%', '~ 600 K', '6'])).toBe(true);
+    expect(isNumeralRow(['~ 320 M', '&gt; 80%', '195%'])).toBe(true);
+    expect(isNumeralRow(['~60%', '~ 10%', 'High AI adoption'])).toBe(false);
+    expect(isNumeralRow(['44,000 users', '&gt; 13 PB of user data', '&gt; 3 community-built alternatives'])).toBe(false);
+    const rows = cases.flatMap((c) => c.sections.flatMap((s) => s.blocks.flatMap((b) => (b.t === 'stats' ? [{ slug: c.slug, num: isNumeralRow(b.items.map((i) => i.v)) }] : []))));
+    expect(rows.filter((r) => !r.num).map((r) => r.slug)).toEqual(['cloudflare', 'pff']);
+  });
+  test('every enlarge name is her caption or context, ≤ 160 characters, unique within a gallery', () => {
+    for (const cs of cases) {
+      for (const ch of chapterCtxs(cs)) {
+        ch.section.blocks.forEach((b, i) => {
+          if (b.t !== 'media' || b.frame === 'soft') return;
+          const names = b.items.map((_, j) => enlargeOf(ch.ctxs[i], { caption: b.caption, i: j, n: b.items.length }).label);
+          for (const n of names) {
+            expect(n.length, n).toBeLessThanOrEqual(ENLARGE_MAX);
+            expect(n).toMatch(/^Enlarge(: | image, )/);
+          }
+          expect(new Set(names).size).toBe(names.length);
+        });
+      }
+    }
+    expect(enlargeLabel({ context: 'Personas' })).toBe('Enlarge image, Personas');
+    expect(enlargeLabel({ caption: 'Her <strong>caption</strong>', context: 'x', i: 1, n: 3 })).toBe('Enlarge: Her caption (2 of 3)');
+    expect(enlargeLabel({ caption: 'word '.repeat(60), context: 'x' }).length).toBeLessThanOrEqual(ENLARGE_MAX);
+  });
+  test('pan-strip region names are unique on each page', () => {
+    for (const cs of cases) {
+      const names = chapterCtxs(cs).flatMap((ch) => ch.section.blocks.flatMap((b, i) => stripsOf(b).map((k) => ch.ctxs[i].strips?.[String(k)])));
+      expect(names.every(Boolean)).toBe(true);
+      expect(new Set(names).size, cs.slug).toBe(names.length);
+    }
   });
 });
 

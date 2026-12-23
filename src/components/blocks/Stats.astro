@@ -3,8 +3,9 @@
  * Stats · v2 (SPEC-V2 §6 `stats`; WP3). Her numbers, inside the measure (never wider than her prose): a 3-column grid
  * whose items are subgrids of two rows, so her labels share one top line across the row whatever her values wrap to.
  *   numeral rows  every value a short figure ("~60%", "~ 600 K", "> 80%") → serif --fs-stat-xl, unbroken
- *   phrase rows   any value with words (Cloudflare, PFF) → serif --fs-stat, balanced, her compounds unbroken
- * A value is her whole string, never split into number and unit. Her label sits --s-3 under it (15 px ink-3, her <br>
+ *   phrase rows   any value with words (Cloudflare, PFF) → serif --fs-stat, balanced, her compounds unbroken; the
+ *                 columns share the measure by content (auto), so no figure is stranded on a line of its own
+ * Values hang from one top line; labels share the next. A value is her whole string, never split into number and unit. Her label sits --s-3 under it (15 px ink-3, her <br>
  * honoured). Below 640: one column, 24 px apart. No lines, dimension marks or superscripts. The legacy anchors that
  * name this block sit inside it.
  */
@@ -36,9 +37,12 @@ const numerals = isNumeralRow(block.items.map((it) => it.v));
     column-gap: var(--s-6); row-gap: var(--s-3);
   }
   /* two rows per stat (value, label) on the parent's tracks: labels align across the row */
+  /* a phrase row shares the measure by what each of her values needs, so a long phrase ("> 3 community-built
+     alternatives") takes two lines instead of stranding its figure on a line of its own */
+  .stats--phrase { grid-template-columns: repeat(3, auto); }
+  .stats--phrase .stat { min-inline-size: auto; }
   .stat { grid-row: span 2; display: grid; grid-template-rows: subgrid; align-content: start; min-inline-size: 0; }
   .stat__v {
-    align-self: end;
     font-family: var(--serif); font-weight: var(--w-serif); color: var(--ink);
     font-size: var(--fs-stat); line-height: 1.12; letter-spacing: -.012em; text-wrap: balance;
   }

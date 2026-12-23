@@ -1,6 +1,6 @@
 ---
 /**
- * Stories · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). PFF's user stories: a 2 × 2 grid (1-up on phones) of --tint cards, her
+ * Stories · v2 (SPEC-V2 §6; WP3). PFF's user stories: a 2 × 2 grid (1-up on phones) of --tint cards, her
  * avatar uncropped, her title, and her rows as a two-column list ("As a," keys are her HTML, rendered as is).
  */
 import type { Block } from '../../lib/blocks';
@@ -41,5 +41,5 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
   .story__row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--s-3); }
   .story__k { color: var(--ink); }
   .story__v { margin: 0; color: var(--ink-2); }
-  @media (max-width: 639.98px) { .stories { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 639.98px) { .stories { grid-template-columns: minmax(0, 1fr); } .story { padding: 22px; } }
 </style>

@@ -2,7 +2,7 @@
 /**
  * Concept · v2 (SPEC-V2 §6 `concept`; WP3). Orbit's five design options, on the wide track:
  *   her title (h{hl}, Inter 600) on the reading axis (the measure);
- *   her images in one justified row — every image the same height (about 320 px: the row is never taller, and is
+ *   her images in one justified row — every image the same height (about 360 px: the row is never taller, and is
  *   centred when that makes it narrower than the track) — each with her caption under it (15 px ink-2); on phones a
  *   horizontal pan (each image 260 px tall) that runs into the gutters with soft edges;
  *   her "Concept Analysis" label (labels.conceptAnalysis, as typed) and her ± lines, without markers (her bold + / −
@@ -54,7 +54,7 @@ const analysis = block.analysis && block.analysis.length > 0 ? block.analysis : 
   /* her title and her analysis keep the reading axis */
   .concept__t, .concept__analysis { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
   .concept__row {
-    --_h: 320px;
+    --_h: 360px;
     margin: var(--s-5) auto 0; padding: 0; list-style: none;
     display: grid; grid-template-columns: var(--_tracks); column-gap: var(--s-4); align-items: start;
     inline-size: 100%; max-inline-size: calc(var(--_sum) * var(--_h) + (var(--_n) - 1) * var(--s-4));

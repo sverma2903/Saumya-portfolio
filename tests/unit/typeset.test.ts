@@ -1,6 +1,6 @@
 /**
- * Typesetting her words (lib/typeset.ts): presentation only. Moved unchanged from tests/unit/wp5-case.test.ts when
- * v2 WP0 M2 deleted it (SPEC-V2 §7.1, §10); the index titles now come from data/cases.ts instead of data/sheets.ts.
+ * Typesetting her words (lib/typeset.ts): presentation only (SPEC-V2 §2.2; WP3 owns this test). The case titles, the
+ * index titles (data/cases.ts), her meta values and her stat values.
  */
 import { describe, expect, test } from 'vitest';
 import { cases } from '@/content/site';
@@ -25,6 +25,12 @@ describe('typesetting her words (lib/typeset.ts): presentation only', () => {
       '<span class="keep">1 PM,</span> <span class="keep">3 Designers,</span> <span class="keep">1 UX Researcher</span>',
     );
     expect(keepItems('MAR 2025 - JUN 2025')).toBe('<span class="keep">MAR 2025 - JUN 2025</span>');
+  });
+  test('stat values (Stats.astro): her compounds unbroken, every character kept', () => {
+    const values = cases.flatMap((c) => c.sections.flatMap((s) => s.blocks.flatMap((b) => (b.t === 'stats' ? b.items.map((i) => decodeEntities(i.v)) : []))));
+    expect(values.length).toBeGreaterThan(20);
+    for (const v of values) expect(textOf(keepCompounds(v))).toBe(v);
+    expect(keepCompounds('> 3 community-built alternatives')).toBe('&gt; 3 <span class="nobr">community-built</span> alternatives');
   });
   test('keepPhrases never changes a character, binds each listed phrase, and ignores a phrase that is not there', () => {
     for (const t of titles) expect(textOf(keepPhrases(t, ['Object Storage', 'approval chain', 'nowhere']))).toBe(t);

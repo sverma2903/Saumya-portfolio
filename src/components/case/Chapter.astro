@@ -81,6 +81,9 @@ const hidden = labelRepeatsHeading(section);
   .chapter > :global(:is(.chapter__label, .blk--callout) + .blk--h) { margin-block-start: var(--s-8); }
   .chapter > :global(.blk--h + *) { margin-block-start: var(--s-4); }
   .chapter > :global(.blk--h + :is(.is-figure, .is-wide, .blk--stats)) { margin-block-start: var(--s-6); }
+  .chapter > :global(.blk--h + .blk--h3) { margin-block-start: var(--s-5); }
+  /* a lede after her paragraph opens a new thought: it takes the space of a figure */
+  .chapter > :global(.blk--p + .blk--lede:not(.blk--lede-lg)) { margin-block-start: var(--s-7); }
   /* between her features */
   .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-9); }
   /* the chapter label → its first block; a label hidden because her first heading repeats it takes no space */

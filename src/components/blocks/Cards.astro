@@ -21,10 +21,12 @@ const { block, ctx } = Astro.props;
 const variant = block.variant ?? 'plain';
 const cols = Math.max(1, block.cols ?? block.items.length);
 const hang = variant === 'numbered' && cols === 1;
+// her columns at 640–1023: two for three or more (her five: three, then two at 640–960), as typed for one or two
+const step = cols === 5 ? 'cards--five' : cols >= 3 ? 'cards--many' : undefined;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
 ---
 <div {...blkAttrs('cards', ctx, hang && 'is-hang')}>
-  <ul class:list={['cards', `cards--${variant}`, `cards--c${cols}`, { 'cards--hang': hang }]} role="list" style={`--_c: ${cols}`}>
+  <ul class:list={['cards', `cards--${variant}`, step, { 'cards--hang': hang }]} role="list" style={`--_c: ${cols}`}>
     {block.items.map((it, i) => {
       const file = it.img ? fileOf(it.img) : '';
       return (
@@ -70,10 +72,10 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
     font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3);
   }
 
-  /* columns */
-  @media (max-width: 1199.98px) { .cards--c5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 1023.98px) { .cards:not(.cards--c1):not(.cards--c5) { grid-template-columns: repeat(min(var(--_c), 2), minmax(0, 1fr)); } }
-  @media (max-width: 960px) { .cards--c5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* columns (one class each, so the narrower rule always wins by order) */
+  @media (max-width: 1199.98px) { .cards--five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1023.98px) { .cards--many { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 960px) { .cards--five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 639.98px) { .cards { grid-template-columns: minmax(0, 1fr); row-gap: 40px; } }
 
   /* one numbered column: the numeral hangs, her text keeps the measure */
