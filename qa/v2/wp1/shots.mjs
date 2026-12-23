@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
  * qa/v2/wp1/shots.mjs · v2 WP1 acceptance 4 (SPEC-V2 §9 WP1): the hero's review screenshots, written to qa/v2/wp1/
- * as WebP, plus side-by-side comparisons with the spec's reference renders (v2/spec-ref/, left) where one exists.
+ * as WebP, plus side-by-side comparisons with the spec's reference renders (v2/spec-ref/, left) where one exists, and
+ * the first A4 page of the home page printed (print-a4-p1.webp; needs pdftoppm).
  *
  *   node qa/v2/wp1/shots.mjs [--port=N]      (serves this checkout's dist/; run `npm run build` first)
  */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -15,7 +19,10 @@ const REF = '/home/user/.design-v2/spec-ref';
 const port = process.argv.find((a) => a.startsWith('--port='));
 if (port) process.env.SHOOT_PORT = port.slice(7);
 
-/** name, ?hero=, viewport, options; ref = the reference render to compare with */
+/**
+ * name, ?hero=, viewport, options; ref = the reference render to compare with; presses = press n times and settle
+ * first; forced = forced colours with that colour scheme
+ */
 const SHOTS = [
   ['rest-1440', 'rest', 1440, 900, { ref: 'hero-rest-1440.png' }],
   ['rest-1280', 'rest', 1280, 720, { ref: 'hero-rest-1280.png' }],
@@ -32,6 +39,12 @@ const SHOTS = [
   ['flat-1440', 'flat', 1440, 900, {}],
   ['flat-390-2x', 'flat', 390, 844, { dpr: 2 }],
   ['reduced-1440', '', 1440, 900, { reduced: true }],
+  ['rest-844x390-2x', 'rest', 844, 390, { dpr: 2 }],
+  ['rest-667x375-2x', 'rest', 667, 375, { dpr: 2 }],
+  ['after-press-1-1440', 'rest', 1440, 900, { presses: 1 }],
+  ['after-press-2-1440', 'rest', 1440, 900, { presses: 2 }],
+  ['forced-flat-dark-1440', 'flat', 1440, 900, { forced: 'dark' }],
+  ['forced-flat-light-1440', 'flat', 1440, 900, { forced: 'light' }],
 ];
 
 const webp = (buf, file) => sharp(buf).webp({ quality: 88, effort: 5 }).toFile(file);
@@ -39,12 +52,20 @@ const webp = (buf, file) => sharp(buf).webp({ quality: 88, effort: 5 }).toFile(f
 await withServer(async (base) => {
   const b = await browser();
   for (const [name, q, w, h, o] of SHOTS) {
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: o.dpr ?? 1, reducedMotion: o.reduced ? 'reduce' : 'no-preference' });
+    const ctx = await b.newContext({
+      viewport: { width: w, height: h }, deviceScaleFactor: o.dpr ?? 1, reducedMotion: o.reduced ? 'reduce' : 'no-preference',
+      ...(o.forced ? { forcedColors: 'active', colorScheme: o.forced } : {}),
+    });
     const pg = await ctx.newPage();
     await pg.goto(`${base}/?hero=${q}`, { waitUntil: 'load', timeout: 90000 });
     await pg.evaluate(() => document.fonts.ready);
     await pg.waitForFunction(() => window.__hero, null, { timeout: 30000 });
     await pg.evaluate(() => window.__hero.whenSettled());
+    for (let i = 1; i <= (o.presses ?? 0); i++) {
+      await pg.evaluate(() => window.__hero.press());
+      await pg.waitForFunction((n) => document.querySelector('[data-hero-stage]').dataset.pressCount === String(n), i);
+      await pg.evaluate(() => window.__hero.whenSettled());
+    }
     await pg.waitForFunction(() => {
       const st = document.querySelector('[data-hero-stage]');
       return st.dataset.state === 'flat' || getComputedStyle(st.querySelector('canvas')).opacity === '1';
@@ -67,5 +88,18 @@ await withServer(async (base) => {
     console.log(`${name} (${state})`);
     await ctx.close();
   }
+  // print: the first A4 page (no background graphics, the browser's default)
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const pg = await ctx.newPage();
+  await pg.goto(`${base}/`, { waitUntil: 'load', timeout: 90000 });
+  await pg.evaluate(() => document.fonts.ready);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wp1-print-'));
+  await pg.pdf({ path: path.join(tmp, 'home.pdf'), format: 'A4' });
+  execFileSync('pdftoppm', ['-r', '96', '-f', '1', '-l', '1', '-png', path.join(tmp, 'home.pdf'), path.join(tmp, 'p')]);
+  const p1 = fs.readdirSync(tmp).find((f) => f.endsWith('.png'));
+  await webp(fs.readFileSync(path.join(tmp, p1)), path.join(OUT, 'print-a4-p1.webp'));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log('print-a4-p1');
+  await ctx.close();
 });
 await closeBrowser();

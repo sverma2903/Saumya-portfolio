@@ -4,8 +4,10 @@
  *
  *   · one section[data-hero] with one [data-hero-stage] (loading), on the home page only;
  *   · .flat[role=img] named with DATA, DESIGN and NERDS: 30 aria-hidden tiles in her colours, one T turned 180°;
- *   · button.hero__press[hidden] named with the three words and described by its (visually hidden) hint; the canvas
- *     is aria-hidden;
+ *   · button.hero__press[hidden] named with the three words and described by its hint, which is `hidden` (never loose
+ *     text in the reading order); the canvas is aria-hidden;
+ *   · the home page's CSS: the flat tiles keep their colours under forced colours, her name and the ornament take
+ *     CanvasText there, and in print the stacked stage is 400 px and the copy stays together;
  *   · the boot chunk (with its static imports) ≤ 2 KB gzip; the lazy graph it imports (monolith, three.js and their
  *     static imports) ≤ 150 KB gzip and ≤ 125 KB brotli, and never referenced from another page;
  *   · RectAreaLight and its LTC tables are not in any chunk (three's renderer names the light type in passing; the
@@ -105,6 +107,18 @@ describe('the hero markup (§3.5, §3.6)', () => {
     // invisible and out of the reading order; aria-describedby still takes its text
     expect(hint?.hasAttribute('hidden')).toBe(true);
     expect(hint?.classList.contains('vh')).toBe(false);
+  });
+
+  test('forced colours and print: the flat tiles keep their colours, her name stays legible, the copy stays together', () => {
+    const { root } = load('index');
+    const css = [
+      ...root.querySelectorAll('style').map((s) => s.textContent),
+      ...root.querySelectorAll('link[rel=stylesheet]').map((l) => read(l.getAttribute('href')!.slice('/_astro/'.length))),
+    ].join('\n');
+    expect(css).toMatch(/\.flat\[[^\]]*\]\{[^}]*forced-color-adjust:\s*none/);
+    expect(css).toMatch(/@media \(forced-colors:\s*active\)\{[^{]*h1[^{]*mark:not\(\.orn\)\{color:\s*canvastext\}/i);
+    expect(css).toMatch(/@media print and \((?:max-width:\s*960px|width\s*<=\s*960px)\)\{\.hero__stage\[[^\]]*\]\{height:\s*400px\}/);
+    expect(css).toMatch(/@media print\{[^{]*\.hero__copy\[[^\]]*\]\{break-inside:\s*avoid\}/);
   });
 
   test('the canvas is aria-hidden; her headline and sub-line stay the h1 and the paragraph beside it', () => {

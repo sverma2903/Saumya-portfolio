@@ -51,6 +51,9 @@ const headline = head.html.replace('AI-assisted', '<span class="nobr">AI-assiste
   .hero__copy > * { pointer-events: auto; }
   .hero .display { max-width: 11.2em; } /* 4 lines at 1440 */
   .hero h1 :global(mark:not(.orn)) { color: var(--rust); }
+  /* forced colours give <mark> MarkText on a transparent band: black on a dark theme's black. Her name and the
+     ornament take the page's text colour instead */
+  @media (forced-colors: active) { .hero h1 :global(mark), .hero h1 :global(mark:not(.orn)) { color: CanvasText; } }
   .hero__sub { margin-top: var(--s-5); max-width: 29em; color: var(--ink-2); }
 
   /* the stage: right-aligned to the container (percentages of the hero, so a classic scrollbar never skews it) */
