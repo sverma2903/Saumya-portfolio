@@ -99,6 +99,20 @@ await withServer(async (base) => {
     });
     for (const h of hits) ok(h.ok, `${h.href}: the point at the centre of ${h.part} does not hit the card's link`);
 
+    // the stills (before any hover or focus): both GIF covers show a decoded frame (their poster canvas), and no card
+    // GIF loads its moving file by itself
+    const stills = await pg.evaluate(() => [...document.querySelectorAll('article.card')].filter((c) => c.querySelector('img[data-gif]')).map((c) => ({
+      href: c.querySelector('a').getAttribute('href'),
+      canvas: !c.querySelector('canvas.plate__poster')?.hidden,
+      w: c.querySelector('canvas.plate__poster')?.width ?? 0,
+      src: c.querySelector('img[data-gif]').getAttribute('src'),
+    })));
+    for (const s of stills) {
+      ok(s.canvas && s.w > 0, `${s.href}: its still frame is not shown (poster canvas hidden)`);
+      ok(!s.src, `${s.href}: the moving GIF loaded at rest (${s.src})`);
+    }
+    notes.push(`stills: ${stills.map((s) => `${s.href} canvas ${s.w}px`).join(' · ')}`);
+
     // hover: the title underlines
     const cf = pg.locator('article.card').first();
     await cf.scrollIntoViewIfNeeded();
@@ -129,18 +143,6 @@ await withServer(async (base) => {
     ok(ring.color === 'rgb(166, 61, 0)', `focus ring colour ${ring.color}`);
     notes.push(`focus ring: ${ring.style} ${ring.width} ${ring.color}, offset ${ring.offset}, around the ${Math.round(ring.cardW)} px card`);
 
-    // the stills: both GIF covers show a decoded frame (their poster canvas), and no card GIF loads its moving file
-    const stills = await pg.evaluate(() => [...document.querySelectorAll('article.card')].filter((c) => c.querySelector('img[data-gif]')).map((c) => ({
-      href: c.querySelector('a').getAttribute('href'),
-      canvas: !c.querySelector('canvas.plate__poster')?.hidden,
-      w: c.querySelector('canvas.plate__poster')?.width ?? 0,
-      src: c.querySelector('img[data-gif]').getAttribute('src'),
-    })));
-    for (const s of stills) {
-      ok(s.canvas && s.w > 0, `${s.href}: its still frame is not shown (poster canvas hidden)`);
-      ok(!s.src, `${s.href}: the moving GIF loaded at rest (${s.src})`);
-    }
-    notes.push(`stills: ${stills.map((s) => `${s.href} canvas ${s.w}px`).join(' · ')}`);
     await ctx.close();
   }
 
