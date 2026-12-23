@@ -239,18 +239,20 @@ export const isNumeralRow = (values: string[]): boolean => values.every((v) => N
 /**
  * Presentation only: noun phrases of hers that a line should not split (lib/typeset.ts keepPhrases: exact substrings,
  * her text content unchanged; a phrase no longer in her words is simply ignored). Her stat values ("> 13 PB / of user
- * data", never "… of / user data") and the next case's card title in Next, bound where they balance its lines
+ * data", never "… of / user data"; "> 3 community-built / alternatives", never "> 3" alone, which also gives a phrase
+ * row's equal tracks the width that value needs) and the next case's card title in Next, bound where they balance its lines
  * ("Simplifying E-learning / for COVID-era", "NMLS Resource / Center Redesign", "Simplifying Faculty / Workload
  * Management"), never leaving one word on a line of its own.
  */
-export const STAT_PHRASES: readonly string[] = ['of user data', 'AI adoption'];
+export const STAT_PHRASES: readonly string[] = ['of user data', 'AI adoption', '> 3 community-built'];
 /** a phrase value's leading figure with its sign and unit ("> 13 PB", "> 3", "44,000"): never split from itself */
 const FIGURE_LEAD = /^[>~≈]?\s?[\d.,]+\s?(?:%|K|M|PB)?(?=\s)/;
-/** the phrases kept whole in one stat value (decoded): its leading figure (a value that is all figure is kept whole by
- * the numeral row's nowrap already), then STAT_PHRASES */
+/** the phrases kept whole in one stat value (decoded): STAT_PHRASES, then its leading figure (a value that is all figure
+ * is kept whole by the numeral row's nowrap already). Listed in that order so a phrase of hers that starts with the
+ * figure ("> 3 community-built") is bound whole rather than the figure alone */
 export const statPhrases = (v: string): readonly string[] => {
   const m = NUMERAL.test(v.trim()) ? null : FIGURE_LEAD.exec(v);
-  return m ? [m[0], ...STAT_PHRASES] : STAT_PHRASES;
+  return m ? [...STAT_PHRASES, m[0]] : STAT_PHRASES;
 };
 export const NEXT_PHRASES: readonly string[] = ['Simplifying E-learning', 'Workload Management', 'Emergency Spending', 'Center Redesign'];
 

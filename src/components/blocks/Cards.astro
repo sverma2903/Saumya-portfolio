@@ -5,8 +5,8 @@
  *  plain     her optional image on top (radius --r-sm, a 1 px inset --hair edge), her kicker ("GOAL 1") as an eyebrow, her title, her text
  *  icon      her icon at 48 px height (contained, her staging scale), her title, her text; her scene illustrations
  *            (ILLUS: Orbit's Teaching / Service / Research) are drawn as illustrations, 104 px tall, and a row of three
- *            of them with titles only stays three across on phones (about 80–104 px each), so three single words never
- *            fill a phone screen
+ *            of them with titles only stays three across at every width (on phones a square of about 85–104 px each),
+ *            so three single words never fill a phone screen
  *  numbered  a plain serif numeral (1, 2, 3 in her order; chrome, aria-hidden) above her title. One column (Orbit's
  *            concepts): the numeral hangs to the left of the reading axis (figure-start → measure-end, ≥ 961), so her
  *            titles and text keep the measure; below 961 it sits in a 56 px gutter inside the measure
@@ -87,12 +87,13 @@ const trio = cols === 3 && block.items.every((it) => isIllus(it.img) && !it.html
 
   /* columns (one class each, so the narrower rule always wins by order) */
   @media (max-width: 1199.98px) { .cards--five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 1023.98px) { .cards--many { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1023.98px) { .cards--many:not(.cards--trio) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 960px) { .cards--five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 639.98px) {
     .cards { grid-template-columns: minmax(0, 1fr); row-gap: 40px; }
-    /* three illustrations with one-word titles: still three across (a square of up to 104 px each) */
-    .cards--trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+    /* three illustrations with one-word titles: still three across (a square of up to 104 px each; 12 px apart, so
+       "Research" keeps its column at 320) */
+    .cards--trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
     .cards--trio .card { gap: var(--s-3); }
     .cards--trio .card__icon--illus { inline-size: 100%; max-inline-size: 104px; block-size: auto; aspect-ratio: 1; }
   }

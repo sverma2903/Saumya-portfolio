@@ -8,7 +8,13 @@
  *              scrolled past, never drawn over a wide block (checked at every 240 px of the whole page, after the
  *              fade), aria-current="location" on the last chapter whose top has passed 40 % of the viewport, and
  *              hidden again once Next enters; and steady: scanning the page in 75 px steps, no stretch it is shown for is
- *              shorter than a quarter of the viewport (no flash on and off between two wide blocks)
+ *              shorter than a quarter of the viewport (no flash on and off between two wide blocks); and there: every
+ *              stretch of clear band long enough for contents.ts's clearances (RELEASE + AHEAD of the viewport, plus
+ *              two steps) shows it while scrolling, and every chapter with any clear band position shows it at least
+ *              once, while scrolling or once the reader pauses there
+ *   titles     at 1440, 1024, 834 and 390, no line of the h1 or of the Next title is a single word wherever her words
+ *              can be set two or more to a line at that width (PFF's h1 at phone width keeps her "approval chain"
+ *              whole, leaving her lead word on its own line)
  *   axis       at 834, every text-bearing block of the chapters (labels, prose, headings, cards, captions, the
  *              timeline, the tab list, stats, insight text) starts on the measure's left edge (± 1 px); Next sits on the
  *              page container's edge with the footer, as at 1440
@@ -135,26 +141,75 @@ await withServer(async (base) => {
       if (!late) ok('contents: never shown once Next has entered'); else fail(`contents shown with Next in view ${late}×`);
       if (!overlaps) ok('contents: never over a wide block');
       if (!wrongCur) ok('contents: aria-current follows the scroll');
-      // steady: a fine in-page scan (two frames per step, so both observers have reported)
-      const runs = await p.evaluate(async () => {
+      // steady: a fine in-page scan (two frames per step, so every observer has reported), recording at each step
+      // whether the band is clear (past the cover, before Next, no wide block in it) and the current chapter
+      const scan = await p.evaluate(async () => {
         const nav = document.querySelector('nav.contents');
         const out = [];
+        const steps = [];
         let start = null;
         const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))));
         const H = document.documentElement.scrollHeight;
+        const wide = [...document.querySelectorAll('main section.chapter > .is-wide')];
+        const chs = [...document.querySelectorAll('main section.chapter')];
         for (let y = 0; y <= H - innerHeight; y += 75) {
           scrollTo({ top: y, behavior: 'instant' });
           await settle();
           const on = nav.classList.contains('is-on');
           if (on && start == null) start = y;
           if (!on && start != null) { out.push([start, y - start]); start = null; }
+          const r = nav.getBoundingClientRect();
+          const top = r.top - 8;
+          const bot = r.bottom + 8;
+          const cover = document.querySelector('[data-case-cover]').getBoundingClientRect().bottom;
+          const next = document.querySelector('[data-next]').getBoundingClientRect().top;
+          const hit = wide.some((w) => { const q = w.getBoundingClientRect(); return q.bottom > top && q.top < bot; });
+          let cur = null;
+          chs.forEach((c) => { if (c.getBoundingClientRect().top <= innerHeight * 0.4) cur = c.id; });
+          steps.push({ y, on, clear: cover <= 0 && next >= innerHeight && !hit, ch: cur });
         }
         if (start != null) out.push([start, H - innerHeight - start + 75]);
-        return out;
+        return { runs: out, steps };
       });
+      const runs = scan.runs;
       const short = runs.filter(([, len]) => len < 900 / 4);
       if (short.length) fail(`contents flashes on for under a quarter viewport at y=${short.map(([y, l]) => `${y} (${l} px)`).join(', ')}`);
       else ok(`contents: steady (${runs.length} stretch(es), shortest ${Math.min(...runs.map(([, l]) => l))} px)`);
+      // there while scrolling: every run of clear steps long enough for RELEASE + AHEAD (contents.ts: 0.12 + 0.3 of the
+      // viewport) plus two steps of quantisation shows the list somewhere in it
+      const NEED = Math.ceil((0.12 + 0.3) * 900 / 75) + 2;
+      const clearRuns = [];
+      for (const s of scan.steps) {
+        const last = clearRuns[clearRuns.length - 1];
+        if (s.clear && last && last.end === s.y - 75) { last.end = s.y; last.n++; last.on ||= s.on; }
+        else if (s.clear) clearRuns.push({ y: s.y, end: s.y, n: 1, on: s.on, ch: s.ch });
+      }
+      const missed = clearRuns.filter((r) => r.n >= NEED && !r.on);
+      if (missed.length) fail(`contents not shown over ${missed.length} long clear stretch(es): ${missed.map((r) => `y=${r.y} (${r.n} steps, ${r.ch})`).join(', ')}`);
+      else ok(`contents: shown in every long clear stretch (${clearRuns.filter((r) => r.n >= NEED).length} of ${clearRuns.length} stretches are ≥ ${NEED} steps)`);
+      // there for every chapter: one with a clear band position shows it while scrolling, or once the reader pauses
+      const chapterIds = [...new Set(scan.steps.map((s) => s.ch).filter(Boolean))];
+      const quiet = [];
+      let rested = 0;
+      for (const ch of chapterIds) {
+        const own = scan.steps.filter((s) => s.ch === ch);
+        if (!own.some((s) => s.clear) || own.some((s) => s.on)) continue;
+        // pause in the middle of its longest clear stretch
+        const own2 = [];
+        for (const s of own.filter((x) => x.clear)) {
+          const last = own2[own2.length - 1];
+          if (last && last.end === s.y - 75) { last.end = s.y; last.n++; } else own2.push({ y: s.y, end: s.y, n: 1 });
+        }
+        const best = own2.sort((m, n) => n.n - m.n)[0];
+        const y = best.y + Math.floor((best.n - 1) / 2) * 75;
+        await p.evaluate((yy) => scrollTo({ top: yy, behavior: 'instant' }), y);
+        await p.waitForTimeout(800);
+        const on = await p.evaluate(() => document.querySelector('nav.contents').classList.contains('is-on'));
+        if (on) rested++; else quiet.push(`${ch} (y=${y})`);
+      }
+      const clearChapters = chapterIds.filter((ch) => scan.steps.some((s) => s.ch === ch && s.clear));
+      if (quiet.length) fail(`contents never shown in chapter(s) with a clear band: ${quiet.join(', ')}`);
+      else ok(`contents: shown in all ${clearChapters.length} chapters with a clear band (${rested} of them once the reader pauses)`);
       await ctx.close();
     }
     // ---- one reading axis at 834 ----
@@ -256,6 +311,65 @@ await withServer(async (base) => {
       if (!ring) fail('next: no keyboard ring on focus');
       else if (ring.l < 0 || ring.r > ring.vw) fail(`next: ring at ${ring.l.toFixed(0)}–${ring.r.toFixed(0)} runs off a ${ring.vw} px screen`);
       else ok(`next: ring on screen (${ring.l.toFixed(0)}–${ring.r.toFixed(0)})`);
+      await ctx.close();
+    }
+    // ---- titles: no line of the h1 or the Next title is one word ----
+    for (const [w, h] of [[1440, 900], [1024, 768], [834, 1112], [390, 844]]) {
+      const ctx = await b.newContext({ viewport: { width: w, height: h } });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.evaluate(() => document.fonts.ready);
+      const res = await p.evaluate(() => {
+        const linesOf = (el) => {
+          // each word's first line box, grouped by its top
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const words = [];
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            for (const m of n.textContent.matchAll(/\S+/g)) {
+              const r = document.createRange();
+              r.setStart(n, m.index);
+              r.setEnd(n, m.index + m[0].length);
+              const box = r.getClientRects()[0];
+              if (box) words.push({ w: m[0], top: Math.round(box.top) });
+            }
+          }
+          const lines = [];
+          for (const wd of words) {
+            const last = lines[lines.length - 1];
+            if (last && Math.abs(last.top - wd.top) < 4) last.words.push(wd.w);
+            else lines.push({ top: wd.top, words: [wd.w] });
+          }
+          return lines.map((l) => l.words.join(' '));
+        };
+        /** can her words be set in lines of two words or more, each fitting the element's width? (her phrase bindings
+         * aside: they are ours, and are chosen to reach such a layout) */
+        const feasible = (el) => {
+          const words = el.textContent.trim().split(/\s+/);
+          const probe = document.createElement('span');
+          probe.style.whiteSpace = 'nowrap';
+          el.appendChild(probe);
+          const width = (i, j) => { probe.textContent = words.slice(i, j).join(' '); return probe.getBoundingClientRect().width; };
+          const max = el.clientWidth + 0.5;
+          const ok = new Array(words.length + 1).fill(false);
+          ok[words.length] = true;
+          for (let i = words.length - 2; i >= 0; i--) for (let j = i + 2; j <= words.length; j++) if (ok[j] && width(i, j) <= max) { ok[i] = true; break; }
+          probe.remove();
+          return words.length < 2 || ok[0];
+        };
+        return [['h1', document.querySelector('header[data-case-head] h1')], ['next', document.querySelector('[data-next] .next__title')]]
+          .map(([k, el]) => ({ k, lines: linesOf(el), feasible: feasible(el) }));
+      });
+      // the one place a lone word is the better line: at phone width PFF's h1 can only avoid one by splitting her
+      // noun phrase "approval chain" ("Auditable approval / chain for …"); her lead word stands alone instead
+      const LEAD_OK = { pff: 'Auditable' };
+      for (const { k, lines, feasible } of res) {
+        const lone = lines.length > 1 ? lines.filter((l) => !/\s/.test(l)) : [];
+        const said = lines.map((l) => `"${l}"`).join(' / ');
+        if (!lone.length) ok(`${k} @${w}: ${said}`);
+        else if (!feasible) ok(`${k} @${w}: ${said} (no layout of two words a line fits ${w} px)`);
+        else if (k === 'h1' && w < 640 && lone.length === 1 && lone[0] === lines[0] && LEAD_OK[slug] === lines[0]) ok(`${k} @${w}: ${said} (her noun phrase kept whole)`);
+        else fail(`${k} @${w}: a one-word line in ${said}`);
+      }
       await ctx.close();
     }
     // ---- print: every tab panel ----

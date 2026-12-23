@@ -12,6 +12,8 @@
  *              scrolling: a gap between two wide blocks too short for that leaves it quiet instead of flashing it.
  *              The cover (its bottom against the viewport's top) and Next (its top against the viewport's bottom)
  *              take the same clearances;
+ *   at rest    and whenever the reader pauses (no scroll for REST ms) with its band clear, it comes back whatever the
+ *              clearance, so every stretch of text between her wide blocks gets it while it is being read;
  *   current    aria-current="location" on the last chapter whose top has passed 40 % of the viewport height.
  *
  * The list fades (opacity, --dur) and turns visibility:hidden after the fade (CSS: `.contents.is-on`). A jump from the
@@ -26,6 +28,8 @@ const AIR = 8;
 const RELEASE = 0.12;
 /** … and ahead of it, in the scroll direction (so a stretch it is shown for is never shorter than this) */
 const AHEAD = 0.3;
+/** a pause in scrolling this long (ms) counts as reading: the list may come back with only its band clear */
+const REST = 400;
 
 export function initContents(): void {
   const nav = document.querySelector<HTMLElement>('[data-contents]');
@@ -44,6 +48,8 @@ export function initContents(): void {
   let ahead = 0;
   let lastY = scrollY;
   let down = true; // the reader's last scroll direction (a fresh page reads downwards)
+  let resting = true; // no scroll for REST ms
+  let restTimer = 0;
   let current = -1;
 
   const render = (): void => {
@@ -59,7 +65,7 @@ export function initContents(): void {
     // come back only with clear space: RELEASE behind the band, AHEAD of it
     const [above, below] = down ? [release, ahead] : [ahead, release];
     const clear = (down ? nearDown : nearUp).size === 0 && coverBottom <= -above && nextTop >= vh + below;
-    nav.classList.toggle('is-on', stay && (on || clear));
+    nav.classList.toggle('is-on', stay && (on || clear || resting));
     let cur = -1;
     chapters.forEach((c, i) => { if (c && c.getBoundingClientRect().top <= vh * 0.4) cur = i; });
     if (cur !== current) {
@@ -106,7 +112,12 @@ export function initContents(): void {
     });
   }
 
-  addEventListener('scroll', update, { passive: true });
+  addEventListener('scroll', () => {
+    resting = false;
+    clearTimeout(restTimer);
+    restTimer = window.setTimeout(() => { resting = true; update(); }, REST);
+    update();
+  }, { passive: true });
   addEventListener('resize', rafThrottle(watch), { passive: true });
   mq.addEventListener('change', watch);
   watch();

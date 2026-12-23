@@ -39,7 +39,12 @@ describe('typesetting her words (lib/typeset.ts): presentation only', () => {
     expect(keepPhrases('> 13 PB of user data', statPhrases('> 13 PB of user data'))).toBe(
       '<span class="keep">&gt; 13 PB</span> <span class="keep">of user data</span>',
     );
-    expect(statPhrases('> 3 community-built alternatives')[0]).toBe('> 3');
+    expect(statPhrases('> 3 community-built alternatives')).toContain('> 3');
+    // her figure and its first words stay together: "> 3 community-built / alternatives", never "> 3" on its own line
+    expect(keepPhrases('> 3 community-built alternatives', statPhrases('> 3 community-built alternatives'))).toBe(
+      '<span class="keep">&gt; 3 <span class="nobr">community-built</span></span> alternatives',
+    );
+    expect(keepPhrases('44,000 users', statPhrases('44,000 users'))).toBe('<span class="keep">44,000</span> users');
     expect(statPhrases('~ 600 K')).toEqual(STAT_PHRASES);
   });
   test('Next titles (Next.astro): her card titles unchanged, their noun phrases bound', () => {

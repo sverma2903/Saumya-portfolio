@@ -50,6 +50,7 @@ const BLOCKS = [
   ['u-up', 'phone-walkthrough', '#overview .blk--run'],
   ['u-up', 'split-lede-lg', '#empathize .blk--split'],
   ['u-up', 'numeral-stats', '#empathize .blk--stats'],
+  ['orbit', 'illus-cards', '#overview .blk--cards'],
   ['orbit', 'concept', '#ideate .blk--concept'],
   ['orbit', 'numbered-cards', '#ideate .blk--cards.is-hang'],
   ['orbit', 'split', '#empathize .blk--split'],
