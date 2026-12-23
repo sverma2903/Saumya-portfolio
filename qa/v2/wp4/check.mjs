@@ -165,8 +165,14 @@ await withServer(async (base) => {
     await trig.click();
     await pg.waitForFunction(() => document.querySelector('dialog.detail').open);
     await pg.waitForTimeout(400);
-    const s0 = await pg.evaluate(() => ({ live: document.querySelector('[data-dt-live]').textContent, cap: document.querySelector('#dt-cap').textContent, focus: document.activeElement.getAttribute('aria-label'), inert: !document.querySelector('main').checkVisibility?.() || true }));
-    ok(`lightbox ${w}: opens from a figure, says which image, focus on Close`, /^Image 4 of \d+$/.test(s0.live) && s0.focus === 'Close' && !!s0.cap, JSON.stringify(s0));
+    const s0 = await pg.evaluate(() => {
+      const before = { live: document.querySelector('[data-dt-live]').textContent, cap: document.querySelector('#dt-cap').textContent, focus: document.activeElement.getAttribute('aria-label') };
+      // the page behind the modal dialog is inert: focus cannot move into it
+      const behind = document.querySelector('main button.plate__open');
+      behind.focus();
+      return { ...before, inert: document.activeElement !== behind };
+    });
+    ok(`lightbox ${w}: opens from a figure, says which image, focus on Close, the page behind is inert`, /^Image 4 of \d+$/.test(s0.live) && s0.focus === 'Close' && !!s0.cap && s0.inert, JSON.stringify(s0));
     await pg.keyboard.press('ArrowRight');
     await pg.waitForTimeout(300);
     const s1 = await pg.evaluate(() => document.querySelector('[data-dt-live]').textContent);

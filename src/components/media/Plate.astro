@@ -266,9 +266,10 @@ const rootAttrs = {
   .plate--ground .plate__view { background: var(--tint); }
   .plate__media { transition: opacity var(--dur) var(--ease); }
   /* media without pixels yet (a managed GIF/video before it mounts, or parked; a lazy still still decoding): its alt
-     stays in the a11y tree, the ground shows */
+     stays in the a11y tree, the ground shows. The page's LCP (a priority plate) is never held back: it paints as it
+     streams in */
   .plate__media:is(img, video):not([src]),
-  :is(.plate__view, .plate__dev)[data-state='loading'] > .plate__media { opacity: 0; }
+  .plate:not([data-priority]) :is(.plate__view, .plate__dev)[data-state='loading'] > .plate__media { opacity: 0; }
   :global(html:not(.js)) .plate__media[data-src] { display: none; }
   .plate__poster { z-index: 1; }
   /* a still frame appears with the same fade (from display: none, so no script has to time it) */
