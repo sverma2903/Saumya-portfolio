@@ -13,7 +13,8 @@
  *   focus-card-1440                 keyboard focus on the PFF card (the ring around the whole card)
  *   csbs-still-noimagedecoder-1440  the CSBS card with window.ImageDecoder deleted (its still frame needs WP4's
  *                                   gifuct-js fallback; until then the first frame shows)
- *   minis-390                       the two further projects on a phone
+ *   minis-{1280,390,360,320}        the two further projects: side by side with level titles (1280), beside their
+ *                                   thumbnails (390), under them on narrow phones (360, 320)
  *   reflow-320                      320 px wide, #work (no horizontal scroll)
  *
  * The preview-with-wp4-wip--*.webp files beside them were taken with this script from a throwaway build (never
@@ -50,6 +51,13 @@ async function settle(pg, y) {
   await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y);
   await pg.waitForTimeout(1800);
 }
+/** the minis, with the last card's meta line above them */
+async function minis(pg, w) {
+  const my = await pg.evaluate(() => Math.round(document.querySelector('.minis').getBoundingClientRect().top + scrollY - 200));
+  await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), my);
+  await pg.waitForTimeout(400);
+  await save(pg, `minis-${w}`);
+}
 const workTop = (pg) => pg.evaluate(() => Math.round(document.querySelector('#work').getBoundingClientRect().top + scrollY));
 
 async function save(pg, name, opts = {}) {
@@ -75,12 +83,7 @@ await withServer(async (base) => {
       await save(pg, `work-${w}-full`, { fullPage: true, clip: { x: 0, y, width: w, height: H - y } });
       await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y);
     }
-    if (w === 390) {
-      const my = await pg.evaluate(() => Math.round(document.querySelector('.minis').getBoundingClientRect().top + scrollY - 48));
-      await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), my);
-      await pg.waitForTimeout(400);
-      await save(pg, 'minis-390');
-    }
+    if (w === 390 || w === 1280) await minis(pg, w);
     if (w === 1440) {
       // hover the Cloudflare card (pointer on its media)
       const r = await pg.evaluate(() => { const b = document.querySelectorAll('article.card')[0].querySelector('.card__media').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
@@ -104,10 +107,11 @@ await withServer(async (base) => {
     await save(pg, 'csbs-still-noimagedecoder-1440');
     await ctx.close();
   }
-  {
-    const { ctx, pg } = await page(base, 320, 640);
+  for (const [w, h] of [[360, 780], [320, 640]]) {
+    const { ctx, pg } = await page(base, w, h);
     await settle(pg, await workTop(pg));
-    await save(pg, 'reflow-320');
+    if (w === 320) await save(pg, 'reflow-320');
+    await minis(pg, w);
     await ctx.close();
   }
 });
