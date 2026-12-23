@@ -44,7 +44,9 @@ const mini = entry.mini!;
   .mini__link { color: inherit; text-decoration-line: none; text-decoration-thickness: 1px; text-underline-offset: .18em; }
   .mini__link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
   .mini__link:hover { color: inherit; }
-  .mini:hover .mini__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  @media (hover: hover) {
+    .mini:hover .mini__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  }
   .mini__link:focus-visible { outline: none; }
   .mini__link:focus-visible::after { outline: 2px solid var(--rust-deep); outline-offset: 8px; }
 

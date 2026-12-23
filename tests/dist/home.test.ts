@@ -66,9 +66,9 @@ describe('home: her four cards', () => {
     expect(sel.map((e) => e.slug)).toEqual(selected.map((s) => s.slug));
     cs.forEach((c) => {
       expect(c.hasAttribute('data-hover-play')).toBe(true);
-      expect(c.parentNode.tagName).toBe('LI');
+      expect(c.parentNode?.tagName).toBe('LI');
     });
-    const ul = cs[0].parentNode.parentNode as HTMLElement;
+    const ul = cs[0].parentNode!.parentNode as HTMLElement;
     expect(ul.tagName).toBe('UL');
     expect(ul.hasAttribute('aria-label')).toBe(false);
   });
@@ -80,7 +80,7 @@ describe('home: her four cards', () => {
     expect(links[0].getAttribute('href')).toBe(`/${slug}`);
     expect(links[0].hasAttribute('data-v')).toBe(true);
     expect(text(links[0].innerHTML)).toBe(selected[i].title);
-    expect(links[0].parentNode.tagName).toBe('H3');
+    expect(links[0].parentNode?.tagName).toBe('H3');
     // nothing else in the card is interactive (the stretched link is the card's one target)
     expect(c.querySelectorAll('button, [tabindex]:not([tabindex="-1"])')).toHaveLength(0);
   });
@@ -174,7 +174,7 @@ describe('home: her two further projects', () => {
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe(`/${slug}`);
     expect(links[0].hasAttribute('data-v')).toBe(true);
-    expect(links[0].parentNode.tagName).toBe('H3');
+    expect(links[0].parentNode?.tagName).toBe('H3');
     const p = play.items.find((x) => x.href === `/${slug}`)!;
     expect(text(links[0].innerHTML)).toBe(p.title);
     const tags = li.querySelectorAll('[data-v]').map((v) => text(v.innerHTML)).slice(1);

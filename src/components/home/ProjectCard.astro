@@ -63,7 +63,10 @@ const logo = fileOf(card.logo);
   .card__link { color: inherit; text-decoration-line: none; text-decoration-thickness: 1px; text-underline-offset: .18em; }
   .card__link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 18px; }
   .card__link:hover { color: inherit; }
-  .card:hover .card__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  /* hover (a real pointer only: a tap must not leave the title underlined when she comes back) */
+  @media (hover: hover) {
+    .card:hover .card__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  }
   /* keyboard focus rings the whole card, not the words */
   .card__link:focus-visible { outline: none; }
   .card__link:focus-visible::after { outline: 2px solid var(--rust-deep); outline-offset: 8px; }
