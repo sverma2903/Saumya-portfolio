@@ -41,8 +41,8 @@ async function page(base, w, h, { init, reduced } = {}) {
 /** scroll through #work so every lazy plate mounts and posters decode, then park at `y` */
 async function settle(pg, y) {
   const H = await pg.evaluate(() => document.documentElement.scrollHeight);
-  for (let s = 0; s < H; s += 500) { await pg.evaluate((v) => scrollTo(0, v), s); await pg.waitForTimeout(90); }
-  await pg.evaluate((v) => scrollTo(0, v), y);
+  for (let s = 0; s < H; s += 500) { await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), s); await pg.waitForTimeout(90); }
+  await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y);
   await pg.waitForTimeout(1800);
 }
 const workTop = (pg) => pg.evaluate(() => Math.round(document.querySelector('#work').getBoundingClientRect().top + scrollY));
@@ -65,14 +65,14 @@ await withServer(async (base) => {
     await save(pg, `work-${w}`);
     if (w !== 1280) {
       const H = await pg.evaluate(() => document.documentElement.scrollHeight);
-      await pg.evaluate(() => scrollTo(0, 0));
+      await pg.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await pg.waitForTimeout(300);
       await save(pg, `work-${w}-full`, { fullPage: true, clip: { x: 0, y, width: w, height: H - y } });
-      await pg.evaluate((v) => scrollTo(0, v), y);
+      await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y);
     }
     if (w === 390) {
       const my = await pg.evaluate(() => Math.round(document.querySelector('.minis').getBoundingClientRect().top + scrollY - 48));
-      await pg.evaluate((v) => scrollTo(0, v), my);
+      await pg.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), my);
       await pg.waitForTimeout(400);
       await save(pg, 'minis-390');
     }

@@ -32,7 +32,7 @@ const further = caseEntries.filter((e) => e.group === 'further');
   )}
 </section>
 <style>
-  .work { padding-block: var(--s-4) var(--s-6); }
+  .work { padding-block: var(--s-4) var(--s-8); }
   .work__label { margin-block-end: var(--s-6); }
   .cards, .minis { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cards { gap: 88px 40px; }
@@ -43,5 +43,8 @@ const further = caseEntries.filter((e) => e.group === 'further');
     .cards, .minis { grid-template-columns: minmax(0, 1fr); }
     .cards { row-gap: var(--s-8); }
     .minis { margin-block-start: var(--s-9); }
+  }
+  @media (max-width: 639.98px) {
+    .work { padding-block-end: var(--s-6); }
   }
 </style>

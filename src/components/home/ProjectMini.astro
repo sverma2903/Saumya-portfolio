@@ -25,7 +25,7 @@ const mini = entry.mini!;
   <div class="mini__copy">
     <h3 class="mini__title"><a class="mini__link" href={entry.href} data-v set:html={keepCompounds(entry.title.text)} /></h3>
     <p class="mini__meta">{entry.tags.map((t, i) => (
-      <Fragment>{i > 0 && <span data-chrome aria-hidden="true"> · </span>}<span class:list={['mini__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span></Fragment>
+      <Fragment>{i > 0 && <span data-chrome aria-hidden="true">&nbsp;· </span>}<span class:list={['mini__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span></Fragment>
     ))}</p>
   </div>
 </article>
@@ -52,6 +52,7 @@ const mini = entry.mini!;
     margin-block-start: var(--s-2);
     font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.4; color: var(--ink-3);
   }
+  .mini__tag { display: inline-block; }
   .mini__tag.is-caps { letter-spacing: .05em; }
 
   @media (max-width: 639.98px) {
