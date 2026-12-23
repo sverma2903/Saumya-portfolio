@@ -261,7 +261,8 @@ export async function mountMonolith(stage: HTMLElement, opts: MountOptions): Pro
   faceGeo.setAttribute('instanceUv2', uvB);
   faceGeo.setAttribute('instanceMix', mixAttr);
 
-  const atlas: Texture = new CanvasTexture(await buildAtlas());
+  const atlasCanvas = await buildAtlas();
+  const atlas: Texture = new CanvasTexture(atlasCanvas);
   atlas.colorSpace = SRGBColorSpace;
   atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -667,6 +668,8 @@ varying vec2 vMapUv2; varying float vMix;`)
       kick();
     }
   }
+  // the atlas is on the GPU now: give back its 8 MB canvas (the texture is never uploaded again)
+  atlasCanvas.width = atlasCanvas.height = 1;
   if (!running) settled();
   return handle();
 

@@ -37,6 +37,17 @@ async function letterFamily(): Promise<string> {
   return family;
 }
 
+/** a rounded-rectangle path (arcTo, so browsers without CanvasRenderingContext2D.roundRect draw it too) */
+function roundedRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
 /** draws tile `tile` into the cell whose top-left corner is (ox, oy); the caller has translated and clipped to it */
 function drawCell(g: CanvasRenderingContext2D, tile: Tile, family: string, ox: number, oy: number): void {
   const S = CELL;
@@ -72,8 +83,7 @@ function drawCell(g: CanvasRenderingContext2D, tile: Tile, family: string, ox: n
   if (tile.o) {
     g.strokeStyle = LETTER_ON_LIGHT;
     g.lineWidth = 4.5;
-    g.beginPath();
-    g.roundRect(9, 9, S - 18, S - 18, 26);
+    roundedRect(g, 9, 9, S - 18, S - 18, 26);
     g.stroke();
   }
   if (tile.l) {
