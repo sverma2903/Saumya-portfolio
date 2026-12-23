@@ -3,7 +3,7 @@
  * Shelf · v2 WP5 (SPEC-V2 §5.3). Historical Fiction: her title and words, and her three book covers in a row at one
  * height (220 px; 140 px below 640 px), each at its native aspect, radius 6, nothing else drawn. When the column is
  * narrower than the row (a 320 px phone), the covers shrink together so the row exactly fills it (no sideways scroll).
- * Each opens in the lightbox: "Enlarge image, Historical Fiction (1 of 3)".
+ * Each opens in the lightbox: "Enlarge image, Historical Fiction (1 of 3)"; its focus ring is drawn round the cover.
  */
 import { about } from '../../content/site';
 import { alt } from '../../data/alt';
@@ -51,6 +51,10 @@ const sumA = r5(books.reduce((t, { a }) => t + a, 0));
   .book { flex: none; inline-size: calc(var(--_bh) * var(--a)); }
   .book :global(.book__plate) { inline-size: 100%; }
   .book :global(.plate__view) { border-radius: var(--r-xs); overflow: clip; }
+  /* the cover is the enlarge target's frame: its ring is drawn round the cover, on the page, never over her dark
+     cover art (where an inset ring would fall under 3:1) */
+  .book:has(:global(.plate__open:focus-visible)) { outline: 2px solid var(--rust-deep); outline-offset: 3px; border-radius: var(--r-xs); }
+  .book :global(.plate__open:focus-visible) { outline: none; }
   @media (max-width: 639.98px) {
     .books { --_h: 140px; --_g: var(--s-4); }
   }

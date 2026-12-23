@@ -13,7 +13,7 @@ import PinItem from './PinItem.astro';
 ---
 <div class="board wrap">
   <ul class="play" id="projects" role="list">
-    {play.items.map((it, i) => <PinItem item={it} n={i + 1} />)}
+    {play.items.map((it) => <PinItem item={it} />)}
   </ul>
 </div>
 <style>

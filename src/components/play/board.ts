@@ -3,7 +3,8 @@
  * tags, links, stages (`tone`) and media come from site.ts `play.items`, in her order.
  *
  *   row     her five items in two rows at ≥ 1024 px: row A (Conversense, ExpressLanes, Teachable) three across on 4:5
- *           stages, row B (Orbit, Educademy) two across on 3:2 stages. Below 1024 every stage is 4:5 (STAGE.a)
+ *           stages, row B (Orbit, Educademy) two across on 3:2 stages. Below 1024 every stage is 4:5 (STAGE.a),
+ *           except the fifth item, which spans both columns on a 3:2 stage at 640–1023 (PinBoard.astro)
  *   box     the item's stage aspect (w / h) on the wide board: STAGE[row]
  *   device  the phone videos: the device is sized BY HEIGHT (a share of the stage height) and centred on the stage
  *   scale   ExpressLanes only, the documented exception: her 3840 × 3984 JPG is contained in its 4:5 stage and scaled
@@ -26,7 +27,7 @@ export interface PlayConf {
   pad?: number;
 }
 
-/** The stage aspects: row A and every stage below 1024 px are 4:5; row B is 3:2 on the wide board. */
+/** The stage aspects: row A, and every stage below 1024 px but the fifth at 640–1023, are 4:5; row B is 3:2 on the wide board. */
 export const STAGE: Record<PlayRow, number> = { a: 4 / 5, b: 3 / 2 };
 
 export const PINS: Record<string, PlayConf> = {

@@ -126,6 +126,15 @@ describe('/about', () => {
       files.map((_, i) => `Enlarge image, Sketching (${i + 1} of 7)`),
     );
   });
+  test('Sketching below 768: the salon is no wider than where uEhkOC’s 240 px cap starts to hold its 2-up row', () => {
+    const { root } = load('about');
+    const files = about.loves.sketching.sketches.map(fileOf);
+    const a = files.map((f) => D[f][0] / D[f][1]);
+    const k = files.findIndex((f) => f.startsWith('uEhkOC'));
+    const pair = k - (k % 2); // its 2-up row (2 + 2 + 2 + 1)
+    const px = Number(styleOf(root.querySelector('#sketching .salon')!).match(/--_wmax:\s*calc\(([\d.]+)px \+ 1 \* var\(--_g\)\)/)?.[1]);
+    expect(px).toBeCloseTo((240 / a[k]) * (a[pair] + a[pair + 1]), 0);
+  });
   test('no v1 chrome: figure numbers, mounts, prints, bubbles, the compass or dimension labels', () => {
     const { root } = load('about');
     const main = root.querySelector('main')!;

@@ -1,7 +1,8 @@
 ---
 /**
  * PinItem · v2 WP5 (SPEC-V2 §5.4). One of her Play items: <li><article>, nothing pinned, rotated or taped.
- *   · the stage: her `tone`, radius --r, 4:5 (row A, and every item below 1024 px) or 3:2 (row B on the wide board);
+ *   · the stage: her `tone`, radius --r, 4:5 (row A, and every item below 1024 px but the fifth at 640–1023) or 3:2
+ *     (row B on the wide board; the fifth item, spanning both columns, at 640–1023);
  *     her media staged per board.ts: a phone video sized by height (Conversense `phone-video`, Teachable `bezel-dark`),
  *     ExpressLanes contained at 1.2× (the documented exception), Orbit's laptop over her backdrop (her `fit: 'cover'`),
  *     Educademy contained (its own canvas is her stage colour, so the stage reads as one surface)
@@ -26,10 +27,8 @@ import Icon from '../symbols/Icon.astro';
 import { BEZEL, deviceAspect, PINS } from './board';
 interface Props {
   item: { title: string; tag: string; href?: string; media: Media[]; tone: string };
-  /** 1-based position on the board (her order) */
-  n: number;
 }
-const { item, n } = Astro.props;
+const { item } = Astro.props;
 const first = item.media[0];
 const top = item.media[item.media.length - 1];
 const conf = PINS[fileOf(first)];
@@ -146,13 +145,11 @@ const tail = keepCompounds(cut > 0 ? item.title.slice(cut + 1) : item.title);
   }
   .play__vt-s::-webkit-details-marker { display: none; }
   .play__vt-s:hover { color: var(--ink); }
-  .play__vt-i { display: inline-flex; transition: rotate var(--dur) var(--ease); }
+  /* the chevron turns with the disclosure's state; it does not animate (§2.5: UI changes are colour or opacity only) */
+  .play__vt-i { display: inline-flex; }
   .play__vt[open] .play__vt-i { rotate: 90deg; }
   .play__vt-p { max-inline-size: 60ch; font-size: var(--fs-small); line-height: 1.55; color: var(--ink-2); }
 
-  @media (prefers-reduced-motion: reduce) {
-    .play__vt-i { transition: none; }
-  }
   @media (forced-colors: active) {
     .play__stage { outline: 1px solid CanvasText; }
   }

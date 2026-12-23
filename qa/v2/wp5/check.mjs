@@ -2,9 +2,11 @@
 /**
  * qa/v2/wp5/check.mjs · v2 WP5. A browser check of /about and /fun on the built dist/ (SPEC-V2 §5.3, §5.4, §9 WP5
  * acceptance 2), run until WP6's tools/passes.mjs covers these routes:
- *   · reflow: no horizontal scroll at 320, 390, 834, 1024, 1280 and 1440 px
+ *   · reflow: no horizontal scroll at 320, 390, 700, 834, 1024, 1280 and 1440 px
  *   · About: the portrait untransformed and unfiltered; the three covers at one height; the sketches at their native
- *     aspect, the first hang row filling the column, no row taller than the row above, `uEhkOC` within its 240 px cap
+ *     aspect, the first hang row filling the column, no row taller than the row above, `uEhkOC` within its 240 px cap;
+ *     below 768 the three 2-up rows each fill the salon (within 3 %); a cover's and a sketch's focus ring is drawn
+ *     round it (outside the media), never over her pixels
  *   · Play: stage aspects 4:5 (row A, and every stage below 1024) and 3:2 (row B at ≥ 1024; the fifth item at
  *     640–1023); ExpressLanes scaled 1.2×; Teachable paused, with no src, after the page settles
  *
@@ -18,7 +20,7 @@ const port = process.argv.find((a) => a.startsWith('--port='))?.split('=')[1];
 if (port) process.env.SHOOT_PORT = port;
 const { withServer, browser, closeBrowser } = await import(pathToFileURL(path.join(ROOT, 'tools/shoot.mjs')).href);
 
-const WIDTHS = [320, 390, 834, 1024, 1280, 1440];
+const WIDTHS = [320, 390, 700, 834, 1024, 1280, 1440];
 const fails = [];
 const ok = (cond, msg) => { if (!cond) fails.push(msg); };
 
@@ -73,6 +75,23 @@ await withServer(async (base) => {
         const fill = Math.max(...first.map((s) => s.left + s.w)) - r.salonL;
         // the first row fills the column unless uEhkOC's cap holds it back
         ok(fill >= r.salonW - 1 || ue.w >= 239.5, `/about @${w}: first hang row ${fill.toFixed(1)} of ${r.salonW.toFixed(1)} px`);
+        // below 768 the 2-up rows are justified: each fills the salon (no giant first row over a ragged staircase)
+        if (w < 768) rows.slice(0, 3).forEach((row, i) => {
+          const f = Math.max(...row.map((s) => s.left + s.w)) - r.salonL;
+          ok(f >= r.salonW * 0.97, `/about @${w}: hang row ${i + 1} fills ${f.toFixed(1)} of ${r.salonW.toFixed(1)} px`);
+        });
+        // the enlarge ring of a cover and of a sketch sits round the media, outside it (her dark covers and cloth)
+        for (const sel of ['#historical-fiction .book', '#sketching figure.sk']) {
+          await pg.focus(`${sel} button.plate__open`);
+          const fr = await pg.evaluate((q) => {
+            const btn = document.activeElement;
+            const host = btn.closest(q);
+            const bs = getComputedStyle(btn), hs = getComputedStyle(host);
+            return { fv: btn.matches(':focus-visible'), btn: bs.outlineStyle, host: hs.outlineStyle, w: hs.outlineWidth, off: hs.outlineOffset };
+          }, sel);
+          ok(fr.fv && fr.btn === 'none' && fr.host === 'solid' && fr.w === '2px' && fr.off === '3px', `/about @${w}: ${sel} focus ring not outside the media ${JSON.stringify(fr)}`);
+        }
+        await pg.evaluate(() => document.activeElement?.blur());
       }
 
       if (route === '/fun') {

@@ -8,7 +8,9 @@
  *   · no row is taller than the row above it: a row that would solve taller (the last 3, the lone 7th) is held at the
  *     height above and ends short, from the left edge, as a justified paragraph's last line does
  *   · H never lets `uEhkOC` (her lower-resolution scan, staging cap 240 px wide) grow past its cap
- *   · each opens in the lightbox: "Enlarge image, Sketching (i of 7)"
+ *   · < 768 the salon is never wider than the width at which that cap starts to hold its row (--_wmax): wider, the
+ *     capped row would end short and the rows under it with it; at or below it every 2-up row fills the width
+ *   · each opens in the lightbox: "Enlarge image, Sketching (i of 7)"; its focus ring is drawn round the sketch
  */
 import { about } from '../../content/site';
 import { alt } from '../../data/alt';
@@ -45,10 +47,20 @@ const fit = (ps: Piece[]): string => {
 const hang = (list: Piece[][]): string[] => list.map((_, i) => (i === 0 ? fit(list[0]) : `min(${list.slice(0, i + 1).map(fit).join(', ')})`));
 const rowH = hang(rows.map((r) => r.flat()));
 const grpH = hang(groups);
+/** < 768: the widest salon at which every capped 2-up row still fills it (the width where its cap starts to bind) */
+const binds = groups
+  .filter((g) => g.some((p) => p.cap))
+  .map((g) => {
+    const capH = Math.min(...g.filter((p) => p.cap).map((p) => r5(p.cap! / p.a)));
+    const sumA = r5(g.reduce((t, p) => t + p.a, 0));
+    return { px: Math.floor(capH * sumA * 100) / 100, gaps: g.length - 1 };
+  })
+  .sort((x, y) => x.px - y.px);
+const wmax = binds.length ? `--_wmax: calc(${binds[0].px}px + ${binds[0].gaps} * var(--_g))` : undefined;
 ---
 <Section id={id} title={s.title}>
   <p class="body" data-v set:html={s.text} />
-  <div class="salon" slot="media">
+  <div class="salon" slot="media" style={wmax}>
     {rows.map((row, ri) => (
       <div class="salon__row" style={`--_hw: ${rowH[ri]}`}>
         {row.map((g) => (
@@ -77,9 +89,12 @@ const grpH = hang(groups);
   .sk { flex: none; inline-size: calc(var(--_h) * var(--a)); }
   .sk :global(.sk__plate) { inline-size: 100%; }
   .sk :global(.plate__view) { border-radius: var(--r-xs); overflow: clip; }
+  /* the sketch is the enlarge target's frame: its ring is drawn round it, on the page, never over her dark cloth */
+  .sk:has(:global(.plate__open:focus-visible)) { outline: 2px solid var(--rust-deep); outline-offset: 3px; border-radius: var(--r-xs); }
+  .sk :global(.plate__open:focus-visible) { outline: none; }
 
   @media (max-width: 767.98px) {
-    .salon { --_g: var(--s-3); }
+    .salon { --_g: var(--s-3); max-inline-size: var(--_wmax, none); }
     .salon__row { display: contents; }
     .salon__grp { --_h: var(--_hn); display: flex; align-items: flex-start; gap: var(--_g); }
   }
