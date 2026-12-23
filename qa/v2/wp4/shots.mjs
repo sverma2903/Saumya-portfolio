@@ -48,11 +48,22 @@ const SHOTS = [
   ['lightbox-834', '/cloudflare', 834, 1112, '#ideate-5', 0, { act: 'open' }],
   ['lightbox-390', '/cloudflare', 390, 844, '#define-16', 0, { act: 'open', touch: true }],
   ['lightbox-video-390', '/pff', 390, 844, '[data-player-panel="1"]', 0, { act: 'open-in', touch: true }],
+  // review r2: the player's foot at 1024 (▶ in view), the player and the sticky phone while their GIFs stream, the
+  // lightbox on tablets (‹ › and the disc in the foot row), device files framed as on the page
+  ['pff-player-1024-reduced', '/pff', 1024, 768, '[data-renderer=player]', -60, { reduced: true }],
+  ['pff-player-loading-1440', '/pff', 1440, 900, '[data-renderer=player]', -120, { throttle: true }],
+  ['uup-walkthrough-loading-1440', '/u-up', 1440, 900, '[data-renderer=phone]', 400, { throttle: 5 }],
+  ['lightbox-1024', '/cloudflare', 1024, 768, '#define-16', 0, { act: 'open' }],
+  ['lightbox-video-834', '/pff', 834, 1112, '[data-player-panel="1"]', 0, { act: 'open-in' }],
+  ['lightbox-device-fun-1440', '/fun', 1440, 900, '.plate--phone-video', -200, { act: 'open' }],
+  ['lightbox-device-uup-1440', '/u-up', 1440, 900, '[data-renderer=phone]', 400, { act: 'open-stage' }],
 ];
+const only = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]?.split(',');
 
 await withServer(async (base) => {
   const b = await browser();
   for (const [name, route, w, h, sel, off, o] of SHOTS) {
+    if (only && !only.includes(name)) continue;
     const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: o.reduced ? 'reduce' : 'no-preference', hasTouch: !!o.touch, isMobile: !!o.touch });
     const pg = await ctx.newPage();
     await pg.goto(base + route, { waitUntil: 'networkidle' });
@@ -60,14 +71,18 @@ await withServer(async (base) => {
       // 20 Mbps: a 14 MB GIF shows its first frames long before its last byte
       const cdp = await ctx.newCDPSession(pg);
       await cdp.send('Network.enable');
-      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 20e6 / 8, uploadThroughput: 2e6 / 8 });
+      const mbps = typeof o.throttle === 'number' ? o.throttle : 20;
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: mbps * 1e6 / 8, uploadThroughput: 2e6 / 8 });
     }
     const y = await pg.evaluate(([s, d]) => Math.max(0, document.querySelector(s).getBoundingClientRect().top + scrollY + d), [sel, off]);
     for (let t = 0; t < y; t += 600) { await pg.evaluate((t) => scrollTo(0, t), t); await pg.waitForTimeout(50); }
     await pg.evaluate((y) => scrollTo(0, y), y);
     await pg.waitForTimeout(o.throttle ? 2500 : 3500);
     if (o.hover) { await pg.locator(o.hover).first().hover(); await pg.waitForTimeout(400); }
-    if (o.act?.startsWith('open')) {
+    if (o.act === 'open-stage') {
+      await pg.locator('[data-walk-stage] button.plate__open').click();
+      await pg.waitForTimeout(2500);
+    } else if (o.act?.startsWith('open')) {
       const scope = o.act === 'open-gif' ? `${sel} [data-plate][data-kind="gif"]` : sel;
       await pg.locator(`${scope} button.plate__open`).first().click();
       await pg.waitForTimeout(o.quick ? 200 : 2500);
