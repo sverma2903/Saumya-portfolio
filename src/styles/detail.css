@@ -26,16 +26,23 @@
 .detail .dt__canvas[data-zoomable][data-over-file] { cursor: zoom-in; }
 .detail .dt__canvas[data-zoomed] { cursor: grab; }
 .detail .dt__canvas[data-zoomed]:active { cursor: grabbing; }
-.detail .dt__item { position: absolute; inset-inline-start: 0; inset-block-start: 0; background: var(--tint); }
+/* her file is an object on the near-white ground: a white ground of its own (the page never shows through a
+   transparent file, which reads exactly as it does on the white page) and the plates' 1 px --hair edge, kept 1 px on
+   screen at every scale (detail.ts sets --_px = 1 / scale) */
+.detail .dt__item {
+  position: absolute; inset-inline-start: 0; inset-block-start: 0;
+  background: var(--tint);
+  outline: calc(1px * var(--_px, 1)) solid var(--hair);
+}
 .detail .dt__media {
   position: absolute; inset: 0; display: block; inline-size: 100%; block-size: 100%; max-inline-size: none;
   user-select: none; -webkit-user-drag: none;
 }
 .detail .dt__poster { z-index: 1; }
-/* her pixels fade in once decoded; the ground under an opaque file is the same tint as on the page */
+/* her pixels fade in once decoded; while they load, the ground is the same tint as on the page */
 .detail .dt__item img.dt__media { transition: opacity var(--dur) var(--ease); }
 .detail .dt__item[data-state='loading'] img.dt__media { opacity: 0; }
-.detail .dt__item:has(img.dt__media:not([hidden])):is([data-state='ready'], [data-state='playing']) { background: none; }
+.detail .dt__item:is([data-state='ready'], [data-state='playing'], [data-state='paused']) { background: var(--bg); }
 
 /* ---------- her caption (or the figure's context), under the file: the dialog's name ---------- */
 .detail .dt__cap {

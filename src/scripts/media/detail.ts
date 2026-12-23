@@ -193,6 +193,7 @@ function layout(item: Item, keepZoom = false): void {
 const zoomed = (): boolean => !!pz && pz.getScale() > fit * 1.01;
 
 function onZoom(): void {
+  if (pz) box.style.setProperty('--_px', String(1 / pz.getScale()));
   const z = zoomed();
   canvas.toggleAttribute('data-zoomed', z);
   dlg!.toggleAttribute('data-zoomed', z);
