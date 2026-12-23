@@ -15,6 +15,11 @@
  *                                   gifuct-js fallback; until then the first frame shows)
  *   minis-390                       the two further projects on a phone
  *   reflow-320                      320 px wide, #work (no horizontal scroll)
+ *
+ * The preview-with-wp4-wip--*.webp files beside them were taken with this script from a throwaway build (never
+ * committed) of this branch with WP4's work-in-progress media files laid over it (Plate, gif.ts, gifuct.ts …, as of
+ * this package's last day): they show what this branch's cards become once WP4 merges — Cloudflare's 'shot' fit, the
+ * hover-play, and the CSBS "Before" still decoded by gifuct-js without ImageDecoder.
  */
 import fs from 'node:fs';
 import path from 'node:path';
