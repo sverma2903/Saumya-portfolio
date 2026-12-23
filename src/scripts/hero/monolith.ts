@@ -76,6 +76,8 @@ const VIEW = {
   desk: { sx: 0.45, sy: 0.53, fov: 17.5, camZ: 37, fade: 11 },
   stacked: { sx: 0.46, sy: 0.52, fov: 15.8, camZ: 33, fade: 8 },
 };
+/** the desktop stage's proportion at 1440 × 900 (560 × 748), for which the desktop fov is set */
+const DESK_ASPECT = 560 / 748;
 
 /* ---------- timeline (§3.4) ---------- */
 const INTRO_MS = 3200;
@@ -307,17 +309,22 @@ varying vec2 vMapUv2; varying float vMix;`)
       renderer.setSize(w, h, false);
       size.w = w; size.h = h;
     }
-    const v = stacked.matches ? VIEW.stacked : VIEW.desk;
+    const desk = !stacked.matches;
+    const v = desk ? VIEW.desk : VIEW.stacked;
     floorMat.uniforms.uFadeLen.value = v.fade;
     camera.aspect = w / h;
     camera.position.set(0, CAM_Y + pose.camY, v.camZ);
     camera.rotation.set(0, 0, 0);
     camera.updateMatrixWorld();
     const near = camera.near;
-    const halfV = Math.tan(MathUtils.degToRad(v.fov) / 2) * near;
+    // a desktop stage narrower than the 1440 one's proportion (tall screens, 961–1200 px) keeps the slab at the size
+    // its width allows, and moves it a little right on the narrowest, so it always keeps clear of her headline
+    const fit = desk ? Math.min(1, camera.aspect / DESK_ASPECT) : 1;
+    const sx = desk ? v.sx + 0.05 * clamp01((448 - w) / 64) : v.sx;
+    const halfV = (Math.tan(MathUtils.degToRad(v.fov) / 2) * near) / fit;
     const halfH = halfV * camera.aspect;
     const t = _v.copy(TARGET).sub(camera.position);
-    const left = (t.x / -t.z) * near - v.sx * 2 * halfH;
+    const left = (t.x / -t.z) * near - sx * 2 * halfH;
     const top = (t.y / -t.z) * near + v.sy * 2 * halfV;
     camera.projectionMatrix.makePerspective(left, left + 2 * halfH, top, top - 2 * halfV, near, camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
