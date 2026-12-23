@@ -5,19 +5,23 @@
  * her fit for a selected case, her Play thumbnail for a further one). Next = nextCase (her order, cycling); title, line
  * and media come from data/cases.ts.
  *
- * The title's link is stretched over the whole block (one link, named by her title); the media is decorative here
+ * The title's link is stretched over the block's content box (one link, named by her title; never into the page's
+ * gutters), and its focus ring is drawn 8 px round that box; the media is decorative here
  * (aria-hidden, alt=""): it repeats the next page's cover. A GIF shows its still and plays only while the block is
  * hovered or holds focus ([data-hover-play], WP4), never under reduced motion or Save-Data.
- * Desktop: text 5/12 beside media 7/12, vertically centred. Below 768: text, then media. Hook: [data-next].
+ * Desktop (≥ 961): text 5/12 beside media 7/12, vertically centred, on the wide track. At 960 and below: text, then
+ * media, on the measure — the reading axis every chapter above it keeps there. Hook: [data-next].
  */
 import { caseEntry, nextCase } from '../../data/cases';
 import { ui } from '../../data/ui';
-import { keepCompounds } from '../../lib/typeset';
+import { keepPhrases } from '../../lib/typeset';
+import { NEXT_PHRASES } from '../../lib/blocks-ctx';
 import type { CaseSlug } from '../../lib/verbatim';
 import Plate from '../media/Plate.astro';
 interface Props { slug: CaseSlug }
 const { slug } = Astro.props;
 const next = caseEntry(nextCase(slug));
+
 // her card: the cover on her tone, with her fit ('shot' · 'cover' · 'contain'); her Play thumbnail: its own layers
 const media = next.card
   ? { layers: [next.card.cover], tone: next.card.tone, fit: next.card.fit }
@@ -28,7 +32,7 @@ const media = next.card
 <section class="next wide-col" data-next data-hover-play aria-labelledby="next-h">
   <div class="next__text">
     <p class="next__eyebrow">{ui.case.next}</p>
-    <h2 class="h2 next__title" id="next-h"><a class="next__link" href={next.href} data-v set:html={keepCompounds(next.title.text)} /></h2>
+    <h2 class="h2 next__title" id="next-h"><a class="next__link" href={next.href} data-v set:html={keepPhrases(next.title.text, NEXT_PHRASES)} /></h2>
     <p class="next__line body" data-v>{next.line.text}</p>
   </div>
   {media && (
@@ -48,17 +52,25 @@ const media = next.card
   .next__eyebrow { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); }
   .next__title { max-inline-size: 16em; }
   .next__title :global(.nobr) { white-space: nowrap; }
+  .next__title :global(.keep) { display: inline-block; }
   .next__link { color: var(--ink); text-decoration: none; }
-  /* one link: her title, stretched over the whole block */
-  .next__link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
-  .next:hover .next__link { color: var(--ink); text-decoration: underline 1px; text-underline-offset: .18em; text-decoration-color: rgb(18 18 18 / .35); }
+  /* one link: her title, stretched over the block's content (the section's padding is the page gutter) */
+  .next__link::after { content: ''; position: absolute; inset: 0 var(--gutter); z-index: 1; }
+  .next__link:hover { color: var(--ink); text-decoration: underline 1px; text-underline-offset: .18em; text-decoration-color: rgb(18 18 18 / .35); }
   .next__link:focus-visible { outline: none; }
-  .next:has(.next__link:focus-visible) { outline: 2px solid var(--rust-deep); outline-offset: 8px; border-radius: 18px; }
+  /* the keyboard ring: 8 px round the text and media, inside the gutters (so it stays on screen on phones) */
+  .next:has(.next__link:focus-visible)::before {
+    content: ''; position: absolute; inset: -8px calc(var(--gutter) - 8px); pointer-events: none;
+    border-radius: calc(var(--r) + 8px); outline: 2px solid var(--rust-deep);
+  }
   .next__line { max-inline-size: 34em; }
   .next__media { min-inline-size: 0; border-radius: var(--r); overflow: hidden; }
   .next__media :global(.next__plate) { inline-size: 100%; }
-  @media (min-width: 768px) {
+  @media (min-width: 961px) {
     .next { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
   }
-  @media (forced-colors: active) { .next:has(.next__link:focus-visible) { outline-color: Highlight; } }
+  @media (max-width: 960px) {
+    .next { max-inline-size: calc(var(--measure) + 2 * var(--gutter)); }
+  }
+  @media (forced-colors: active) { .next:has(.next__link:focus-visible)::before { outline-color: Highlight; } }
 </style>

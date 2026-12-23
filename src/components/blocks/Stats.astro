@@ -3,17 +3,18 @@
  * Stats · v2 (SPEC-V2 §6 `stats`; WP3). Her numbers, inside the measure (never wider than her prose): a 3-column grid
  * whose items are subgrids of two rows, so her labels share one top line across the row whatever her values wrap to.
  *   numeral rows  every value a short figure ("~60%", "~ 600 K", "> 80%") → serif --fs-stat-xl, unbroken
- *   phrase rows   any value with words (Cloudflare, PFF) → serif --fs-stat, balanced, her compounds unbroken; the
+ *   phrase rows   any value with words (Cloudflare, PFF) → serif --fs-stat, balanced; her figure with its sign and
+ *                 unit, her compounds and her noun phrases unbroken ("> 13 PB / of user data"); the
  *                 columns share the measure by content (auto), so no figure is stranded on a line of its own
  * Values hang from one top line; labels share the next. A value is her whole string, never split into number and unit. Her label sits --s-3 under it (15 px ink-3, her <br>
  * honoured). Below 640: one column, 24 px apart. No lines, dimension marks or superscripts. The legacy anchors that
  * name this block sit inside it.
  */
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, isNumeralRow, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, isNumeralRow, statPhrases, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { decodeEntities } from '../../lib/text';
-import { keepCompounds } from '../../lib/typeset';
+import { keepPhrases } from '../../lib/typeset';
 import LegacyAnchors from '../case/LegacyAnchors.astro';
 interface Props { block: Extract<Block, { t: 'stats' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
@@ -24,7 +25,7 @@ const numerals = isNumeralRow(block.items.map((it) => it.v));
   <ul class:list={['stats', numerals ? 'stats--num' : 'stats--phrase']} role="list">
     {block.items.map((it) => (
       <li class="stat">
-        <p class="stat__v" data-v set:html={keepCompounds(decodeEntities(it.v))} />
+        <p class="stat__v" data-v set:html={keepPhrases(decodeEntities(it.v), statPhrases(decodeEntities(it.v)))} />
         <p class="stat__l" data-v set:html={rich(it.html)} />
       </li>
     ))}
@@ -46,7 +47,7 @@ const numerals = isNumeralRow(block.items.map((it) => it.v));
     font-family: var(--serif); font-weight: var(--w-serif); color: var(--ink);
     font-size: var(--fs-stat); line-height: 1.12; letter-spacing: -.012em; text-wrap: balance;
   }
-  .stat__v :global(.nobr) { white-space: nowrap; }
+  .stat__v :global(:is(.nobr, .keep)) { white-space: nowrap; }
   .stats--num .stat__v { font-size: var(--fs-stat-xl); line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
   .stat__l { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-3); }
   @media (max-width: 639.98px) {

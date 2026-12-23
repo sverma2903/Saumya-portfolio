@@ -4,7 +4,8 @@
  *   her title (h{hl}, Inter 600) on the reading axis (the measure);
  *   her images in one justified row — every image the same height (about 360 px: the row is never taller, and is
  *   centred when that makes it narrower than the track) — each with her caption under it (15 px ink-2); on phones a
- *   horizontal pan (each image 260 px tall) that runs into the gutters with soft edges;
+ *   horizontal pan (each image 260 px tall, or narrower where that would not fit the pan whole) that runs into the
+ *   gutters with soft edges;
  *   her "Concept Analysis" label (labels.conceptAnalysis, as typed) and her ± lines, without markers (her bold + / −
  *   carry them), back on the reading axis.
  * Each image is enlargeable, named by her caption. Concepts 4–5's repeated captions render verbatim.
@@ -59,24 +60,31 @@ const analysis = block.analysis && block.analysis.length > 0 ? block.analysis : 
     display: grid; grid-template-columns: var(--_tracks); column-gap: var(--s-4); align-items: start;
     inline-size: 100%; max-inline-size: calc(var(--_sum) * var(--_h) + (var(--_n) - 1) * var(--s-4));
   }
-  .concept__item { display: grid; align-content: start; gap: var(--s-3); min-inline-size: 0; }
+  .concept__item { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-3); min-inline-size: 0; }
   .concept__cap { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
   .concept__analysis { margin-block-start: var(--s-6); display: grid; gap: var(--s-3); }
   .concept__alabel { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); }
   .concept__lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); color: var(--ink-2); }
 
-  /* phones: a horizontal pan into the gutters, each image 260 px tall, soft at both edges */
+  /* phones: a horizontal pan into the gutters, soft at both edges. Each image is 260 px tall unless that would make it
+     wider than the pan's clear window (the row less its two 24 px fades, less a 32 px peek of the next image): then it
+     takes that width and her aspect sets its height, so every image and its caption can rest whole in view at its
+     snap point, with the next one showing at the edge. The row's inset is never narrower than the fade. */
   @media (max-width: 639.98px) {
     .concept__row {
       --_h: 260px;
+      --_in: max(var(--gutter), var(--s-5));
       display: flex; gap: var(--s-3); max-inline-size: none; inline-size: auto;
-      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter);
+      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--_in); scroll-padding-inline: var(--_in);
       overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
       -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
       mask-image: linear-gradient(to right, transparent, #000 var(--s-5), #000 calc(100% - var(--s-5)), transparent);
     }
     .concept__row::-webkit-scrollbar { display: none; }
-    .concept__item { flex: 0 0 max(200px, calc(var(--_h) * var(--_a))); scroll-snap-align: start; }
+    .concept__item {
+      flex: 0 0 min(max(200px, calc(var(--_h) * var(--_a))), calc(100% - var(--s-6)));
+      scroll-snap-align: start;
+    }
     .concept__item > :global(.concept__plate) { inline-size: calc(var(--_h) * var(--_a)); max-inline-size: 100%; }
   }
 </style>

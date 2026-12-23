@@ -6,7 +6,8 @@
  *
  * The chapter is a content grid, so every track shares one centre line (§5.2): prose, stats, notes and CTAs sit in the
  * measure (700), media and cards in the figure column (880, `is-figure`), and whatever resolveWide() promotes on the
- * wide track (1120, `is-wide`). A block may also name the grid's lines itself (the hanging numerals of a one-column
+ * wide track (1120, `is-wide`). At 960 and below the three tracks are one (the side tracks would be a few px each), so
+ * every block shares the reading axis. A block may also name the grid's lines itself (the hanging numerals of a one-column
  * numbered list run from figure-start to measure-end).
  *
  * Rhythm (§6), sibling-based: grid items never collapse their margins, so the space between two blocks is only ever
@@ -58,6 +59,17 @@ const hidden = labelRepeatsHeading(section);
   .chapter > :global(.is-figure) { grid-column: figure; }
   .chapter > :global(.is-wide) { grid-column: wide; }
   .chapter > :global(.legacy-anchor) { grid-column: auto; }
+  /* tablets (≤ 960): the side tracks would shrink to a few px each and leave three text edges within 25 px of one
+     another, which reads as a mistake, not a step. They collapse instead, so prose, labels, cards, captions, the
+     timeline and the tab list all start on the one reading axis (strips keep their own pan) */
+  @media (max-width: 960px) {
+    .chapter {
+      grid-template-columns:
+        [full-start] minmax(var(--gutter), 1fr)
+        [wide-start figure-start measure-start] min(var(--measure), 100% - 2 * var(--gutter)) [measure-end figure-end wide-end]
+        minmax(var(--gutter), 1fr) [full-end];
+    }
+  }
 
   /* ---- rhythm (§6). Later rules win ties, so the order below is the precedence: the larger space wins where two
      rules meet (a heading after a figure keeps its 96, a lede-lg after a figure its 64) ---- */
@@ -89,6 +101,9 @@ const hidden = labelRepeatsHeading(section);
   /* the chapter label → its first block; a label hidden because her first heading repeats it takes no space */
   .chapter > :global(.chapter__label) { margin-block-start: 0; }
   .chapter > :global(.chapter__label + :not(.blk--h)) { margin-block-start: var(--s-5); }
+  /* …except a feature that opens the chapter: its own eyebrow ("[WORKFLOW 1]", "01") must not stack onto her label as
+     one compound label, so it takes a heading's distance */
+  .chapter > :global(.chapter__label + :is(.blk--feature, .blk--run)) { margin-block-start: var(--s-8); }
   .chapter > :global(.chapter__label.vh + *) { margin-block-start: 0; }
 
   /* ---- off-screen chapters skip rendering, behind their measured height (keys: ≥ 1280 · 961–1279 · 640–960 · < 640) ---- */
@@ -109,6 +124,7 @@ const hidden = labelRepeatsHeading(section);
     .chapter > :global(.blk--h + *) { margin-block-start: var(--s-4); }
     .chapter > :global(.blk--h + :is(.is-figure, .is-wide, .blk--stats)) { margin-block-start: var(--s-5); }
     .chapter > :global(.blk--feature + .blk--feature) { margin-block-start: var(--s-8); }
+    .chapter > :global(.chapter__label + :is(.blk--feature, .blk--run)) { margin-block-start: var(--s-7); }
     .chapter > :global(.chapter__label.vh + *) { margin-block-start: 0; }
   }
 </style>

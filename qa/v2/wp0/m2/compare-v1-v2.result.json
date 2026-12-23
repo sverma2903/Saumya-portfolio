@@ -1,6 +1,6 @@
 {
   "v1": "/home/user/v2-wt/v1-ref/dist",
-  "v2": "/home/user/v2-wt/wp3/dist",
+  "v2": "/home/user/Saumya-portfolio/dist",
   "pages": {
     "404": {
       "text": {
@@ -626,8 +626,16 @@
       },
       "media": {
         "checked": 44,
-        "samePage": 44,
-        "moved": [],
+        "samePage": 43,
+        "moved": [
+          {
+            "file": "hc5LSNViBiB98sAACx272BNZYw.gif",
+            "to": [
+              "index",
+              "csbs"
+            ]
+          }
+        ],
         "missing": []
       },
       "links": {
@@ -695,8 +703,16 @@
       },
       "media": {
         "checked": 29,
-        "samePage": 29,
-        "moved": [],
+        "samePage": 28,
+        "moved": [
+          {
+            "file": "y8vKVnSvce5bLvmSJjZXBbMPNWU.png",
+            "to": [
+              "index",
+              "u-up"
+            ]
+          }
+        ],
         "missing": []
       },
       "links": {
@@ -771,8 +787,25 @@
       },
       "media": {
         "checked": 27,
-        "samePage": 27,
-        "moved": [],
+        "samePage": 25,
+        "moved": [
+          {
+            "file": "IJYwPa4qI0oYO2wGbVxyxwzlZOM.png",
+            "to": [
+              "index",
+              "fun",
+              "orbit"
+            ]
+          },
+          {
+            "file": "T8tenCXKluVSCNxnIJ2yBvycmw.jpg",
+            "to": [
+              "index",
+              "fun",
+              "orbit"
+            ]
+          }
+        ],
         "missing": []
       },
       "links": {
@@ -953,7 +986,7 @@
     "text": 1019,
     "media": 254,
     "links": 54,
-    "moved": 99,
+    "moved": 103,
     "missing": 0
   },
   "missing": []

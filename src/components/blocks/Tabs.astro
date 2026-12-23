@@ -4,7 +4,7 @@
  * (scripts/case/tabs.ts, loaded once by scripts/case/index.ts, keeps the WAI-ARIA tabs pattern). Inter 500 15: the
  * active tab ink with a 1.5 px ink underline under its label only, on a 1 px --hair track as wide as the list; the
  * others ink-2. The tablist is named by her nearest heading; each panel's image is enlargeable, named by its tab.
- * Without JS: every panel stacked under her label.
+ * Without JS, and in print: every panel stacked under her label (print hides the tablist: [data-js-only]).
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
@@ -42,4 +42,10 @@ const pid = (i: number) => `${ctx.id}-panel${i}`;
   .tabs__label { font-size: var(--fs-small); font-weight: var(--w-ui); color: var(--ink-2); margin-block-end: var(--s-3); }
   :global(html.js) .tabs__label { display: none; }
   :global(html.js) .tabs:not(.is-ready) .tabs__panel ~ .tabs__panel { display: none; }
+  /* print: all three of her panels, each under her label, whichever tab is selected on screen */
+  @media print {
+    .tabs__panel[hidden], :global(html.js) .tabs:not(.is-ready) .tabs__panel ~ .tabs__panel { display: block !important; }
+    :global(html.js) .tabs__label { display: block !important; }
+    .tabs__panel { break-inside: avoid; }
+  }
 </style>

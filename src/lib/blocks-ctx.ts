@@ -164,6 +164,21 @@ export function blkAttrs(t: Block['t'] | 'run', ctx: BlockCtx, extra?: string | 
 }
 
 /** A stat value that is a figure: optional ~ / > / ≈, digits, an optional unit ("~60%", "~ 600 K", "&gt; 80%"). */
+/**
+ * Presentation only: noun phrases of hers that a line should not split (lib/typeset.ts keepPhrases: exact substrings,
+ * her text content unchanged; a phrase no longer in her words is simply ignored). Her stat values ("> 13 PB / of user
+ * data", never "… of / user data") and the next case's card title in Next ("Simplifying E-learning / for COVID-era").
+ */
+export const STAT_PHRASES: readonly string[] = ['of user data', 'AI adoption'];
+/** a phrase value's leading figure with its sign and unit ("> 13 PB", "> 3", "44,000"): never split from itself */
+const FIGURE_LEAD = /^[>~≈]?\s?[\d.,]+\s?(?:%|K|M|PB)?(?=\s)/;
+/** the phrases kept whole in one stat value (decoded): its leading figure, then STAT_PHRASES */
+export const statPhrases = (v: string): readonly string[] => {
+  const m = FIGURE_LEAD.exec(v);
+  return m ? [m[0], ...STAT_PHRASES] : STAT_PHRASES;
+};
+export const NEXT_PHRASES: readonly string[] = ['Simplifying E-learning', 'Faculty Workload', 'Emergency Spending', 'Resource Center'];
+
 export const NUMERAL = /^[>~≈]?\s?[\d.,]+\s?(%|K|M|PB)?$/;
 /** A stats row of numerals only gets the large figures; any phrase in the row sets the whole row as phrases (§6). */
 export const isNumeralRow = (values: string[]): boolean => values.every((v) => NUMERAL.test(decodeEntities(v).trim()));

@@ -7,6 +7,7 @@ import { cases } from '@/content/site';
 import { caseEntries } from '@/data/cases';
 import { keepCompounds, keepItems, keepPhrases } from '@/lib/typeset';
 import { decodeEntities } from '@/lib/text';
+import { NEXT_PHRASES, STAT_PHRASES, statPhrases } from '@/lib/blocks-ctx';
 
 describe('typesetting her words (lib/typeset.ts): presentation only', () => {
   // what a reader, find-in-page and the verbatim guard see: the text content, tags removed, entities decoded
@@ -30,7 +31,26 @@ describe('typesetting her words (lib/typeset.ts): presentation only', () => {
     const values = cases.flatMap((c) => c.sections.flatMap((s) => s.blocks.flatMap((b) => (b.t === 'stats' ? b.items.map((i) => decodeEntities(i.v)) : []))));
     expect(values.length).toBeGreaterThan(20);
     for (const v of values) expect(textOf(keepCompounds(v))).toBe(v);
+    for (const v of values) expect(textOf(keepPhrases(v, statPhrases(v)))).toBe(v);
+    for (const ph of STAT_PHRASES) expect(values.some((v) => v.includes(ph))).toBe(true);
     expect(keepCompounds('> 3 community-built alternatives')).toBe('&gt; 3 <span class="nobr">community-built</span> alternatives');
+    // her figure and her noun phrase each stay whole: "> 13 PB / of user data", never "> 13 PB of / user data"
+    expect(values).toContain('> 13 PB of user data');
+    expect(keepPhrases('> 13 PB of user data', statPhrases('> 13 PB of user data'))).toBe(
+      '<span class="keep">&gt; 13 PB</span> <span class="keep">of user data</span>',
+    );
+    expect(statPhrases('> 3 community-built alternatives')[0]).toBe('> 3');
+    expect(statPhrases('~ 600 K')).toEqual(STAT_PHRASES);
+  });
+  test('Next titles (Next.astro): her card titles unchanged, their noun phrases bound', () => {
+    const cardTitles = caseEntries.map((e) => e.title.text);
+    for (const t of cardTitles) expect(textOf(keepPhrases(t, NEXT_PHRASES))).toBe(t);
+    // every phrase still names words of hers (a stale entry would silently stop working)
+    for (const ph of NEXT_PHRASES) expect(cardTitles.some((t) => t.includes(ph))).toBe(true);
+    expect(cardTitles).toContain('Simplifying E-learning for COVID-era');
+    expect(keepPhrases('Simplifying E-learning for COVID-era', NEXT_PHRASES)).toBe(
+      '<span class="keep">Simplifying <span class="nobr">E-learning</span></span> for <span class="nobr">COVID-era</span>',
+    );
   });
   test('keepPhrases never changes a character, binds each listed phrase, and ignores a phrase that is not there', () => {
     for (const t of titles) expect(textOf(keepPhrases(t, ['Object Storage', 'approval chain', 'nowhere']))).toBe(t);

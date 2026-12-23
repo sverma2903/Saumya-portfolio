@@ -7,7 +7,15 @@
  *   contents   hidden at 1279 (display: none); at 1440 hidden at the top of the page, shown once the cover has
  *              scrolled past, never drawn over a wide block (checked at every 240 px of the whole page, after the
  *              fade), aria-current="location" on the last chapter whose top has passed 40 % of the viewport, and
- *              hidden again once Next enters
+ *              hidden again once Next enters; and steady: scanning the page in 75 px steps, no stretch it is shown for is
+ *              shorter than a quarter of the viewport (no flash on and off between two wide blocks)
+ *   axis       at 834, every text-bearing block (labels, prose, headings, cards, captions, the timeline, the tab list,
+ *              stats, insight text, Next) starts on the measure's left edge (± 1 px)
+ *   insights   at 1440, each insight row spans the wide track: her text from its left edge, her evidence to its right
+ *   concept    at 320 and 390, every concept image fits the pan's clear window (row width − 2 × 24 px fade) and rests
+ *              wholly inside it at its snap point
+ *   next       at 390, the Next block's keyboard ring lies on screen
+ *   print      with print media, every tab panel and its label is shown (her three Educademy personas)
  *
  *   node qa/v2/wp3/check.mjs [--port=N] [slug …]      (needs a build: npm run build)
  * Exits 1 on any failure. Uses tools/shoot.mjs's static server and Chromium.
@@ -126,6 +134,139 @@ await withServer(async (base) => {
       if (!late) ok('contents: never shown once Next has entered'); else fail(`contents shown with Next in view ${late}×`);
       if (!overlaps) ok('contents: never over a wide block');
       if (!wrongCur) ok('contents: aria-current follows the scroll');
+      // steady: a fine in-page scan (two frames per step, so both observers have reported)
+      const runs = await p.evaluate(async () => {
+        const nav = document.querySelector('nav.contents');
+        const out = [];
+        let start = null;
+        const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))));
+        const H = document.documentElement.scrollHeight;
+        for (let y = 0; y <= H - innerHeight; y += 75) {
+          scrollTo({ top: y, behavior: 'instant' });
+          await settle();
+          const on = nav.classList.contains('is-on');
+          if (on && start == null) start = y;
+          if (!on && start != null) { out.push([start, y - start]); start = null; }
+        }
+        if (start != null) out.push([start, H - innerHeight - start + 75]);
+        return out;
+      });
+      const short = runs.filter(([, len]) => len < 900 / 4);
+      if (short.length) fail(`contents flashes on for under a quarter viewport at y=${short.map(([y, l]) => `${y} (${l} px)`).join(', ')}`);
+      else ok(`contents: steady (${runs.length} stretch(es), shortest ${Math.min(...runs.map(([, l]) => l))} px)`);
+      await ctx.close();
+    }
+    // ---- one reading axis at 834 ----
+    {
+      const ctx = await b.newContext({ viewport: { width: 834, height: 1112 } });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.evaluate(() => document.fonts.ready);
+      await p.addStyleTag({ content: '.chapter { content-visibility: visible !important; }' });
+      await p.waitForTimeout(300);
+      const off = await p.evaluate(() => {
+        const axis = document.querySelector('.case-head__text').getBoundingClientRect().left + parseFloat(getComputedStyle(document.querySelector('.case-head__text')).paddingLeft);
+        const sels = ['.chapter__label:not(.vh)', '.chapter > .blk--p', '.chapter > .blk--h', '.cards', '.fig__cap', '.timeline', '.tabs__list', '.chapter > .blk--stats', '.insight__text', '.next__text'];
+        const bad = [];
+        for (const sel of sels) for (const el of document.querySelectorAll(sel)) {
+          // two-column blocks (a split's second side) and a capped figure's caption (under its centred plate) have
+          // their own edges by design
+          if (el.closest('.blk--split, .blk--nested, .fig--capped')) continue;
+          const x = el.getBoundingClientRect().left;
+          if (el.getBoundingClientRect().width && Math.abs(x - axis) > 1) bad.push(`${sel} ${el.closest('[id]')?.id ?? ''} x=${x.toFixed(1)}`);
+        }
+        return { axis, bad };
+      });
+      if (off.bad.length) fail(`834: off the reading axis (x=${off.axis.toFixed(1)}): ${off.bad.slice(0, 4).join('; ')}${off.bad.length > 4 ? ` … +${off.bad.length - 4}` : ''}`);
+      else ok(`834: every text block starts on the reading axis (x=${off.axis.toFixed(1)})`);
+      await ctx.close();
+    }
+    // ---- insights rows span the wide track at 1440 ----
+    {
+      const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.addStyleTag({ content: '.chapter { content-visibility: visible !important; }' });
+      await p.waitForTimeout(200);
+      const rows = await p.evaluate(() => [...document.querySelectorAll('.insight--img')].map((li) => {
+        const blk = li.closest('.blk').getBoundingClientRect();
+        const t = li.querySelector('.insight__text').getBoundingClientRect();
+        const f = li.querySelector('.insight__fig [data-plate]').getBoundingClientRect();
+        return { l: t.left - blk.left, r: blk.right - f.right };
+      }));
+      if (rows.length) {
+        const bad = rows.filter((r) => Math.abs(r.l) > 1 || Math.abs(r.r) > 1);
+        if (bad.length) fail(`insights: ${bad.length} row(s) short of the wide track (${bad.map((r) => `left ${r.l.toFixed(0)}, right ${r.r.toFixed(0)}`).join('; ')})`);
+        else ok(`insights: ${rows.length} rows span the wide track`);
+      }
+      await ctx.close();
+    }
+    // ---- concept pans on phones ----
+    for (const w of [320, 390]) {
+      const ctx = await b.newContext({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.addStyleTag({ content: '.chapter { content-visibility: visible !important; }' });
+      await p.waitForTimeout(200);
+      const res = await p.evaluate(async () => {
+        const FADE = 24;
+        const bad = [];
+        let n = 0;
+        for (const [ri, row] of [...document.querySelectorAll('.concept__row')].entries()) {
+          const items = [...row.querySelectorAll('.concept__item')];
+          for (const [i, it] of items.entries()) {
+            n++;
+            if (it.getBoundingClientRect().width > row.clientWidth - 2 * FADE + 0.5) bad.push(`row ${ri + 1} item ${i + 1}: ${it.getBoundingClientRect().width.toFixed(0)} px > ${row.clientWidth - 2 * FADE}`);
+            row.scrollTo({ left: it.offsetLeft - parseFloat(getComputedStyle(row).scrollPaddingLeft), behavior: 'instant' });
+            await new Promise((r) => requestAnimationFrame(() => r()));
+            const rr = row.getBoundingClientRect();
+            for (const part of [it.querySelector('[data-plate]'), it.querySelector('.concept__cap')].filter(Boolean)) {
+              const q = part.getBoundingClientRect();
+              if (q.left < rr.left + FADE - 1 || q.right > rr.right - FADE + 1) bad.push(`row ${ri + 1} item ${i + 1}: ${part.className.split(' ')[0]} at ${q.left.toFixed(0)}–${q.right.toFixed(0)} outside ${rr.left + FADE}–${rr.right - FADE}`);
+            }
+          }
+          row.scrollTo({ left: 0, behavior: 'instant' });
+        }
+        return { n, bad };
+      });
+      if (!res.n) { await ctx.close(); continue; }
+      if (res.bad.length) fail(`concept @${w}: ${res.bad.slice(0, 4).join('; ')}`);
+      else ok(`concept @${w}: ${res.n} images fit and rest whole in the pan's clear window`);
+      await ctx.close();
+    }
+    // ---- Next's keyboard ring on screen at 390 ----
+    {
+      const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.addStyleTag({ content: '.chapter { content-visibility: visible !important; }' });
+      await p.keyboard.press('Tab');
+      await p.evaluate(() => document.querySelector('.next__link').focus());
+      const ring = await p.evaluate(() => {
+        const n = document.querySelector('[data-next]');
+        const r = n.getBoundingClientRect();
+        const b4 = getComputedStyle(n, '::before');
+        if (b4.content === 'none' || b4.content === 'normal') return null;
+        const w = parseFloat(b4.outlineWidth) || 0;
+        return { l: r.left + parseFloat(b4.left) - w, r: r.right - parseFloat(b4.right) + w, vw: innerWidth };
+      });
+      if (!ring) fail('next: no keyboard ring on focus');
+      else if (ring.l < 0 || ring.r > ring.vw) fail(`next: ring at ${ring.l.toFixed(0)}–${ring.r.toFixed(0)} runs off a ${ring.vw} px screen`);
+      else ok(`next: ring on screen (${ring.l.toFixed(0)}–${ring.r.toFixed(0)})`);
+      await ctx.close();
+    }
+    // ---- print: every tab panel ----
+    {
+      const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+      const p = await ctx.newPage();
+      await p.goto(`${base}/${slug}`, { waitUntil: 'load' });
+      await p.emulateMedia({ media: 'print' });
+      const tabs = await p.evaluate(() => [...document.querySelectorAll('.tabs__panel')].map((el) => ({ d: getComputedStyle(el).display, l: getComputedStyle(el.querySelector('.tabs__label')).display, h: el.getBoundingClientRect().height })));
+      if (tabs.length) {
+        const bad = tabs.filter((t) => t.d === 'none' || t.l === 'none' || t.h < 50);
+        if (bad.length) fail(`print: ${bad.length} of ${tabs.length} tab panels (or their labels) not printed`);
+        else ok(`print: all ${tabs.length} tab panels print, each under her label`);
+      }
       await ctx.close();
     }
   }

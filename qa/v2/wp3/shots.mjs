@@ -2,8 +2,16 @@
 /**
  * qa/v2/wp3/shots.mjs · v2 WP3 acceptance screenshots (SPEC-V2 §9 WP3 item 3). Every block type at 1440 and 390,
  * named qa/v2/wp3/<slug>--<block>--<w>.webp, plus each case's header (1440, 1280, 834, 390), its Next block, and the
- * contents list in view (1440, 1280). Each block shot is the full page width around the block (from 40 px above it,
- * or above her heading when one introduces it; up to 1600 px tall), after its lazy media has loaded.
+ * contents list in view (1440, 1280: the first scroll position past the cover at which the list is on). Each block
+ * shot is the full page width around the block (from 40 px above it, or above her heading when one introduces it; up
+ * to 1600 px tall), after its lazy media has loaded.
+ *
+ * Deviation from SPEC-V2 §9 (which names the files .png): the shots are WebP (quality 78), as WP4's are, to keep about
+ * 100 screenshots out of the repository's weight; the names are otherwise as specified.
+ *
+ * A full-page capture leaves `content-visibility: auto` subtrees (the case chapters) unpainted, so the block shots
+ * force every chapter visible first (as tools/shoot.mjs and check.mjs do). The run fails (exit 1) when any image it
+ * writes is under MIN_BYTES — a blank capture.
  *
  *   node qa/v2/wp3/shots.mjs [--port=N] [slug …]      (needs a build; writes webp with ImageMagick `convert`)
  */
@@ -50,9 +58,15 @@ const BLOCKS = [
 const WIDTHS = [[1440, 900], [390, 844]];
 const HEAD_WIDTHS = [[1440, 900], [1280, 800], [834, 1112], [390, 844]];
 
+/** a capture this small is blank (a white or single-colour frame) */
+const MIN_BYTES = 3000;
+const blank = [];
 const webp = (png, name) => {
-  execFileSync('convert', [png, '-quality', '78', path.join(OUT, `${name}.webp`)]);
+  const out = path.join(OUT, `${name}.webp`);
+  execFileSync('convert', [png, '-quality', '78', out]);
   fs.rmSync(png);
+  const n = fs.statSync(out).size;
+  if (n < MIN_BYTES) { blank.push(`${name}.webp (${n} B)`); console.log(`BLANK ${name}.webp: ${n} bytes`); }
 };
 
 async function open(b, base, slug, w, h) {
@@ -65,7 +79,7 @@ async function open(b, base, slug, w, h) {
 /** a full-page clip resizes the viewport, which would re-centre the fixed contents list over the block being shot:
  * block shots leave it out (the contents shots are taken in a real viewport) */
 async function withoutContents(p, fn) {
-  const h = await p.addStyleTag({ content: 'nav.contents { display: none !important; }' });
+  const h = await p.addStyleTag({ content: 'nav.contents { display: none !important; } .chapter { content-visibility: visible !important; }' });
   try { return await fn(); } finally { await h.evaluate((el) => el.remove()); }
 }
 
@@ -113,7 +127,7 @@ await withServer(async (base) => {
       const { ctx, p } = await open(b, base, slug, w, h);
       for (const [s, name, sel] of BLOCKS.filter(([s]) => s === slug)) {
         if (await withoutContents(p, () => shootBlock(p, sel, w, tmp))) { webp(tmp, `${s}--${name}--${w}`); console.log(`${s}--${name}--${w}`); }
-        else console.log(`MISSING ${s} ${sel}`);
+        else { blank.push(`${s}--${name}--${w}: no ${sel}`); console.log(`MISSING ${s} ${sel}`); }
       }
       if (await withoutContents(p, () => shootBlock(p, '[data-next]', w, tmp))) webp(tmp, `${slug}--next--${w}`);
       await ctx.close();
@@ -124,11 +138,20 @@ await withServer(async (base) => {
       await p.screenshot({ path: tmp });
       webp(tmp, `${slug}--header--${w}`);
       if (w >= 1280) {
-        // the contents list in view: the first heading of her second chapter at 40 % of the viewport
-        await p.evaluate(() => {
-          const el = document.querySelectorAll('main section.chapter')[1];
-          scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * 0.3, behavior: 'instant' });
+        // the contents list in view: from the cover's end, step down until the list is on (it stays off wherever a
+        // wide block is in its band), then let its fade finish
+        const at = await p.evaluate(async () => {
+          const cover = document.querySelector('[data-case-cover]');
+          const nav = document.querySelector('nav.contents');
+          const H = document.documentElement.scrollHeight;
+          for (let y = cover.getBoundingClientRect().bottom + scrollY; y < H - innerHeight; y += 120) {
+            scrollTo({ top: y, behavior: 'instant' });
+            await new Promise((r) => setTimeout(r, 140));
+            if (nav.classList.contains('is-on')) return y;
+          }
+          return -1;
         });
+        if (at < 0) { blank.push(`${slug}--contents--${w}: the list never came on`); console.log(`NO CONTENTS ${slug} ${w}`); }
         await p.waitForTimeout(900);
         await p.screenshot({ path: tmp });
         webp(tmp, `${slug}--contents--${w}`);
@@ -139,3 +162,7 @@ await withServer(async (base) => {
   }
 });
 await closeBrowser();
+if (blank.length) {
+  console.log(`\n${blank.length} blank or missing capture(s):\n  ${blank.join('\n  ')}`);
+  process.exit(1);
+}
