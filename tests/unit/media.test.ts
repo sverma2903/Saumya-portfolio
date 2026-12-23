@@ -1,7 +1,8 @@
 /**
- * WP4b · media system: the staging decisions and build-time helpers the components rely on.
- * (Behaviour — GIF/video managers, the player, the walkthrough, Compare, the Enlarged detail — is exercised in the
- * browser; tests/dist/wp4b-media.test.ts checks the markup contracts in the built pages.)
+ * WP4 · media system: the staging decisions and build-time helpers the components rely on (SPEC-V2 §6.3).
+ * (Behaviour — the GIF/video managers, hover-play, the gifuct-js still, the player, the walkthrough, the lightbox — is
+ * exercised in the browser by qa/v2/wp4/check.mjs; tests/dist/media.test.ts checks the markup contracts.)
+ * Replaces wp4b-media.test.ts.
  */
 import { describe, expect, test } from 'vitest';
 import { staging } from '@/data/media-staging';
@@ -9,7 +10,7 @@ import { facts, fileOf } from '@/lib/staging';
 import { groupFeatures } from '@/lib/features';
 import { cases } from '@/content/site';
 import type { Block } from '@/lib/blocks';
-import { clock, containRect, enlargeable, factAttrs, hasAlpha, kindOf, wantsPlaceholder } from '@/components/media/media-lib';
+import { clock, containRect, enlargeable, hasAlpha, kindOf } from '@/components/media/media-lib';
 
 const points = (poly: string): number[][] => poly.split(',').map((p) => p.trim().split(/\s+/).map((v) => parseFloat(v)));
 
@@ -83,19 +84,26 @@ describe('GIF posters: complete, representative states (checked by eye on contac
   });
 });
 
-describe('the section cut A–A (SM6a)', () => {
-  const c = staging['lR8M0Y29rJGG4GIE3nmmHsmo08.jpg'].compare!;
-  test('measured offsets are small whole native pixels', () => {
-    const top = facts('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg');
-    expect(Number.isInteger(c.dx) && Number.isInteger(c.dy)).toBe(true);
-    expect(Math.abs(c.dx)).toBeLessThanOrEqual(top.w * 0.01);
-    expect(Math.abs(c.dy)).toBeLessThanOrEqual(top.h * 0.02);
-    expect(c.start).toBe(42);
+describe('GIF stills (SPEC-V2 §5.1, §6.3)', () => {
+  test('the home cards\' stills: Cloudflare opens on frame 0, CSBS on its complete "Before" hold (17)', () => {
+    expect(staging['xVY62d93p5rA2uqmmKmIQwjR8I.gif'].gif?.still).toBe(0);
+    expect(staging['hc5LSNViBiB98sAACx272BNZYw.gif'].gif?.still).toBe(17);
   });
-  test('the wireframe beneath is the aligned 3456-wide file, and both are JPEGs', () => {
-    expect(facts(c.under).w).toBe(3456);
-    expect(facts(c.under).format).toBe('JPG');
-    expect(facts('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg').format).toBe('JPG');
+});
+
+describe('v2 frames (§6.3)', () => {
+  test('no browser bar, "before" surround or section cut is staged any more', () => {
+    for (const [f, s] of Object.entries(staging)) {
+      expect(['browser', 'before'], f).not.toContain(s.frame as string);
+      expect('compare' in s, f).toBe(false);
+    }
+  });
+  test('the desktop captures and the legacy screens fall back to the plate; their GIF and zoom facts are kept', () => {
+    for (const f of ['xVY62d93p5rA2uqmmKmIQwjR8I.gif', '0lWQvXlWN92Ca4YkYqStcDEKY.gif', 'kDWwW64PagR7INZeCK4xW3Duw.mp4', 'pIpSTafpDbOaomutvkKp5sbo0.png']) {
+      expect(staging[f]?.frame, f).toBeUndefined();
+    }
+    expect(staging['lR8M0Y29rJGG4GIE3nmmHsmo08.jpg']).toEqual({ zoom: 'deep' });
+    expect(staging['0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg']).toEqual({ frame: 'plate', zoom: 'deep' }); // over her block's 'bare'
   });
 });
 
@@ -105,13 +113,6 @@ describe('media-lib (build-time helpers)', () => {
     expect(hasAlpha('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toBe(false);
     expect(hasAlpha('hc5LSNViBiB98sAACx272BNZYw.gif')).toBe(false);
   });
-  test('the drafting X is for heavy media only (never through a transparent file)', () => {
-    expect(wantsPlaceholder('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe(true);
-    expect(wantsPlaceholder('kDWwW64PagR7INZeCK4xW3Duw.mp4')).toBe(true);
-    expect(wantsPlaceholder('iaZFTmw1LjJ6sFQCiaDCjYl5wOU.jpg')).toBe(true); // 327 KB opaque
-    expect(wantsPlaceholder('IVrPyYYRJLjhPvlS4eSOwn52NaE.png')).toBe(false); // 3 KB icon
-    expect(wantsPlaceholder('ynF3JX3AYbXmF5u4ZKwl04aGc.png')).toBe(false); // transparent
-  });
   test('kinds, clock, enlargeable, facts', () => {
     expect(kindOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe('gif');
     expect(kindOf('kDWwW64PagR7INZeCK4xW3Duw.mp4')).toBe('video');
@@ -120,13 +121,8 @@ describe('media-lib (build-time helpers)', () => {
     expect(clock(125)).toBe('2:05');
     expect(enlargeable('UHWtZDl7VBaFhCnX2PHWVnA.webp')).toBe(false); // a logo, not a figure
     expect(enlargeable('lR8M0Y29rJGG4GIE3nmmHsmo08.jpg')).toBe(true);
-    // Enlarged detail facts: real format by magic bytes, fs.statSync size
-    expect(factAttrs(facts('WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg'))).toMatchObject({
-      'data-native': '3526×1005',
-      'data-fmt': 'PNG',
-      'data-size': '134 KB',
-      'data-src-orig': '/media/WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg',
-    });
+    // the facts a plate is built from: real format by magic bytes, native size from dims.json
+    expect(facts('WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg')).toMatchObject({ w: 3526, h: 1005, format: 'PNG', src: '/media/WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg' });
   });
   test('containRect centres a layer inside its stage padding', () => {
     expect(containRect(1.6, 1.6, 8)).toEqual({ l: 8, t: 8, w: 84, h: 84 });
@@ -148,7 +144,7 @@ describe('feature renderers per case (§6.2)', () => {
       return b.t === 'feature' ? fileOf(b.media[0]).slice(0, 6) : '';
     });
 
-  test('Cloudflare W1–W4: four stacked features (W4 is the section cut)', () => {
+  test('Cloudflare W1–W4: four stacked features (W4 is her final screen, lR8M0Y)', () => {
     const sec = sectionOf('cloudflare', 'prototype');
     const groups = groupFeatures(sec.blocks).filter((g) => g.kind === 'block' && g.renderer);
     expect(groups.map((g) => (g.kind === 'block' ? g.renderer : ''))).toEqual(['stacked', 'stacked', 'stacked', 'stacked']);

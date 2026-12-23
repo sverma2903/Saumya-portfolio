@@ -107,17 +107,19 @@ function wire(root: HTMLElement): void {
     if (g) {
       if (fromStart && g.getAttribute('src')) { freezePlate(plates[i]); g.removeAttribute('src'); }
       const cv = plates[i].querySelector<HTMLCanvasElement>('canvas.plate__poster');
-      const start = () => {
+      const start = async () => {
+        if (!g.getAttribute('src')) return;
+        await (g.decode ? g.decode() : Promise.resolve()).catch(() => {}); // the first frame is ready to paint
         if (!g.getAttribute('src')) return;
         if (cv) cv.hidden = true; // the poster stays up until the GIF is ready to take over
         setState(plates[i], 'playing');
         clearTimeout(timer);
         if (desktop && auto && !chosen && i < tabs.length - 1) timer = window.setTimeout(() => advance(i), secs[i] * 1000);
       };
-      if (g.getAttribute('src') && g.complete) start();
+      if (g.getAttribute('src') && g.complete) void start();
       else {
         if (plates[i].dataset.state !== 'paused' && plates[i].dataset.state !== 'playing') setState(plates[i], 'loading');
-        g.addEventListener('load', start, { once: true });
+        g.addEventListener('load', () => void start(), { once: true });
         // the warm-up's bytes (or this one download, if there was none) through an object URL: one request per file
         const token = (pending[i] = ++seq);
         const src = srcOf(i);

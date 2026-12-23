@@ -144,7 +144,8 @@ export const staging: Record<string, Staging> = {
   'EgnqSR6ad98l2JnHCdSrBFjxc.jpg': { wide: true },
   'IjZYvkNkj0rsZjAE1UAFgcJGI.png': { wide: true }, 'GPyEID7TRoGnv0r6CsAwJ9Sj4J4.jpg': { wide: true },  // CSBS ServiceNow captures
   'pIpSTafpDbOaomutvkKp5sbo0.png': { zoom: 'deep' },     // legacy InCEP login (v1's "before" surround; v2: a plate)
-  '0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg': { zoom: 'deep' },   // old NMLS Resource Center (her caption says so)
+  '0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg': { frame: 'plate', zoom: 'deep' },   // old NMLS Resource Center (her caption says so): a
+                                                                        // white screenshot keeps its plate edge over the block's 'bare'
   // ── mobile pan strips (px height on < 768; cR6Uph also on desktop) ──
   'WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg': { strip: 220, zoom: 'deep', wide: true }, 'sudZxkOuimVHarWvtdxTiwKIfoc.jpg': { strip: 220, zoom: 'deep', wide: true },
   'gwd84tZNvsOf3CHmMADJctg6nA.jpg': { strip: 220, zoom: 'deep', wide: true }, 'HidTdRa7ANxckQkjLgegX1Htik.jpg': { strip: 220, zoom: 'deep', wide: true },

@@ -202,10 +202,15 @@ function park(g: Gif): void {
   setState(g.plate, 'parked');
 }
 
+/** Loaded: once its first frame is decoded (a 10 MB GIF can take a moment), the motion replaces the ground or still. */
 function onLoad(g: Gif): void {
   if (!g.img.getAttribute('src')) return;
-  if (g.canvas) g.canvas.hidden = true;
-  setState(g.plate, 'playing');
+  const src = g.img.src;
+  (g.img.decode ? g.img.decode() : Promise.resolve()).catch(() => {}).then(() => {
+    if (g.img.src !== src || !g.img.getAttribute('src')) return;
+    if (g.canvas) g.canvas.hidden = true;
+    setState(g.plate, 'playing');
+  });
 }
 
 const live = (g: Gif): boolean => g.plate.dataset.state === 'playing' || g.plate.dataset.state === 'loading';

@@ -1,8 +1,9 @@
 /**
- * WP4b · the media system's markup contracts in the built pages (run after `astro build`).
- * Loading policy (§6.3/§7.2), no-JS twins, the Highlights player, the phone walkthroughs, the strips, and the lightbox.
- * v2 WP0 M2: the section cut (Compare) and the figure-facts checks are gone with those parts; the lightbox checks from
- * integration.test.ts and a11y-r1.test.ts moved here (SPEC-V2 §10). WP4 replaces this file with media.test.ts.
+ * WP4 · the media system's markup contracts in the built pages (run after `astro build`), SPEC-V2 §6.2–6.3, §9 WP4.
+ * The loading policy (v1's assertions, kept), the one pause button, Teachable's ▶, the lightbox shell, the Highlights
+ * player, the phone walkthroughs, the strips and their region names, the enlarge triggers, and — read from the
+ * source — that every CSS variable the media system reads is defined.
+ * (Replaces wp4b-media.test.ts; the lightbox checks moved here from integration.test.ts and a11y-r1.test.ts.)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,13 +18,15 @@ beforeAll(() => {
   if (!distExists()) throw new Error('dist/ is missing — run `npm run build` first.');
 });
 
+const TEACHABLE = '6GwunOSeX0YVHJspIvJG7W3Q.mp4';
+
 describe.each(PAGES)('%s · media loading policy', (page) => {
   test('GIFs and videos carry no src in HTML (only the page LCP GIF), and each (but that one) has a <noscript> twin', () => {
     const { root } = load(page);
     const gifs = root.querySelectorAll('img[data-gif]');
     const eager = gifs.filter((g) => g.hasAttribute('src'));
     if (page === 'csbs') {
-      // the CSBS cover GIF is the page's LCP: fetchpriority high, painted early (§7.2)
+      // the CSBS cover GIF is the page's LCP: fetchpriority high, painted early
       expect(eager.map((g) => g.getAttribute('src'))).toEqual(['/media/hc5LSNViBiB98sAACx272BNZYw.gif']);
       expect(eager[0].getAttribute('fetchpriority')).toBe('high');
     } else {
@@ -54,6 +57,56 @@ describe.each(PAGES)('%s · media loading policy', (page) => {
       expect(img.getAttribute('alt'), img.getAttribute('src') ?? img.getAttribute('data-src') ?? '').not.toBe('');
     }
   });
+
+  test('every moving plate has exactly one pause button; a still plate has none', () => {
+    const { root } = load(page);
+    for (const p of root.querySelectorAll('[data-plate]')) {
+      const kind = p.getAttribute('data-kind');
+      const file = p.getAttribute('data-file') ?? '';
+      const n = p.querySelectorAll('[data-mc-pause]').length;
+      if (kind === 'image' || p.hasAttribute('data-still')) expect(n, file).toBe(0);
+      else expect(n, file).toBe(1);
+    }
+    for (const b of root.querySelectorAll('[data-mc-pause]')) {
+      expect(b.tagName).toBe('BUTTON');
+      expect([ui.media.play, ui.media.pause]).toContain(b.getAttribute('aria-label'));
+    }
+  });
+
+  test('only Teachable has the ▶ with sound (and Mute)', () => {
+    const { root } = load(page);
+    for (const sel of ['[data-mc-sound]', '[data-mc-mute]']) {
+      const files = root.querySelectorAll(sel).map((b) => b.closest('[data-plate]')?.getAttribute('data-file'));
+      expect(files, sel).toEqual(page === 'fun' ? [TEACHABLE] : []);
+    }
+    if (page === 'fun') {
+      const play = root.querySelector('[data-mc-sound]')!;
+      expect(play.getAttribute('aria-label')).toBe('Play video with sound, 0:48');
+    }
+  });
+
+  test('no figure numbers, file facts, drafting voids or browser bars', () => {
+    const { root, raw } = load(page);
+    expect(root.querySelectorAll('[data-fig-no], [data-native], [data-size], [data-fmt], [data-ph], .ph, .brw, .mprog, [data-mc-prog], [data-mc-restart], [data-mc-enlarge], [data-mc-toggle]')).toHaveLength(0);
+    expect(raw).not.toMatch(/FIG\.\s?\d/);
+  });
+
+  test('every enlarge trigger is the media itself: one per plate, named "Enlarge…", ≤ 160 characters, in the tab order', () => {
+    const { root } = load(page);
+    for (const b of root.querySelectorAll('.plate__open')) {
+      const label = b.getAttribute('aria-label') ?? '';
+      expect(b.tagName).toBe('BUTTON');
+      expect(b.hasAttribute('data-enlarge')).toBe(true);
+      expect(label.startsWith('Enlarge'), label).toBe(true);
+      expect(label.length, label).toBeLessThanOrEqual(160);
+      expect(b.getAttribute('tabindex'), label).not.toBe('-1');
+      expect(b.getAttribute('aria-hidden'), label).not.toBe('true');
+      expect(b.text.trim(), label).toBe('');
+    }
+    for (const p of root.querySelectorAll('[data-plate]')) {
+      expect(p.querySelectorAll('.plate__open').length, p.getAttribute('data-file') ?? '').toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 describe('Cloudflare W4 (v2: no section cut)', () => {
@@ -66,7 +119,7 @@ describe('Cloudflare W4 (v2: no section cut)', () => {
 });
 
 describe('the Highlights player (PFF)', () => {
-  test('five steps, each with her lede and one panel; the GIF first, then four videos', () => {
+  test('five steps, each with her lede and one panel; the GIF first, then four videos; one pause button each', () => {
     const { root } = load('pff');
     const player = root.querySelector('[data-player]')!;
     expect(player).toBeTruthy();
@@ -77,8 +130,12 @@ describe('the Highlights player (PFF)', () => {
     for (const t of tabs) expect(t.querySelector('[data-v]')?.text.trim().length).toBeGreaterThan(20);
     expect(panels[0].querySelector('img[data-gif]')).toBeTruthy();
     for (const p of panels.slice(1)) expect(p.querySelector('video[data-vid]')).toBeTruthy();
+    for (const p of panels) expect(p.querySelectorAll('[data-mc-pause]')).toHaveLength(1);
     // the tabs pattern is applied by script at ≥ 1024 only: the HTML is a plain, readable list
     expect(player.querySelector('[role=tablist]')).toBeNull();
+    // its name (≥ 1024) is her chapter label
+    const by = player.querySelector('[data-player-tabs]')?.getAttribute('data-labelledby') ?? '';
+    expect(root.getElementById(by)?.tagName).toBe('H2');
   });
 });
 
@@ -95,16 +152,27 @@ describe('phone walkthroughs', () => {
     const stage = run.querySelector('[data-walk-stage]')!;
     expect(stage.hasAttribute('hidden')).toBe(true);
     expect(stage.querySelectorAll('img[src]')).toHaveLength(0);
+    // the stage: one pause button, and the phone itself is its lightbox trigger
+    expect(stage.querySelectorAll('[data-mc-pause]')).toHaveLength(1);
+    expect(stage.querySelectorAll('button.plate__open[data-enlarge]')).toHaveLength(1);
   });
 });
 
 describe('the lightbox dialog', () => {
-  test('a labelled, described native dialog with navigation and close', () => {
+  test('a native dialog named by her caption, with a live region, Close and Previous / Next, and nothing else', () => {
     const { root } = load('cloudflare');
-    const d = root.querySelector('dialog.detail')!;
-    expect(d.getAttribute('aria-labelledby')).toBe('dt-fig');
-    expect(d.getAttribute('aria-describedby')).toBe('dt-cap');
-    for (const act of ['prev', 'next', 'close']) expect(d.querySelector(`[data-dt-act="${act}"]`), act).toBeTruthy();
+    const d = root.querySelector('dialog.detail[data-dialog="detail"]')!;
+    expect(d.getAttribute('aria-labelledby')).toBe('dt-cap');
+    expect(d.querySelector('#dt-cap')).toBeTruthy();
+    expect(d.querySelector('[data-dt-live][role=status]')).toBeTruthy();
+    for (const [act, name] of [['close', ui.media.close], ['prev', ui.media.prev], ['next', ui.media.next]]) {
+      const b = d.querySelector(`button[data-dt-act="${act}"]`);
+      expect(b, act).toBeTruthy();
+      expect(b!.getAttribute('aria-label')).toBe(name);
+    }
+    // removed (§6.2): the side panel, file facts, figure number and count, the way-back link, the zoom readout
+    expect(d.querySelectorAll('dl, h2, [data-dt-panel], [data-dt-zoom], [data-dt-back], [data-dt-count], [data-dt-facts], [data-dt-speed], input')).toHaveLength(0);
+    expect(d.querySelectorAll('button')).toHaveLength(4); // close, prev, next and the one pause for a GIF or video
   });
 
   // moved from a11y-r1.test.ts (v2 WP0 M2): every page's lightbox carries a polite status line (steps are said)
@@ -124,32 +192,25 @@ describe('the lightbox dialog', () => {
     const scripts = root.querySelectorAll('script[type="module"]').map((s) => s.getAttribute('src') ?? '');
     expect(scripts.some((s) => /DetailViewer/.test(s))).toBe(true);
   });
-
-  // moved from integration.test.ts (v2 WP0 M2). One keyboard Enlarge per plate: the controls' Enlarge where the
-  // controls show, else the trigger over the media. The narrated video (Teachable) shows only its play button before
-  // its first play, so its trigger is the Enlarge until then (video.ts hands the role to the controls on first play).
-  test.each(PAGES)('%s: every enlargeable plate starts with exactly one Enlarge in the tab order', (page) => {
-    const { root } = load(page);
-    for (const p of root.querySelectorAll('[data-plate]')) {
-      const cover = p.querySelector('button.plate__open[data-enlarge]');
-      if (!cover) continue;
-      const file = p.getAttribute('data-file') ?? '';
-      const inTabOrder = cover.getAttribute('tabindex') !== '-1' && cover.getAttribute('aria-hidden') !== 'true';
-      const controlsEnlarge = !!p.querySelector('[data-mc-enlarge]');
-      const soundFirst = !!p.querySelector('[data-mc-sound]');
-      expect(inTabOrder, file).toBe(!controlsEnlarge || soundFirst);
-      expect(cover.hasAttribute('data-cover-until-played'), file).toBe(controlsEnlarge && soundFirst);
-    }
-  });
 });
 
-describe('mobile strips', () => {
-  test('the PFF phone row scrolls inside a row strip (each phone keeps its own Enlarge; no strip-wide button)', () => {
+describe('strips', () => {
+  test('no strip carries a hint or an Enlarge button: the media is its own trigger', () => {
+    for (const page of PAGES) {
+      const { root } = load(page);
+      for (const s of root.querySelectorAll('[data-strip]')) {
+        expect(s.querySelectorAll('[data-strip-enlarge], .strip__bar, .strip__hint')).toHaveLength(0);
+        const buttons = s.querySelectorAll('button').filter((b) => !b.classList.contains('plate__open') && !b.hasAttribute('data-mc-pause'));
+        expect(buttons.map((b) => b.outerHTML.slice(0, 80)), page).toEqual([]);
+      }
+    }
+  });
+  test('the PFF phone row scrolls inside a row strip (each phone keeps its own trigger)', () => {
     const { root } = load('pff');
     const strip = root.querySelector('[data-strip].strip--row')!;
     expect(strip).toBeTruthy();
     expect(strip.querySelectorAll('.gallery--phones [data-plate]')).toHaveLength(6);
-    expect(strip.querySelector('[data-strip-enlarge]')).toBeNull();
+    expect(strip.querySelectorAll('.gallery--phones button.plate__open[data-enlarge]')).toHaveLength(6);
     expect(strip.querySelector('[data-strip-win]')?.getAttribute('data-label')).toBeTruthy(); // its region name
   });
   test('below 768 the PFF phone row is a flex row of 160 px phones (as a grid in a max-content track, each phone is 0 × 0)', () => {
@@ -166,8 +227,8 @@ describe('mobile strips', () => {
     expect(row, 'a .gallery--phones { display: flex } rule inside @media (max-width: 767.98px)').toBeTruthy();
     expect(row).toMatch(new RegExp(String.raw`${sel}\s*>\s*\.gallery__item(?:\[data-astro-cid-\w+\])?\{[^}]*\bflex:\s*0 0 calc\(var\(--s-10\) \+ var\(--s-6\)\)`));
   });
-  // below 768 every strip window is a focusable named region (strip.ts), so its name must be its own (axe
-  // landmark-unique) and must say it scrolls: never a bare heading, never a chapter's region name
+  // below 768 every strip window is a named region (strip.ts), so its name must be its own (axe landmark-unique) and
+  // must say it scrolls: never a bare heading, never a chapter's region name
   const cue = ui.media.scrollContext.slice(0, ui.media.scrollContext.indexOf(','));
   test.each(cases.map((c) => c.slug as CaseSlug))('%s: strip region names are unique, say they scroll, and are no chapter or heading name', (slug) => {
     const { root } = load(slug);
@@ -187,12 +248,45 @@ describe('mobile strips', () => {
     // the filmstrip is a region in the HTML itself (it scrolls at every width): its aria-label is its data-label
     for (const w of root.querySelectorAll('[data-strip-win][role="region"]')) expect(w.getAttribute('aria-label')).toBe(w.getAttribute('data-label'));
   });
-  test('the Cloudflare configuration-flow diagram is an image strip with a labelled Enlarge button', () => {
+  test('the Cloudflare configuration-flow diagram is an image strip whose media opens the lightbox', () => {
     const { root } = load('cloudflare');
     const plate = root.querySelector('[data-plate][data-file="WgCbjKzHjiwauZbYEdrJmoKdl7Q.jpg"]')!;
     const strip = plate.closest('[data-strip]')!;
     expect(strip.classList.contains('strip--image')).toBe(true);
-    expect(strip.querySelector('[data-strip-enlarge]')?.getAttribute('aria-label')).toMatch(/^Enlarge(: | image, )/);
-    expect(plate.getAttribute('data-fmt')).toBe('PNG'); // a .jpg name, PNG bytes: the detail reports the truth
+    expect(plate.querySelector('button.plate__open[data-enlarge]')?.getAttribute('aria-label')).toMatch(/^Enlarge(: | image, )/);
+  });
+});
+
+describe('frames (§6.3)', () => {
+  test('desktop captures and legacy screens are plates; photographs are prints; phones keep their devices', () => {
+    const frame = (page: Parameters<typeof load>[0], file: string) =>
+      (load(page).root.querySelector(`[data-plate][data-file="${file}"]`)?.getAttribute('class') ?? '').split(/\s+/).find((c) => /^plate--(plate|print|bare|soft|phone|phone-baked|phone-video|bezel-dark)$/.test(c));
+    expect(frame('cloudflare', 'xVY62d93p5rA2uqmmKmIQwjR8I.gif')).toBe('plate--plate');
+    expect(frame('pff', 'pIpSTafpDbOaomutvkKp5sbo0.png')).toBe('plate--plate');
+    expect(frame('csbs', '0NxDsXYd3Emz4a15bzaYYrGgqpc.jpg')).toBe('plate--plate');
+    expect(frame('pff', 'rwBl3lDOsRL93A0emJbOPZscQ.png')).toBe('plate--phone');
+    expect(frame('u-up', 'fvgOb7paqb8aI3RLh9ZvVpZoU8.gif')).toBe('plate--phone-baked');
+    expect(frame('pff', 'cVgfb0s0hG7fYwQ76o8ctXWHqe8.png')).toBe('plate--soft');
+  });
+});
+
+describe('the media system reads only defined CSS variables', () => {
+  // every var(--x) the media components, scripts and the lightbox read must resolve: a token (tokens.css), a font
+  // variable (the Astro Fonts API), or a property the media system itself declares (scoped or inline). A var() with a
+  // fallback (`var(--plate-screen-off, …)`: a host's optional tint) is fine.
+  const read = (p: string) => fs.readFileSync(p, 'utf8');
+  const files = [
+    ...['src/components/media', 'src/scripts/media'].flatMap((d) => fs.readdirSync(d).map((f) => path.join(d, f))),
+    'src/styles/detail.css', 'src/components/chrome/DetailViewer.astro',
+  ];
+  const declared = new Set<string>(['--font-serif', '--font-sans']);
+  for (const src of [read('src/styles/tokens.css'), read('src/styles/base.css'), ...files.map(read)]) {
+    for (const m of src.matchAll(/(--[\w-]+)\s*:/g)) declared.add(m[1]);
+    // custom properties set from script (style.setProperty('--x', …))
+    for (const m of src.matchAll(/setProperty\(\s*['"](--[\w-]+)['"]/g)) declared.add(m[1]);
+  }
+  test.each(files)('%s', (f) => {
+    const used = [...read(f).matchAll(/var\(\s*(--[\w-]+)\s*([,)])/g)].filter((m) => m[2] === ')').map((m) => m[1]);
+    expect([...new Set(used.filter((v) => !declared.has(v)))]).toEqual([]);
   });
 });
