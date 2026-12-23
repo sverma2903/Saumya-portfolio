@@ -27,6 +27,8 @@ const id = slugify(w.title); // 'blog-writing'
 <style>
   .posts { display: grid; justify-items: start; row-gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
   .post__a {
+    position: relative;
+    display: inline-block;
     font-size: var(--fs-body);
     font-weight: var(--w-ui);
     line-height: 1.5;
@@ -34,6 +36,8 @@ const id = slugify(w.title); // 'blog-writing'
     text-decoration: none;
     text-wrap: balance;
   }
+  /* the hit area: the title and half the 12 px gap above and below it (targets meet, never overlap) */
+  .post__a::before { content: ''; position: absolute; inset: calc(var(--s-3) / -2) 0; }
   /* her <strong> titles keep their weight; the link only takes the colour */
   .post__a :global(strong) { color: inherit; }
   .post__a:hover { color: var(--rust-deep); text-decoration: underline 1px; text-decoration-color: currentColor; text-underline-offset: .22em; }
