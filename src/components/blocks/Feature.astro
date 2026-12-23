@@ -89,11 +89,13 @@ const cls = ['feature', `feature--${r}`, block.flip && r === 'split' && 'feature
   /* stacked: her text in the measure, her capture full width under it */
   .feature--stacked .feature__text { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
 
-  /* split: text 5/12 · media 7/12 (flip: media first); phones: media, then text */
+  /* split: text 5/12 · media 7/12 (flip: media first); below 961: media, then text on the reading axis */
   .feature--split .feature__fig { order: -1; }
+  .feature--split .feature__text { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
   @media (min-width: 961px) {
     .feature--split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); align-items: center; }
     .feature--split .feature__fig { order: 0; }
+    .feature--split .feature__text { max-inline-size: none; }
     .feature--split.feature--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
     .feature--split.feature--flip .feature__fig { order: -1; }
     .feature--textonly { grid-template-columns: minmax(0, 1fr); }

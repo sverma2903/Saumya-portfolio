@@ -20,5 +20,7 @@ const { block, ctx } = Astro.props;
 </div>
 <style>
   .cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
+  /* her longer labels ("See User Interview Guide and Process") wrap inside the pill on the narrowest phones */
+  .cta > .pill { max-inline-size: 100%; height: auto; min-block-size: 44px; padding-block: 10px; white-space: normal; line-height: 1.3; }
   .cta__link { display: inline-flex; align-items: center; gap: var(--s-1); min-block-size: 44px; font-size: var(--fs-small); font-weight: var(--w-ui); }
 </style>

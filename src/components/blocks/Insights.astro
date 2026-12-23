@@ -45,7 +45,10 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
     inline-size: 6px; block-size: 6px; border-radius: 1.5px; background: var(--clay);
   }
   .insight__fig { min-inline-size: 0; }
+  /* stacked: her text on the reading axis, her evidence full width under it */
+  .insight__text { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
   @media (min-width: 961px) {
     .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
+    .insight__text { max-inline-size: none; }
   }
 </style>
