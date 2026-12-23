@@ -1,0 +1,45 @@
+---
+/**
+ * FlatTiles · v2 WP1 (SPEC-V2 §3.6). Her original crossword, flat, at zero cost: a 5 × 6 CSS grid built from
+ * lib/crossword.ts. It is the hero for no JS, Save-Data, no WebGL2, deviceMemory ≤ 2, a lost context and a failed
+ * import (boot.ts sets data-state="flat"), and what prints. No shadows, no motion.
+ *
+ * One picture for assistive tech (role="img", ui.hero.flatLabel); every tile is aria-hidden. Her quirks keep their
+ * places: the ⊥ is a T turned 180°, the small peach tile sits in its cell's lower-left corner, the burnt tile sits a
+ * third of a tile out of line, the E is tiny and the R heavy.
+ */
+import { COLORS, GRID, letterColor } from '../../lib/crossword';
+import { ui } from '../../data/ui';
+---
+<div class="flat" role="img" aria-label={ui.hero.flatLabel}>
+  {GRID.flat().map((t) => (
+    <span
+      class:list={['flat__t', { 'flat__t--o': t.o, 'flat__t--small': t.small, 'flat__t--shift': t.shift, 'flat__t--tiny': t.tiny, 'flat__t--bold': t.bold }]}
+      style={`background:${COLORS[t.c]};color:${letterColor(t)}`}
+      aria-hidden="true"
+    >{t.l && (t.flip ? <span style="display:inline-block;transform:rotate(180deg)">{t.l}</span> : t.l)}</span>
+  ))}
+</div>
+<style>
+  /* centred in the stage; tiles are squares with a 6 % joint (3 % margin all round), corners 14 % of a tile */
+  .flat {
+    position: absolute; inset-inline-start: 50%; inset-block-start: 50%; translate: -50% -50%;
+    inline-size: min(64%, 300px);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    container-type: inline-size;
+    /* a picture of her tiles: forced colours keep its colours and rims (its name comes from the role=img label) */
+    forced-color-adjust: none;
+  }
+  .flat__t {
+    display: grid; place-items: center; align-self: start;
+    aspect-ratio: 1; margin: 3%; border-radius: 14%;
+    font: 500 1.25rem/1 var(--sans);
+    font-size: 7.9cqi; /* 0.42 of a tile: 0.42 × 0.94 × (100 / 5) */
+    user-select: none;
+  }
+  .flat__t--o { box-shadow: inset 0 0 0 1px var(--rust-deep); }
+  .flat__t--tiny { font-size: 3.76cqi; } /* 0.2 of a tile */
+  .flat__t--bold { font-weight: 700; }
+  .flat__t--small { transform: scale(.42); transform-origin: 0 100%; }
+  .flat__t--shift { transform: translateX(30%); }
+</style>
