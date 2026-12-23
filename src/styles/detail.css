@@ -34,6 +34,9 @@
   background: var(--tint);
   outline: calc(1px * var(--_px, 1)) solid var(--hair);
 }
+/* framed as on the page (a device's rounded screen or silhouette, detail.ts sets the clip): no box around it */
+.detail .dt__item[data-clip] { outline: none; }
+.detail .dt__item[data-device] { background: none; }
 .detail .dt__media {
   position: absolute; inset: 0; display: block; inline-size: 100%; block-size: 100%; max-inline-size: none;
   user-select: none; -webkit-user-drag: none;
@@ -84,12 +87,16 @@
 .detail .dt__mc[data-playing] .dt__i-play, .detail .dt__mc:not([data-playing]) .dt__i-pause { display: none; }
 .detail .dt__i-play { translate: 1px 0; }
 
-/* ---------- phones: the ‹ › move to the foot, either side of the caption's line ---------- */
-@media (max-width: 767.98px) {
-  .detail .dt__close { inset: 12px calc(12px + env(safe-area-inset-right, 0px)) auto auto; }
+/* ---------- below 1280 (phones, tablets, small laptops): the ‹ › move to the foot, the pause disc between them, so the
+   file takes the width (never narrower than on the page) and the disc never sits on her UI ---------- */
+@media (max-width: 1279.98px) {
   .detail .dt__nav { inset-block: auto calc(16px + env(safe-area-inset-bottom, 0px)); translate: none; }
   .detail .dt__nav--prev { inset-inline-start: calc(16px + env(safe-area-inset-left, 0px)); }
   .detail .dt__nav--next { inset-inline-end: calc(16px + env(safe-area-inset-right, 0px)); }
+  .detail .dt__mc[data-foot] { inset: auto auto calc(20px + env(safe-area-inset-bottom, 0px)) 50%; translate: -50% 0; }
+}
+@media (max-width: 767.98px) {
+  .detail .dt__close { inset: 12px calc(12px + env(safe-area-inset-right, 0px)) auto auto; }
 }
 @media (forced-colors: active) {
   .detail .dt__b { border: 1px solid ButtonText; }

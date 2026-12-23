@@ -5,7 +5,9 @@
  *                      step through every enlargeable figure on the page, in DOM order.
  *   stage              her ORIGINAL file (the same URL): an <img> (GIFs animate; paused, a GIF shows its poster frame,
  *                      decoded at native size), or a <video> (muted loop; the narrated one waits for its ▶ and plays
- *                      with sound). One pause button on a GIF or video, at the file's bottom-right. Pause stops the
+ *                      with sound). One pause button on a GIF or video: at the file's bottom-right (beside a device
+ *                      frame; below 1280 in the foot row between ‹ ›, never on her UI). A device keeps the page's
+ *                      clip (its rounded screen or silhouette) and no hair box. Pause stops the
  *                      motion at once (the frame on screen, or the page's own decoded still, until the poster is
  *                      ready); under reduced motion a GIF opens on the page plate's still, never on an empty box. The
  *                      <img> stays in the accessibility tree with her alt while a still stands in for it.
@@ -51,6 +53,10 @@ interface Item {
   context: string;
   poster: number;
   sound: boolean;
+  /** the page's frame clip of her file (a device's rounded screen or silhouette; percentages, so it scales), or '' */
+  clip: string;
+  /** a device frame (phone-video, phone-baked …): no hair box or ground around it, the disc beside it, never on it */
+  device: boolean;
 }
 
 const dlg = document.querySelector<HTMLDialogElement>('dialog.detail');
@@ -103,6 +109,31 @@ function topMedia(plate: HTMLElement): HTMLImageElement | HTMLVideoElement | nul
   return all[all.length - 1] ?? null;
 }
 
+/**
+ * The caption is a copy of her title or lede, kept to its words and emphasis: no second copy of an id (the legacy
+ * anchors' spans, any other id), and no link inside the dialog (her link stays on the page; its text stays here, its ↗
+ * goes). Her text is unchanged: the anchors carry none, the icon is aria-hidden.
+ */
+function quiet(f: DocumentFragment): DocumentFragment {
+  for (const n of f.querySelectorAll('.legacy-anchor')) n.remove();
+  for (const n of f.querySelectorAll('[id]')) n.removeAttribute('id');
+  for (const a of f.querySelectorAll('a[href]')) {
+    for (const i of a.querySelectorAll('svg.icon')) i.remove();
+    a.replaceWith(...a.childNodes);
+  }
+  for (const n of f.querySelectorAll('[tabindex]')) n.removeAttribute('tabindex');
+  return f;
+}
+
+/** The clip that frames her file on the page (a frame, never a change to the file), and whether it is a device. */
+function frameOf(plate: HTMLElement): { clip: string; device: boolean } {
+  const host = plate.querySelector<HTMLElement>('.plate__dev') ?? plate.querySelector<HTMLElement>('.plate__view');
+  const c = host ? getComputedStyle(host).clipPath : 'none';
+  const clip = c && c !== 'none' ? c : '';
+  const device = /\bplate--(phone-video|phone-baked|dev-[\w-]+)\b/.test(plate.className);
+  return { clip, device: device && !!clip };
+}
+
 function fromPlate(plate: HTMLElement): Item {
   const media = topMedia(plate);
   const isVid = media instanceof HTMLVideoElement;
@@ -119,12 +150,13 @@ function fromPlate(plate: HTMLElement): Item {
     h: Number(media?.getAttribute('height')) || 1,
     alt: (media?.getAttribute('alt') ?? media?.getAttribute('aria-label') ?? '') || '',
     cap: () => {
-      if (capSrc) { const f = document.createDocumentFragment(); for (const n of capSrc.childNodes) f.append(n.cloneNode(true)); return f; }
-      return tplCap ? tplCap.content.cloneNode(true) : null;
+      if (capSrc) { const f = document.createDocumentFragment(); for (const n of capSrc.childNodes) f.append(n.cloneNode(true)); return quiet(f); }
+      return tplCap ? quiet(tplCap.content.cloneNode(true) as DocumentFragment) : null;
     },
     context: contextOf(plate.querySelector('.plate__open[data-enlarge]')?.getAttribute('aria-label') ?? ''),
     poster: Number(plate.querySelector<HTMLElement>('img[data-gif]')?.dataset.poster ?? 0),
     sound: !!plate.querySelector('[data-mc-sound]'),
+    ...frameOf(plate),
   };
 }
 
@@ -140,6 +172,7 @@ function fromForeign(el: Element): Item | null {
     w: Number(m.getAttribute('width')) || (m as HTMLImageElement).naturalWidth || 1,
     h: Number(m.getAttribute('height')) || (m as HTMLImageElement).naturalHeight || 1,
     alt: m.getAttribute('alt') ?? m.getAttribute('aria-label') ?? '', cap: () => null, context: '', poster: 0, sound: false,
+    clip: '', device: false,
   };
 }
 
@@ -160,10 +193,12 @@ function collect(el: Element): { list: Item[]; at: number } {
 function layout(item: Item, keepZoom = false): void {
   const vw = dlg!.clientWidth;
   const vh = dlg!.clientHeight;
-  const phone = vw < 768;
-  const top = phone ? 64 : 72;        // clear of the 44 px close button
-  const bottom = phone ? 76 : 40;     // phones: the ‹ › row at the foot
-  const side = phone ? 16 : 80;       // desktop: clear of the ‹ › at the sides
+  // below 1280 (phones, tablets, small laptops) the ‹ › and the pause disc sit in a row at the foot, so the file takes
+  // the width: beside it they would cost 160 px and open a wide figure narrower than its track on the page (90vw)
+  const compact = vw < 1280;
+  const top = vw < 768 ? 64 : 72;     // clear of the 44 px close button
+  const bottom = compact ? 76 : 40;   // the ‹ › row at the foot
+  const side = compact ? 16 : 80;     // ≥ 1280: clear of the ‹ › at the sides
   const gap = 12;
   const maxW = Math.max(40, Math.min(vw * 0.92, vw - 2 * side));
   const capH = capEl.hidden ? 0 : capEl.getBoundingClientRect().height;
@@ -180,8 +215,14 @@ function layout(item: Item, keepZoom = false): void {
   box.style.marginLeft = `${vw / 2 - item.w / 2}px`;
   box.style.marginTop = `${y + ih / 2 - item.h / 2}px`;
   capEl.style.top = `${y + ih + gap}px`;
-  mc.style.left = `${(vw + iw) / 2 - 12 - 36}px`;
-  mc.style.top = `${y + ih - 12 - 36}px`;
+  // the pause disc: < 1280 centred in the foot row (styles/detail.css), never on her UI; ≥ 1024 at the file's
+  // bottom-right corner, or beside a device's frame (its corner is her bezel or screen)
+  mc.toggleAttribute('data-foot', compact);
+  if (compact) { mc.style.left = ''; mc.style.top = ''; }
+  else {
+    mc.style.left = `${item.device ? (vw + iw) / 2 + 12 : (vw + iw) / 2 - 12 - 36}px`;
+    mc.style.top = `${y + ih - (item.device ? 0 : 12) - 36}px`;
+  }
   canvas.toggleAttribute('data-zoomable', fit < 0.999);
   const opts = { minScale: fit, maxScale: Math.max(1, fit), startScale: fit };
   if (!pz) {
@@ -265,6 +306,9 @@ function loadMedia(item: Item): void {
   const token = loadToken;
   mc.hidden = item.kind === 'image';
   box.dataset.kind = item.kind;
+  box.style.clipPath = item.clip;
+  box.toggleAttribute('data-device', item.device);
+  box.toggleAttribute('data-clip', !!item.clip);
   if (item.kind === 'video') {
     vidHeld = false;
     setMedia('loading', motionOK() && !item.sound);

@@ -8,7 +8,7 @@
  * same Blob. `release(src)` drops both when the file is parked (beyond three viewports), so the bytes are not held.
  */
 
-interface Entry { blob: Promise<Blob | null>; url?: string; ctl: AbortController }
+interface Entry { blob: Promise<Blob | null>; url?: string; ctl: AbortController; got?: Blob }
 const cache = new Map<string, Entry>();
 
 /** Start (or join) the one download of `src`. Resolves null on a network error or when released first. */
@@ -22,7 +22,11 @@ export function load(src: string): Promise<Blob | null> {
     e = { blob, ctl };
     cache.set(src, e);
     // a failed download is forgotten, so a later Play can try again
-    void blob.then((b) => { if (!b && cache.get(src) === e) cache.delete(src); });
+    const own = e;
+    void blob.then((b) => {
+      if (b) own.got = b;
+      else if (cache.get(src) === own) cache.delete(src);
+    });
   }
   return e.blob;
 }
@@ -36,6 +40,18 @@ export async function objectUrl(src: string): Promise<string | null> {
   const e = cache.get(src);
   if (!b || !e) return null;
   e.url ??= URL.createObjectURL(b);
+  return e.url;
+}
+
+/**
+ * An object URL for `src` only if its download has already FINISHED; null otherwise (never waits, never starts one).
+ * The player mounts a finished warm-up through it; an unfinished one is released and the <img> takes the file
+ * itself, so Chromium paints its frames as they stream instead of showing nothing until the last byte (review r2).
+ */
+export function settledUrl(src: string): string | null {
+  const e = cache.get(src);
+  if (!e?.got) return null;
+  e.url ??= URL.createObjectURL(e.got);
   return e.url;
 }
 

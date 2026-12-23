@@ -103,8 +103,8 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
   .wkpl__panel :global(:is(.wkpl__plate, .wkpl__plate > .plate__mat)) { position: static; }
   .wkpl__panel :global(.wkpl__plate .plate__open) { border-radius: var(--r); }
   .wkpl__panel :global(.wkpl__plate .mc) { inset: auto var(--_mc) var(--_mc) auto; }
-  /* stacked, the column is narrow and the margin too small for the 36 px disc: the panel's foot grows to hold it, so
-     it never sits on her screen (her own controls are in its bottom-right corner) */
+  /* the margin is too small for the 36 px disc: the panel's foot grows to hold it (stacked and as the player), so it
+     never sits on her screen (her own controls are in its bottom-right corner) */
   .wkpl__panel { --_mc: 7px; padding-block-end: max(var(--_pad), calc(36px + 2 * var(--_mc))); }
   .wkpl__panel :global(.wkpl__plate .plate__view)::after {
     content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit;
@@ -135,8 +135,9 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
       transition: color var(--dur) var(--ease);
     }
     :global(html.js) .wkpl__tab:hover .wkpl__lede, :global(html.js) .wkpl__tab[aria-selected="true"] .wkpl__lede { color: var(--ink); }
-    /* the player: an even margin; the disc is tucked into the panel's corner, clear of her screen's controls */
-    :global(html.js) .wkpl__panel { order: 0; grid-column: 2; grid-row: 1; padding-block-end: var(--_pad); }
+    /* the player: the panel keeps the stacked foot (36 px disc + its margins), so the disc in its corner is never on
+       her screen, at any width and under reduced motion (where its ▶ stays in view) */
+    :global(html.js) .wkpl__panel { order: 0; grid-column: 2; grid-row: 1; }
   }
   /* print: every step, stacked at any sheet width (player.ts attaches each file for print), whichever tab was selected */
   @media print {

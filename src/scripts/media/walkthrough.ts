@@ -1,7 +1,7 @@
 /**
  * walkthrough.ts · WP4 (SPEC-V2 §6 `feature` run, phone). The sticky phone: ≥ 1024 px with motion allowed (JS only).
  *   · the active step is the one crossing the viewport's centre line (a zero-height IntersectionObserver band)
- *   · two stacked views swap her GIFs: the incoming one is decoded first, then cross-fades over 150 ms; the outgoing
+ *   · two stacked views swap her GIFs: the incoming one cross-fades in over 150 ms at its first pixels; the outgoing
  *     view drops its src (memory). A swap restarts the GIF from frame 0.
  *   · mounted within 1 viewport, parked beyond 3; Pause shows the step's poster frame (ImageDecoder, else gifuct-js);
  *     the phone itself opens the active step's own figure in the lightbox. Below 1024 px / reduced motion / Save-Data:
@@ -11,7 +11,7 @@ import { $$, motionOK, ready, saveData } from '../core/dom';
 import { observe, viewportMargin } from '../core/io';
 import { on as onPref } from '../core/prefs';
 import { openDetail } from './detail-open';
-import { setState } from './state';
+import { isMoving, setState } from './state';
 import { decodePoster } from './gif';
 import { isHeld, onHold } from './hold';
 
@@ -40,7 +40,7 @@ function wire(grid: HTMLElement): void {
     if (enlarge && lbl) enlarge.setAttribute('aria-label', lbl);
   }
 
-  /** show step i in the back view, then cross-fade (decoded pixels first: nothing flashes) */
+  /** show step i in the back view, then cross-fade in at its first pixels (the stage says Pause while it loads) */
   function show(i: number) {
     if (!sticky) return;
     const t = ++token;
@@ -72,10 +72,19 @@ function wire(grid: HTMLElement): void {
     }
     // the same URL again (Educademy's return to so2bh2) must start from frame 0: drop the src, re-set it next frame
     if (img.getAttribute('src')) img.removeAttribute('src');
+    // on its way to playing: the button already says Pause (shown only on hover or focus), never a ▶ that does nothing
+    setState(stage, 'loading', true);
     requestAnimationFrame(() => {
       if (t !== token) return;
       img.src = src[i];
-      (img.decode ? img.decode() : Promise.resolve()).then(reveal, reveal);
+      // revealed at its first pixels (a GIF paints its frames as they stream), not after the whole file has arrived
+      const wait = () => {
+        if (t !== token) return;
+        if (img.naturalWidth > 0 || img.complete) reveal();
+        else requestAnimationFrame(wait);
+      };
+      img.addEventListener('error', reveal, { once: true });
+      wait();
     });
   }
 
@@ -112,7 +121,7 @@ function wire(grid: HTMLElement): void {
     const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mc-pause], [data-enlarge]') : null;
     if (!b) return;
     if (b.matches('[data-enlarge]')) { const p = plates[active]; if (p) openDetail(p, b); return; }
-    paused = stage.dataset.state === 'playing';
+    paused = isMoving(stage); // playing, or loading in order to play: a press pauses it
     shown = -1;
     show(active);
   });

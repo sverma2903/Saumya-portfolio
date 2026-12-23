@@ -10,8 +10,9 @@
  *   Timing: the GIF step advances after its own length (Plate's data-secs: staging gif.secs), a video on `ended`.
  *   Memory: only the selected step's media is mounted (desktop); within 1.5 viewports a video shows its first frame
  *   and the GIF's bytes are fetched ahead; beyond 3 viewports every source is removed (the GIF manager's rule).
- *   One download per file (polish r1): the GIF's warm-up is the ONLY request for it — the <img> shows those bytes
- *   through an object URL and its poster is decoded from them (media/bytes.ts), never a second fetch.
+ *   One download per file (polish r1): a FINISHED warm-up is mounted through an object URL and its poster decoded
+ *   from it (media/bytes.ts); an unfinished one is cancelled at Play and the <img> takes the file itself, so her
+ *   frames paint as they stream (review r2) instead of a blank panel until the last byte.
  *   Save-Data (html[data-save]): no warm-up, no video priming, no autoplay, no poster decode; an explicit Play still
  *   loads the original (a selected tab shows a video's first frame). No warm-up either on a 3g-or-slower link.
  */
@@ -21,7 +22,7 @@ import { on as onPref } from '../core/prefs';
 import { isMoving, setState, type MediaState } from './state';
 import { freezePlate, pausePlate, posterPlate } from './gif';
 import { isHeld, onHold } from './hold';
-import { load, objectUrl, release } from './bytes';
+import { load, release, settledUrl } from './bytes';
 
 const wide = matchMedia('(min-width: 1024px)');
 const TH = [0, 0.35, 0.5, 0.75, 1];
@@ -132,10 +133,13 @@ function wire(root: HTMLElement): void {
         const st = plates[i].dataset.state;
         setState(plates[i], st === 'paused' || st === 'playing' ? st : 'loading', true); // on its way: Pause
         g.addEventListener('load', () => void start(), { once: true });
-        // the warm-up's bytes (or this one download, if there was none) through an object URL: one request per file
+        // a finished warm-up is mounted from its bytes (no second request); an unfinished one is cancelled and the
+        // <img> takes the file itself at once, so its frames paint as they arrive (never a blank box until the last byte)
         const token = (pending[i] = ++seq);
         const src = srcOf(i);
-        void objectUrl(src).then((url) => requestAnimationFrame(() => { if (pending[i] === token) g.src = url ?? src; }));
+        const url = settledUrl(src);
+        if (!url) release(src);
+        requestAnimationFrame(() => { if (pending[i] === token) g.src = url ?? src; });
       }
     }
   }

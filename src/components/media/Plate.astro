@@ -311,6 +311,11 @@ const rootAttrs = {
   :is(.plate__dev--phone, .plate__dev--bezel-dark) { background: var(--_bezel); }
   .plate__dev--phone-video { clip-path: inset(0 round 5% / 2.3%); }
 
+  /* a control host ([data-mc-host], e.g. a tone box around a device): the plate and its mat step out of positioning, so
+     the pause disc and the trigger anchor to the host's corner, off her screen (as the walkthrough panels do) */
+  :global(:where([data-mc-host])) { position: relative; }
+  :global([data-mc-host]) :is(.plate, .plate__mat) { position: static; }
+
   /* ---------- the lightbox trigger: the media itself (§6.3) ---------- */
   .plate__open {
     position: absolute; inset: 0; z-index: 3;

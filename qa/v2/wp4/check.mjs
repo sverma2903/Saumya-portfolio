@@ -22,6 +22,13 @@
  *  10  the Highlights player under reduced motion: selecting a step (arrows, a click) never starts motion; its ▶ does;
  *      printed from a wide window, every step prints with its file
  *  11  without ImageDecoder no long task over 200 ms while scrolling /cloudflare and /pff (the still decodes in a Worker)
+ *  12  the Highlights player's GIF step (10 MB) paints its first frames before its last byte (20 Mbps), saying Pause
+ *  13  the player's pause disc never overlaps her screen (1024, 1180, 1440; motion on and reduced; every step)
+ *  14  the sticky phone (/u-up, 5 Mbps): while its GIF loads the stage says Pause (never an idle ▶), and the phone shows
+ *      its first pixels before the file has fully arrived
+ *  15  the lightbox at 834, 1024 and 1180 never opens a figure narrower than it is on the page (when its page size fits)
+ *  16  the lightbox caption carries no duplicate id and nothing focusable (/csbs, /orbit, /fun, every figure); device
+ *      files keep their clip and no hair box (/fun, /u-up); at 390 the pause disc is never on the file (/pff)
  * Until WP2 lands the home cards, the card's `still` and `[data-hover-play]` (WP2's markup, SPEC-V2 §5.1) are put on
  * the home stub's GIF plates by an init script before any module runs.
  * Exit 1 if any check fails.
@@ -423,6 +430,192 @@ await withServer(async (base) => {
     ok(`no ImageDecoder${reduced ? ', reduced motion' : ''}: no long task over 200 ms while scrolling ${path}`, worst <= 200, `${long.length} long tasks, worst ${worst} ms`);
     if (errors.length) ok(`no page errors on ${path} (11)`, false, errors.join(' | '));
     await ctx.close();
+  }
+
+  // ── 12 · the player's GIF step paints as it streams ──
+  if (run(12)) {
+    const { ctx, pg, errors } = await page(b, base, '/pff');
+    const cdp = await ctx.newCDPSession(pg);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 20e6 / 8, uploadThroughput: 2e6 / 8 });
+    const sel = '[data-player-panel="0"] [data-plate]';
+    await pg.locator('[data-player]').scrollIntoViewIfNeeded();
+    const t0 = Date.now();
+    const seen = [];
+    let shownAt = -1;
+    while (Date.now() - t0 < 8000) {
+      const r = await pg.evaluate((s) => {
+        const p = document.querySelector(s);
+        const img = p.querySelector('img[data-gif]');
+        const bt = p.querySelector('[data-mc-pause]');
+        return { state: p.dataset.state, label: bt.getAttribute('aria-label'), src: !!img.getAttribute('src'), nw: img.naturalWidth, op: getComputedStyle(img).opacity, complete: img.complete };
+      }, sel);
+      seen.push(r);
+      if (shownAt < 0 && r.src && r.nw > 0 && r.op === '1' && !r.complete) shownAt = Date.now() - t0;
+      if (r.state === 'playing' || (r.src && r.complete)) break;
+      await pg.waitForTimeout(200);
+    }
+    const loading = seen.filter((r) => r.state === 'loading');
+    ok('player (20 Mbps): the GIF step paints its first frames before its last byte', shownAt >= 0, `shown at ${shownAt} ms; ${seen.length} samples; last ${JSON.stringify(seen.at(-1))}`);
+    ok('player: the GIF step says Pause while it loads', loading.length > 0 && loading.every((r) => r.label === 'Pause'), JSON.stringify(loading.slice(0, 2)));
+    ok('no page errors (12)', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 13 · the player's disc is never on her screen ──
+  if (run(13)) for (const reduced of [false, true]) for (const w of [1024, 1180, 1440]) {
+    const { ctx, pg, errors } = await page(b, base, '/pff', { reduced, w, h: w === 1024 ? 768 : 900 });
+    await pg.locator('[data-player]').scrollIntoViewIfNeeded();
+    const n = await pg.evaluate(() => document.querySelectorAll('[data-player-panel]').length);
+    const hits = [];
+    for (let i = 0; i < n; i++) {
+      await pg.locator(`[data-player-tab="${i}"]`).click();
+      await pg.waitForTimeout(150);
+      const r = await pg.evaluate((i) => {
+        const p = document.querySelector(`[data-player-panel="${i}"]`);
+        const a = p.querySelector('[data-mc-pause]').getBoundingClientRect();
+        const v = p.querySelector('.plate__view').getBoundingClientRect();
+        const ix = Math.min(a.right, v.right) - Math.max(a.left, v.left);
+        const iy = Math.min(a.bottom, v.bottom) - Math.max(a.top, v.top);
+        return { i, over: ix > 0 && iy > 0 ? `${Math.round(ix)}×${Math.round(iy)}` : '' };
+      }, i);
+      if (r.over) hits.push(r);
+    }
+    ok(`player ${w}${reduced ? ', reduced' : ''}: the pause disc never overlaps her screen (${n} steps)`, n === 5 && hits.length === 0, JSON.stringify(hits));
+    if (errors.length) ok(`no page errors (13, ${w})`, false, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 14 · the sticky phone while its GIF loads ──
+  if (run(14)) {
+    const { ctx, pg, errors } = await page(b, base, '/u-up');
+    const cdp = await ctx.newCDPSession(pg);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 5e6 / 8, uploadThroughput: 1e6 / 8 });
+    await pg.locator('[data-walk]').first().scrollIntoViewIfNeeded();
+    const t0 = Date.now();
+    const seen = [];
+    let shownAt = -1;
+    while (Date.now() - t0 < 8000) {
+      const r = await pg.evaluate(() => {
+        const st = document.querySelector('[data-walk-stage]');
+        const on = st.querySelector('[data-walk-view][data-on] img');
+        const any = [...st.querySelectorAll('[data-walk-view] img')].find((i) => i.getAttribute('src'));
+        return { state: st.dataset.state, label: st.querySelector('[data-mc-pause]').getAttribute('aria-label'), on: !!on, complete: any ? any.complete : null, src: !!any };
+      });
+      seen.push(r);
+      if (shownAt < 0 && r.on && r.complete === false) shownAt = Date.now() - t0;
+      if (r.complete) break;
+      await pg.waitForTimeout(150);
+    }
+    const before = seen.filter((r) => r.src && !r.complete);
+    ok('sticky phone (5 Mbps): never an idle ▶ while its GIF is on its way (it says Pause)', before.length > 0 && before.every((r) => r.state !== 'idle' && r.label === 'Pause'), JSON.stringify(before.slice(0, 2)));
+    ok('sticky phone: the phone shows its first pixels before the file has fully arrived', shownAt >= 0, `shown at ${shownAt} ms; ${seen.length} samples`);
+    ok('no page errors (14)', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 15 · the lightbox on tablets: never smaller than the page ──
+  if (run(15)) for (const [w, h] of [[834, 1112], [1024, 768], [1180, 820]]) for (const path of ['/cloudflare', '/pff']) {
+    const { ctx, pg, errors } = await page(b, base, path, { w, h, reduced: true });
+    const n = await pg.evaluate(() => document.querySelectorAll('main [data-plate] button.plate__open[data-enlarge]').length);
+    const bad = [];
+    let checked = 0;
+    for (let i = 0; i < n; i++) {
+      const pre = await pg.evaluate((i) => {
+        const bt = document.querySelectorAll('main [data-plate] button.plate__open[data-enlarge]')[i];
+        const plate = bt.closest('[data-plate]');
+        if (plate.closest('[hidden]') || !bt.checkVisibility()) return null;
+        bt.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const v = (plate.querySelector('.plate__dev') ?? plate.querySelector('.plate__view')).getBoundingClientRect();
+        return { w: v.width, h: v.height, label: bt.getAttribute('aria-label') };
+      }, i);
+      if (!pre || pre.w < 40) continue;
+      await pg.evaluate((i) => document.querySelectorAll('main [data-plate] button.plate__open[data-enlarge]')[i].click(), i);
+      await pg.waitForFunction(() => document.querySelector('dialog.detail').open);
+      await pg.waitForTimeout(120);
+      const lb = await pg.evaluate(() => {
+        const box = document.querySelector('[data-dt-item]');
+        const r = box.getBoundingClientRect();
+        const cap = document.querySelector('[data-dt-cap]');
+        const capH = cap.hidden ? 0 : cap.getBoundingClientRect().height;
+        return { w: r.width, h: r.height, nw: parseFloat(box.style.width), vh: innerHeight, capH };
+      });
+      await pg.keyboard.press('Escape');
+      await pg.waitForFunction(() => !document.querySelector('dialog.detail').open);
+      const maxH = Math.min(lb.vh * 0.86, lb.vh - 72 - 76 - (lb.capH ? 12 + lb.capH : 0));
+      if (pre.h > maxH) continue; // its page size does not fit the window's height
+      checked++;
+      if (lb.w < pre.w - 1 && lb.w < lb.nw - 1) bad.push(`${pre.label}: ${Math.round(pre.w)} → ${Math.round(lb.w)}`);
+    }
+    ok(`lightbox ${w}: ${path} figures open at least as wide as on the page (${checked} checked)`, checked > 0 && bad.length === 0, bad.slice(0, 4).join(' | '));
+    if (errors.length) ok(`no page errors (15, ${w} ${path})`, false, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 16 · the lightbox caption, device frames, the disc at 390 ──
+  if (run(16)) {
+    for (const path of ['/csbs', '/orbit', '/fun']) {
+      const { ctx, pg, errors } = await page(b, base, path, { reduced: true });
+      await pg.evaluate(() => document.querySelector('main [data-plate] button.plate__open[data-enlarge]').click());
+      await pg.waitForFunction(() => document.querySelector('dialog.detail').open);
+      const n = await pg.evaluate(() => document.querySelectorAll('main [data-plate] button.plate__open[data-enlarge]').length);
+      const bad = new Set();
+      for (let i = 0; i < n; i++) {
+        await pg.waitForTimeout(60);
+        const r = await pg.evaluate(() => {
+          const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+          const dup = ids.filter((x, k) => ids.indexOf(x) !== k);
+          const foc = document.querySelectorAll('[data-dt-cap] :is(a[href], button, input, [tabindex])').length;
+          return { dup, foc, live: document.querySelector('[data-dt-live]').textContent };
+        });
+        for (const d of r.dup) bad.add(`dup #${d}`);
+        if (r.foc) bad.add(`focusable in caption (${r.live || i})`);
+        await pg.keyboard.press('ArrowRight');
+      }
+      ok(`lightbox caption on ${path}: no duplicate ids, nothing focusable (${n} figures)`, bad.size === 0, [...bad].slice(0, 6).join(' | '));
+      if (errors.length) ok(`no page errors (16, ${path})`, false, errors.join(' | '));
+      await ctx.close();
+    }
+    for (const [path, sel] of [['/fun', '.plate--phone-video'], ['/u-up', '.plate--phone-baked']]) {
+      const { ctx, pg, errors } = await page(b, base, path, { reduced: true });
+      const found = await pg.evaluate((sel) => {
+        const bt = document.querySelector(`main ${sel} button.plate__open[data-enlarge]`) ?? document.querySelector(`main [data-plate]:has(${sel}) button.plate__open[data-enlarge]`);
+        if (!bt) return false;
+        bt.click();
+        return true;
+      }, sel);
+      if (!found) { ok(`lightbox device frame on ${path}`, false, `no ${sel} trigger`); await ctx.close(); continue; }
+      await pg.waitForFunction(() => document.querySelector('dialog.detail').open);
+      await pg.waitForTimeout(200);
+      const r = await pg.evaluate(() => {
+        const box = document.querySelector('[data-dt-item]');
+        const cs = getComputedStyle(box);
+        const a = document.querySelector('[data-dt-mc]').getBoundingClientRect();
+        const v = box.getBoundingClientRect();
+        const over = Math.min(a.right, v.right) > Math.max(a.left, v.left) && Math.min(a.bottom, v.bottom) > Math.max(a.top, v.top);
+        return { clip: cs.clipPath, outline: cs.outlineStyle, device: box.hasAttribute('data-device'), over, kind: box.dataset.kind };
+      });
+      ok(`lightbox device frame on ${path}: clipped as on the page, no hair box, the disc beside it`, r.clip !== 'none' && r.outline === 'none' && r.device && !r.over, JSON.stringify(r));
+      if (errors.length) ok(`no page errors (16, ${path} device)`, false, errors.join(' | '));
+      await ctx.close();
+    }
+    {
+      const { ctx, pg, errors } = await page(b, base, '/pff', { w: 390, h: 844, reduced: true });
+      await pg.evaluate(() => document.querySelector('[data-player-panel="1"] button.plate__open[data-enlarge]').click());
+      await pg.waitForFunction(() => document.querySelector('dialog.detail').open);
+      await pg.waitForTimeout(200);
+      const r = await pg.evaluate(() => {
+        const a = document.querySelector('[data-dt-mc]').getBoundingClientRect();
+        const v = document.querySelector('[data-dt-item]').getBoundingClientRect();
+        const c = document.querySelector('[data-dt-cap]').getBoundingClientRect();
+        const hit = (x) => Math.min(a.right, x.right) > Math.max(a.left, x.left) && Math.min(a.bottom, x.bottom) > Math.max(a.top, x.top);
+        return { onFile: hit(v), onCap: hit(c), kind: document.querySelector('[data-dt-item]').dataset.kind, disc: [Math.round(a.left), Math.round(a.top)], inView: a.bottom <= innerHeight && a.top >= 0 };
+      });
+      ok('lightbox 390: the pause disc sits in the foot row, on neither the file nor its caption', r.kind !== 'image' && !r.onFile && !r.onCap && r.inView, JSON.stringify(r));
+      if (errors.length) ok('no page errors (16, 390)', false, errors.join(' | '));
+      await ctx.close();
+    }
   }
 });
 await closeBrowser();
