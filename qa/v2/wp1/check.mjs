@@ -13,6 +13,9 @@
  *   7. a context loss (WEBGL_lose_context) → flat
  *   8. the shadow's visible extent (alpha > 2 % against white) ends ≥ 16 px before the stage's right and bottom edges
  *      at 1440, 1280, 834 and 390; the slab never overlaps the headline at 1280; the h1 is 4 lines at 1440
+ *   9. a new devicePixelRatio with no new CSS size (a move to another screen) re-renders at the new ratio (capped at 2)
+ *  10. a phone held sideways (844 × 390, 667 × 375) shows the h1's first line above the fold
+ *  11. the press button is described by its hint, and the hint is never loose text (live and flat)
  * Exit code 1 if any check fails.
  */
 import { withServer, closeBrowser, playwright } from '../../../tools/shoot.mjs';
@@ -171,6 +174,56 @@ await withServer(async (base) => {
       if (w === 1280) ok('8b. 1280: the slab never overlaps the headline', geo.slabLeft > geo.textRight, JSON.stringify(geo));
       if (w === 1440) ok('8c. 1440: the h1 is 4 lines', geo.lines === 4, JSON.stringify(geo));
     }
+    await ctx.close();
+  }
+
+  /* 9: the pixel ratio follows the screen (CDP dispatches media-query changes only when the width changes too, so the
+     width moves between 1440 and 1500, where the stage keeps its CSS size and the ResizeObserver stays silent) */
+  {
+    const { ctx, pg } = await page(b, base, '/?hero=rest');
+    await waitState(pg, 'rest', 15000);
+    const cdp = await ctx.newCDPSession(pg);
+    const seen = [];
+    let pass = true;
+    for (const [w, d] of [[1500, 2], [1440, 1], [1500, 1.5], [1440, 3]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: d, mobile: false });
+      await pg.waitForTimeout(1200);
+      await pg.evaluate(() => window.__hero.whenSettled());
+      const m = await pg.evaluate(() => { const c = document.querySelector('[data-hero-stage] canvas'); return [c.clientWidth, c.clientHeight, c.width, c.height]; });
+      const r = Math.min(d, 2);
+      pass &&= m[0] === 560 && m[2] === Math.round(m[0] * r) && m[3] === Math.round(m[1] * r);
+      seen.push(`${d}×: ${m[0]}×${m[1]} css, ${m[2]}×${m[3]} buffer`);
+    }
+    const n0 = await pg.evaluate(() => window.__raf.n);
+    await pg.waitForTimeout(1500);
+    const idle = (await pg.evaluate(() => window.__raf.n)) === n0;
+    ok('9. a new pixel ratio re-renders at that ratio (capped at 2), then idles', pass && idle, seen.join('; '));
+    await ctx.close();
+  }
+
+  /* 10: a phone held sideways */
+  for (const [w, h] of [[844, 390], [667, 375]]) {
+    const { ctx, pg } = await page(b, base, '/?hero=rest', { w, h });
+    await waitState(pg, 'rest', 15000);
+    const geo = await pg.evaluate(() => {
+      const range = document.createRange(); range.selectNodeContents(document.querySelector('#hero-h'));
+      const rects = [...range.getClientRects()];
+      return { stage: Math.round(document.querySelector('[data-hero-stage]').getBoundingClientRect().height), line1: Math.round(Math.max(...rects.filter((r) => Math.abs(r.top - rects[0].top) < 4).map((r) => r.bottom))) };
+    });
+    ok(`10. ${w} × ${h}: the h1's first line is above the fold`, geo.line1 <= h, JSON.stringify(geo));
+    await ctx.close();
+  }
+
+  /* 11: the hint describes the button and is never loose text */
+  for (const mode of ['rest', 'flat']) {
+    const { ctx, pg } = await page(b, base, `/?hero=${mode}`);
+    await waitState(pg, mode, 15000);
+    await pg.waitForTimeout(300);
+    const { nodes } = await (await ctx.newCDPSession(pg)).send('Accessibility.getFullAXTree');
+    const button = nodes.find((n) => !n.ignored && n.role?.value === 'button' && /DATA, DESIGN and NERDS/.test(n.name?.value ?? ''));
+    const loose = nodes.filter((n) => !n.ignored && n.role?.value !== 'button' && /rearrange/.test(n.name?.value ?? ''));
+    const pass = loose.length === 0 && (mode === 'flat' ? !button : /rearrange/.test(button?.description?.value ?? ''));
+    ok(`11. ${mode}: the hint only describes the button`, pass, JSON.stringify({ description: button?.description?.value ?? null, loose: loose.length }));
     await ctx.close();
   }
   await b.close();
