@@ -1,18 +1,19 @@
 ---
 /**
- * Story · WP6 → v2 WP5 (SPEC-V2 §5.3; WP0 M2 removed the clause numbers and leaders). "My Story ↓" (her label, the
- * h2) and her three paragraphs (<p class="story__p" data-v>, her <strong> as authored) on the text axis.
+ * Story · v2 WP5 (SPEC-V2 §5.3). "My Story ↓" (her label, <h2 class="label">) and her three paragraphs
+ * (<p class="body story__p" data-v>: ink-2, her <strong> in ink, as authored). It sits in the head's text column, under
+ * her headline.
  */
 import { about, labels } from '../../content/site';
 import { slugify } from '../../lib/text';
-import Section from './Section.astro';
 const id = slugify(labels.story); // 'my-story'
 ---
-<Section id={id} label={labels.story} class="story">
+<section class="story" id={id} aria-labelledby={`${id}-h`}>
+  <h2 class="story__h label" id={`${id}-h`} data-v>{labels.story}</h2>
   <div class="story__list">
     {about.story.map((s) => <p class="story__p body" data-v set:html={s} />)}
   </div>
-</Section>
+</section>
 <style>
-  .story__list { grid-column: text; display: grid; row-gap: 1.05em; max-inline-size: var(--measure); }
+  .story__list { display: grid; row-gap: 1.05em; margin-block-start: var(--s-5); max-inline-size: 36em; }
 </style>

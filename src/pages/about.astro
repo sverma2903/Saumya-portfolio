@@ -1,15 +1,14 @@
 ---
 /**
- * /about · v2 WP5 owns it (SPEC-V2 §5.3; WP0 M2 removed the sheet number, clause numbers, bubbles and FIG labels).
- *   AboutHeader   her headline · Architecture Portfolio ↗ · her portrait
- *   Story         "My Story ↓" · her three paragraphs
- *   Things I love "Things I love ↓" · Historical Fiction · Blog & Writing · Meditation · Sketching
+ * /about · v2 WP5 (SPEC-V2 §5.3). Her voice, set like a personal essay on the page's one axis:
+ *   AboutHeader     her headline · "My Story ↓" and her three paragraphs · ( Architecture Portfolio ↗ ) | her portrait
+ *   Things I love   "Things I love ↓" · Historical Fiction (Shelf) · Blog & Writing (Writing) · Meditation · Sketching
+ *                   (Salon): her title and words | her books, posts, image or sketches
  * then the footer ("I'd love to connect with you!", Base). LCP = the portrait (preloaded, fetchpriority=high).
+ * No clause numbers, bubbles, rules, mounts, prints, shadows or figure numbers.
  */
 import Base from '../layouts/Base.astro';
 import AboutHeader from '../components/about/AboutHeader.astro';
-import Story from '../components/about/Story.astro';
-import Section from '../components/about/Section.astro';
 import Shelf from '../components/about/Shelf.astro';
 import Writing from '../components/about/Writing.astro';
 import Meditation from '../components/about/Meditation.astro';
@@ -21,6 +20,7 @@ import { slugify, stripHtml } from '../lib/text';
 import type { PageMeta } from '../lib/page';
 
 const page: PageMeta = { kind: 'about' };
+const lovesId = slugify(labels.loves); // 'things-i-love'
 ---
 <Base
   title={`${ui.site.aboutTitle} — ${ui.site.person}`}
@@ -33,24 +33,24 @@ const page: PageMeta = { kind: 'about' };
   jsonLd={personLd()}
 >
   <AboutHeader />
-  <Story />
-  <Section id={slugify(labels.loves)} label={labels.loves}>
-    <div class="loves">
+  <section class="loves wrap" id={lovesId} aria-labelledby={`${lovesId}-h`}>
+    <h2 class="loves__h label" id={`${lovesId}-h`} data-v>{labels.loves}</h2>
+    <div class="loves__list">
       <Shelf />
       <Writing />
       <Meditation />
       <Salon />
     </div>
-  </Section>
+  </section>
 </Base>
 <style>
-  .loves {
-    grid-column: rail-start / notes-end;
-    display: grid;
-    grid-template-columns: subgrid;
-    row-gap: var(--s-10);
+  .loves { padding-block-start: var(--s-10); }
+  .loves__list { display: grid; row-gap: var(--s-9); margin-block-start: var(--s-7); }
+  @media (max-width: 960.98px) {
+    .loves__list { row-gap: var(--s-8); }
   }
-  @media (max-width: 1023.98px) {
-    .loves { row-gap: var(--s-9); }
+  @media (max-width: 639.98px) {
+    .loves { padding-block-start: var(--s-9); }
+    .loves__list { margin-block-start: var(--s-6); }
   }
 </style>

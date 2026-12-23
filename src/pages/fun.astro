@@ -1,9 +1,8 @@
 ---
 /**
- * /fun · v2 WP5 owns it (SPEC-V2 §5.4; WP0 M2 removed the sheet number, FIG labels and the crossword legend — her
- * tiles are the home hero now).
+ * /fun · v2 WP5 (SPEC-V2 §5.4). A calm board of her side projects:
  *   PlayHeader  her headline ✦ · her sub-line
- *   PinBoard    her five items, in her order, on their own stages
+ *   PinBoard    <ul class="play" id="projects">: her five items in her order, each on her stage colour
  * then the footer ("I'd love to connect with you!", Base). LCP = ExpressLanes, preloaded.
  */
 import Base from '../layouts/Base.astro';
@@ -15,7 +14,7 @@ import type { PageMeta } from '../lib/page';
 import { ogImageAlt, ogImagePath } from '../lib/seo';
 
 const page: PageMeta = { kind: 'play' };
-const lcp = play.items[1].media[0].src; // ExpressLanes (§7.2)
+const lcp = play.items[1].media[0].src; // ExpressLanes, the board's one image in its first row
 ---
 <Base
   title={`${ui.site.playTitle} — ${ui.site.person}`}
