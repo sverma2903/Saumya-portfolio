@@ -35,7 +35,8 @@ const { id, title, still = false, class: cls } = Astro.props;
     align-items: start;
   }
   .love__text { display: grid; row-gap: var(--s-4); max-inline-size: 34em; }
-  .love__text > :global(p) { color: var(--ink-2); }
+  /* her paragraphs sit 1.05em apart, as in her story */
+  .love__text > :global(p + p) { margin-block-start: calc(1.05em - var(--s-4)); }
   .love__media { min-inline-size: 0; }
   @media (min-width: 961px) {
     .love { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
