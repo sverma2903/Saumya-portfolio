@@ -51,6 +51,9 @@ describe('typesetting her words (lib/typeset.ts): presentation only', () => {
     expect(keepPhrases('Simplifying E-learning for COVID-era', NEXT_PHRASES)).toBe(
       '<span class="keep">Simplifying <span class="nobr">E-learning</span></span> for <span class="nobr">COVID-era</span>',
     );
+    // bound where her lines balance: "NMLS Resource / Center Redesign", "Simplifying Faculty / Workload Management"
+    expect(keepPhrases('NMLS Resource Center Redesign', NEXT_PHRASES)).toBe('NMLS Resource <span class="keep">Center Redesign</span>');
+    expect(keepPhrases('Simplifying Faculty Workload Management', NEXT_PHRASES)).toBe('Simplifying Faculty <span class="keep">Workload Management</span>');
   });
   test('keepPhrases never changes a character, binds each listed phrase, and ignores a phrase that is not there', () => {
     for (const t of titles) expect(textOf(keepPhrases(t, ['Object Storage', 'approval chain', 'nowhere']))).toBe(t);

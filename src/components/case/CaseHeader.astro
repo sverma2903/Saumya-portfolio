@@ -26,12 +26,13 @@ const layers = plateLayers(cover);
 const padVars = cover.layers.map((l, i) => `--_p${i + 1}: ${Math.round((l.pad ?? 0) * 0.75 * 100) / 100}`).join('; ');
 const top = cover.layers[cover.layers.length - 1].file;
 // presentation-only: the noun phrases of her titles that a line should not split (lib/typeset.ts keepPhrases; exact
-// substrings, textContent unchanged — a phrase no longer in her title is simply ignored)
+// substrings, textContent unchanged — a phrase no longer in her title is simply ignored), chosen so her lines balance
+// and no word is left on a line of its own ("Simplifying Faculty / Workload Management")
 const TITLE_PHRASES: Record<string, readonly string[]> = {
   cloudflare: ['Cloudflare R2', 'Object Storage'],
   pff: ['approval chain', 'federally funded', 'emergency spending'],
   'u-up': ['Shared Experience'],
-  orbit: ['Faculty Workload'],
+  orbit: ['Workload Management'],
 };
 ---
 <header class="case-head" data-case-head>

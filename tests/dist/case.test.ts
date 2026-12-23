@@ -8,6 +8,8 @@
  *   blocks     every block root is .blk.blk--{t} with its ctx id, on its track (measure / is-figure / is-wide) as
  *              blocks-ctx resolves it; every .blk--stats a direct child of its chapter in the measure; headings at
  *              their levels; the stats numeral rule; the feature renderer lib/features.ts chose
+ *   names      every enlarge trigger on the page has its own name (§6.1, " (i of n)" where her caption or context
+ *              repeats); every list of hers keeps role="list" (VoiceOver drops a list styled list-style: none)
  *   contents   nav.contents (named "Contents", JS-only) lists every label with href="#{id}"
  *   next       [data-next] links /{nextCase} once, with her next title and line, and the next card's media as a
  *              decorative still that plays on hover
@@ -192,6 +194,23 @@ describe.each(cases.map((c) => c.slug as CaseSlug))('%s', (slug) => {
         }
       });
     }
+  });
+
+  test('names: every enlarge trigger has a name of its own on the page, as chapterCtxs() gave it', () => {
+    const labels = page().querySelectorAll('main button.plate__open[data-enlarge]').map((b) => b.getAttribute('aria-label') ?? '');
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.every((l) => /^Enlarge(: | image, )/.test(l)), labels.join(' | ')).toBe(true);
+    const dup = labels.filter((l, i) => labels.indexOf(l) !== i);
+    expect(dup, `${slug}: ${dup.join(' | ')}`).toEqual([]);
+    const named = new Set(Object.values(chapters[0].ctxs[0].enlarge ?? {}).flatMap((a) => a.filter((x): x is string => !!x)));
+    for (const l of labels) expect(named.has(l), l).toBe(true);
+  });
+
+  test('lists: every list her blocks render keeps its list role', () => {
+    const lists = page().querySelectorAll('main article.case section.chapter ul, main article.case section.chapter ol');
+    expect(lists.length).toBeGreaterThan(0);
+    const bare = lists.filter((l) => l.getAttribute('role') !== 'list').map((l) => `${l.getAttribute('class')} in ${l.closest('[id]')?.id}`);
+    expect(bare).toEqual([]);
   });
 
   test('contents: a quiet list of every chapter label, linked to its chapter', () => {

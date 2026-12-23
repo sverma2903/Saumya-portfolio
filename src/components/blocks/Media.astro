@@ -6,8 +6,9 @@
  * (1120) when resolveWide() promotes it. A plate her staging caps narrower than its column is centred on the axis,
  * with its caption under its own left edge. Gallery columns > 3 → 2 at 640–1023 → 1 below 640 (PFF's phones: a pan
  * strip below 768). Her caption is the <figcaption data-v> under it (15 px ink-3, ≤ 60ch, 12 px gap). Enlarge labels
- * per §6.1: "Enlarge: {her caption}", else "Enlarge image, {her nearest heading}", plus " (i of n)" in a gallery. No
- * figure numbers, letters, cross-references or dimension tags.
+ * per §6.1: "Enlarge: {her caption}", else "Enlarge image, {her nearest heading}", plus " (i of n)" in a gallery or
+ * wherever the page would repeat a name (chapterCtxs() names them). No figure numbers, letters, cross-references or
+ * dimension tags.
  */
 import type { Block, Media as M } from '../../lib/blocks';
 import { blkAttrs, enlargeOf, stripLabel, type BlockCtx, type StripKey } from '../../lib/blocks-ctx';

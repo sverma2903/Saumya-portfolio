@@ -9,7 +9,7 @@
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, enlargeLabel, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
 import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { alt } from '../../data/alt';
@@ -34,7 +34,7 @@ const capOf = (img: string | undefined): number | undefined => {
         </div>
         {it.img && (
           <div class="insight__fig">
-            <Plate layers={[it.img]} alt={alt(fileOf(it.img))} enlarge={{ label: enlargeLabel({ context: it.title }), capId: `${ctx.id}-i${i}` }} />
+            <Plate layers={[it.img]} alt={alt(fileOf(it.img))} enlarge={enlargeOf({ ...ctx, context: it.title }, { capId: `${ctx.id}-i${i}`, i })} />
           </div>
         )}
       </li>

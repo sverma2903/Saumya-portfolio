@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { cases } from '@/content/site';
 import {
   ENLARGE_MAX, chapterCtxs, enlargeLabel, enlargeOf, isNumeralRow, labelRepeatsHeading, resolveWide, splitChildCtx, stripsOf,
+  triggersOf,
 } from '@/lib/blocks-ctx';
 import { groupFeatures, singleRenderer } from '@/lib/features';
 import type { Block } from '@/lib/blocks';
@@ -102,6 +103,53 @@ describe('blocks-ctx: v2 rules', () => {
     expect(enlargeLabel({ context: 'Personas' })).toBe('Enlarge image, Personas');
     expect(enlargeLabel({ caption: 'Her <strong>caption</strong>', context: 'x', i: 1, n: 3 })).toBe('Enlarge: Her caption (2 of 3)');
     expect(enlargeLabel({ caption: 'word '.repeat(60), context: 'x' }).length).toBeLessThanOrEqual(ENLARGE_MAX);
+  });
+  test('enlarge names are unique on each page, and every trigger a block renders has one', () => {
+    const pages: Record<string, string[]> = {};
+    for (const cs of cases) {
+      const chs = chapterCtxs(cs);
+      const map = chs[0].ctxs[0].enlarge!;
+      expect(map).toBeTruthy();
+      // one map for the page, shared by every ctx (a split child's ctx keeps it)
+      expect(chs.every((ch) => ch.ctxs.every((c) => c.enlarge === map))).toBe(true);
+      const names: string[] = [];
+      const visit = (b: Block, ctx: ReturnType<typeof chapterCtxs>[0]['ctxs'][0]) => {
+        if (b.t === 'split') {
+          b.left.forEach((c, j) => visit(c, splitChildCtx(ctx, 'l', j)));
+          b.right.forEach((c, j) => visit(c, splitChildCtx(ctx, 'r', j)));
+          return;
+        }
+        triggersOf(b, ctx.context).forEach((o, k) => {
+          if (!o) return;
+          // what the block's component asks for (the stored name wins over the caller's own caption / context)
+          const n = enlargeOf({ ...ctx, context: o.context }, { caption: o.caption, i: k }).label;
+          expect(n).toBe(map[ctx.id]?.[k]);
+          names.push(n);
+        });
+      };
+      for (const ch of chs) ch.section.blocks.forEach((b, i) => visit(b, ch.ctxs[i]));
+      for (const n of names) {
+        expect(n.length, n).toBeLessThanOrEqual(ENLARGE_MAX);
+        expect(n).toMatch(/^Enlarge(: | image, )/);
+      }
+      expect(names.length).toBe(Object.values(map).flatMap((a) => a.filter(Boolean)).length);
+      const dup = names.filter((n, i) => names.indexOf(n) !== i);
+      expect(dup, cs.slug).toEqual([]);
+      pages[cs.slug] = names;
+    }
+    // her repeats, numbered in page order: three images under one heading, two features of one title, a caption she
+    // repeats (Orbit's concepts 4 and 5), a gallery under one caption
+    expect(pages.cloudflare).toEqual(expect.arrayContaining(['Enlarge image, Mapping the Pain Points (1 of 3)', 'Enlarge image, Mapping the Pain Points (3 of 3)']));
+    expect(pages.orbit).toEqual(expect.arrayContaining(['Enlarge image, Workload Balance Dashboard (1 of 2)', 'Enlarge image, Workload Balance Dashboard (2 of 2)']));
+    expect(pages.orbit.filter((n) => n.startsWith('Enlarge: The scan generates draft evidence statements')).length).toBeGreaterThan(1);
+    expect(pages.educademy).toEqual(expect.arrayContaining(['Enlarge: See Detailed Competitive Analysis (1 of 2)', 'Enlarge: See Detailed Competitive Analysis (2 of 2)']));
+    // a name that is already unique keeps no number
+    expect(pages.cloudflare).toContain('Enlarge: Separate tab vs. inline on the bucket page');
+    // a walkthrough member (one trigger) takes its one name, whatever position its run numbers it by
+    const pff = chapterCtxs(bySlug('pff'));
+    const run = pff.flatMap((ch) => ch.groups.flatMap((g) => (g.kind === 'run' ? g.indices.map((i) => ch.ctxs[i]) : [])));
+    expect(run.length).toBeGreaterThan(2);
+    for (const [i, c] of run.entries()) expect(enlargeOf(c, { i, n: run.length }).label).toBe(c.enlarge![c.id]![0]);
   });
   test('pan-strip region names are unique on each page', () => {
     for (const cs of cases) {

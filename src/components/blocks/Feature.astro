@@ -57,7 +57,7 @@ const cls = ['feature', `feature--${r}`, block.flip && r === 'split' && 'feature
   )}
   {mm && (
     <div class:list={['feature__fig', bleed && `feature__fig--bleed-${bleed}`]} data-bleed={bleed} style={maxW ? `--_max: ${maxW}px` : undefined}>
-      {block.media.map((x) => <Plate layers={[x]} alt={alt(fileOf(x))} enlarge={enlargeOf(own, { capId: titleId })} describedBy={textId} class="feature__plate" />)}
+      {block.media.map((x, j) => <Plate layers={[x]} alt={alt(fileOf(x))} enlarge={enlargeOf(own, { capId: titleId, i: j })} describedBy={textId} class="feature__plate" />)}
     </div>
   )}
 </div>

@@ -4,8 +4,9 @@
  * whose items are subgrids of two rows, so her labels share one top line across the row whatever her values wrap to.
  *   numeral rows  every value a short figure ("~60%", "~ 600 K", "> 80%") → serif --fs-stat-xl, unbroken
  *   phrase rows   any value with words (Cloudflare, PFF) → serif --fs-stat, balanced; her figure with its sign and
- *                 unit, her compounds and her noun phrases unbroken ("> 13 PB / of user data"); the
- *                 columns share the measure by content (auto), so no figure is stranded on a line of its own
+ *                 unit, her compounds and her noun phrases unbroken ("> 13 PB / of user data"); equal
+ *                 columns, each at least as wide as its longest unbreakable piece ("> 3 community-built"), so no
+ *                 figure is stranded on a line of its own and her identical labels wrap alike
  * Values hang from one top line; labels share the next. A value is her whole string, never split into number and unit. Her label sits --s-3 under it (15 px ink-3, her <br>
  * honoured). Below 640: one column, 24 px apart. No lines, dimension marks or superscripts. The legacy anchors that
  * name this block sit inside it.
@@ -38,9 +39,10 @@ const numerals = isNumeralRow(block.items.map((it) => it.v));
     column-gap: var(--s-6); row-gap: var(--s-3);
   }
   /* two rows per stat (value, label) on the parent's tracks: labels align across the row */
-  /* a phrase row shares the measure by what each of her values needs, so a long phrase ("> 3 community-built
-     alternatives") takes two lines instead of stranding its figure on a line of its own */
-  .stats--phrase { grid-template-columns: repeat(3, auto); }
+  /* a phrase row: equal tracks, each at least as wide as its value's longest unbreakable piece ("> 3 community-built"
+     keeps its line instead of stranding "> 3"), the others sharing the rest equally, so her repeated source labels
+     wrap alike across the row */
+  .stats--phrase { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
   .stats--phrase .stat { min-inline-size: auto; }
   .stat { grid-row: span 2; display: grid; grid-template-rows: subgrid; align-content: start; min-inline-size: 0; }
   .stat__v {

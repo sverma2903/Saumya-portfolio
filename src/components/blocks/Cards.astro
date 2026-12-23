@@ -3,7 +3,10 @@
  * Cards · v2 (SPEC-V2 §6 `cards`; WP3). A borderless grid at her `cols`, in the figure column (wide when she has four
  * or more columns, or images):
  *  plain     her optional image on top (radius --r-sm, a 1 px inset --hair edge), her kicker ("GOAL 1") as an eyebrow, her title, her text
- *  icon      her icon at 48 px height (contained, her staging scale), her title, her text
+ *  icon      her icon at 48 px height (contained, her staging scale), her title, her text; her scene illustrations
+ *            (ILLUS: Orbit's Teaching / Service / Research) are drawn as illustrations, 104 px tall, and a row of three
+ *            of them with titles only stays three across on phones (about 80–104 px each), so three single words never
+ *            fill a phone screen
  *  numbered  a plain serif numeral (1, 2, 3 in her order; chrome, aria-hidden) above her title. One column (Orbit's
  *            concepts): the numeral hangs to the left of the reading axis (figure-start → measure-end, ≥ 961), so her
  *            titles and text keep the measure; below 961 it sits in a 56 px gutter inside the measure
@@ -24,9 +27,15 @@ const hang = variant === 'numbered' && cols === 1;
 // her columns at 640–1023: two for three or more (her five: three, then two at 640–960), as typed for one or two
 const step = cols === 5 ? 'cards--five' : cols >= 3 ? 'cards--many' : undefined;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
+// presentation only: her scene illustrations (a teacher at a whiteboard, a seated audience, a researcher at a desk),
+// which an icon's 48 px would turn into smudges. Their natural size can't tell them from icons (Educademy's logos are
+// as large), so they are named here; a file no longer in her cards is simply ignored
+const ILLUS = new Set(['8Oj19nTyi3TGaDlAbrh8XbRKFgQ.png', '1XIqZxBq1JxP1ZsNmdwPLEVykA.png', 'F4gh7ziTdTWaHThSc6cAFiFFr60.png']);
+const isIllus = (img?: Parameters<typeof fileOf>[0]) => variant === 'icon' && !!img && ILLUS.has(fileOf(img));
+const trio = cols === 3 && block.items.every((it) => isIllus(it.img) && !it.html && !it.kicker);
 ---
 <div {...blkAttrs('cards', ctx, hang && 'is-hang')}>
-  <ul class:list={['cards', `cards--${variant}`, step, { 'cards--hang': hang }]} role="list" style={`--_c: ${cols}`}>
+  <ul class:list={['cards', `cards--${variant}`, step, { 'cards--hang': hang, 'cards--trio': trio }]} role="list" style={`--_c: ${cols}`}>
     {block.items.map((it, i) => {
       const file = it.img ? fileOf(it.img) : '';
       return (
@@ -34,7 +43,7 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
           {variant === 'numbered' && <span class="card__num" aria-hidden="true">{i + 1}</span>}
           {it.img && (
             variant === 'icon'
-              ? <img class="card__icon" src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" style={`--_s: ${stagingOf(file).scale ?? 1}`} />
+              ? <img class:list={['card__icon', { 'card__icon--illus': isIllus(it.img) }]} src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" style={`--_s: ${stagingOf(file).scale ?? 1}`} />
               : <span class="card__pic"><img class="card__img" src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" /></span>
           )}
           <div class="card__body">
@@ -68,6 +77,8 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
     block-size: 48px; inline-size: auto; max-inline-size: 100%; object-fit: contain; object-position: left;
     scale: var(--_s, 1); transform-origin: left center;
   }
+  /* her scene illustrations: drawn as illustrations (v1 showed them at 88 px in a well) */
+  .card__icon--illus { block-size: 104px; }
   /* numbered: a plain serif numeral above her title */
   .card__num {
     font-family: var(--serif); font-weight: var(--w-serif); font-size: 2.5rem; line-height: 1;
@@ -78,7 +89,13 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
   @media (max-width: 1199.98px) { .cards--five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 1023.98px) { .cards--many { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 960px) { .cards--five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 639.98px) { .cards { grid-template-columns: minmax(0, 1fr); row-gap: 40px; } }
+  @media (max-width: 639.98px) {
+    .cards { grid-template-columns: minmax(0, 1fr); row-gap: 40px; }
+    /* three illustrations with one-word titles: still three across (a square of up to 104 px each) */
+    .cards--trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+    .cards--trio .card { gap: var(--s-3); }
+    .cards--trio .card__icon--illus { inline-size: 100%; max-inline-size: 104px; block-size: auto; aspect-ratio: 1; }
+  }
 
   /* one numbered column: the numeral hangs, her text keeps the measure */
   .cards--hang { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-6); }
