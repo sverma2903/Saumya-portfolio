@@ -13,6 +13,14 @@
  *   4  the lightbox opens from a figure, says "Image i of n", ← → step, Esc closes, and focus returns to the trigger
  *   5  a click on the file toggles fit ↔ 1:1 and a drag pans; a second click returns to fit
  *   6  the one pause button stops and restarts a GIF; a strip's media still opens the lightbox
+ *   7  Save-Data (navigator.connection.saveData): a still card GIF still shows its still frame (with ImageDecoder and
+ *      with gifuct-js), while a moving GIF waits on its ground with ▶ and loads nothing
+ *   8  loading: a GIF shows its first frames before its last byte (20 Mbps), its button says Pause meanwhile, and a press
+ *      on it pauses (and says Play)
+ *   9  the lightbox keeps her GIF's alt in the accessibility tree while a still stands in (reduced motion; after Pause),
+ *      opens on a still (never an empty box) and stops the motion on the press; zoomed, the ‹ › leave the tab order
+ *  10  the Highlights player under reduced motion: selecting a step (arrows, a click) never starts motion; its ▶ does
+ *  11  without ImageDecoder no long task over 200 ms while scrolling /cloudflare and /pff (the still decodes in a Worker)
  * Until WP2 lands the home cards, the card's `still` and `[data-hover-play]` (WP2's markup, SPEC-V2 §5.1) are put on
  * the home stub's GIF plates by an init script before any module runs.
  * Exit 1 if any check fails.
@@ -20,6 +28,9 @@
 import { withServer, browser, closeBrowser } from '../../../tools/shoot.mjs';
 
 const port = process.argv.find((a) => a.startsWith('--port='))?.split('=')[1] ?? '4745';
+// --only=7,9: run those sections only
+const only = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]?.split(',').map(Number);
+const run = (n) => !only || only.includes(n);
 process.env.SHOOT_PORT = port;
 const CSBS = 'hc5LSNViBiB98sAACx272BNZYw.gif';
 const CF = 'xVY62d93p5rA2uqmmKmIQwjR8I.gif';
@@ -36,10 +47,23 @@ function cardsInit() {
   }).observe(document, { childList: true, subtree: true });
 }
 
-async function page(b, base, path, { reduced = false, noDecoder = false, cards = false, w = 1440, h = 900 } = {}) {
+/** Save-Data, as the head script reads it */
+function saveDataInit() {
+  Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ saveData: true, effectiveType: '4g', addEventListener() {}, removeEventListener() {} }) });
+}
+
+/** every long task, from navigation on */
+function longTaskInit() {
+  window.__long = [];
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push({ t: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true }); } catch { /* unsupported */ }
+}
+
+async function page(b, base, path, { reduced = false, noDecoder = false, cards = false, save = false, longTasks = false, w = 1440, h = 900 } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   if (noDecoder) await ctx.addInitScript(() => { delete window.ImageDecoder; });
   if (cards) await ctx.addInitScript(cardsInit);
+  if (save) await ctx.addInitScript(saveDataInit);
+  if (longTasks) await ctx.addInitScript(longTaskInit);
   const pg = await ctx.newPage();
   const errors = [];
   pg.on('pageerror', (e) => errors.push(e.message));
@@ -74,7 +98,7 @@ await withServer(async (base) => {
   const b = await browser();
 
   // ── 1 · the gifuct-js still ──
-  {
+  if (run(1)) {
     const A = await page(b, base, '/', { cards: true });
     const a = await still(A.pg, CSBS);
     const B = await page(b, base, '/', { cards: true, noDecoder: true });
@@ -95,7 +119,7 @@ await withServer(async (base) => {
   }
 
   // ── 2 · hover-play ──
-  {
+  if (run(2)) {
     const { ctx, pg, errors } = await page(b, base, '/', { cards: true });
     const sel = `[data-plate][data-file="${CF}"]`;
     await still(pg, CF);
@@ -131,7 +155,7 @@ await withServer(async (base) => {
   }
 
   // ── 3 · reduced motion keeps every GIF still ──
-  for (const path of ['/cloudflare', '/pff', '/u-up', '/csbs']) {
+  if (run(3)) for (const path of ['/cloudflare', '/pff', '/u-up', '/csbs']) {
     const { ctx, pg, errors } = await page(b, base, path, { reduced: true });
     const H = await pg.evaluate(() => document.body.scrollHeight);
     let playing = [];
@@ -157,7 +181,7 @@ await withServer(async (base) => {
   }
 
   // ── 4 · 5 · the lightbox ──
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
+  if (run(4)) for (const [w, h] of [[1440, 900], [390, 844]]) {
     const { ctx, pg, errors } = await page(b, base, '/cloudflare', { w, h });
     const trig = pg.locator('main button.plate__open[data-enlarge]').nth(3);
     await trig.scrollIntoViewIfNeeded();
@@ -192,6 +216,16 @@ await withServer(async (base) => {
     await pg.waitForTimeout(400);
     const z1 = await pg.evaluate(() => document.querySelector('dialog.detail').hasAttribute('data-zoomed'));
     const t1 = await tf();
+    // zoomed, the faded ‹ › are out of the tab order: Tab from Close never lands on an invisible button
+    const navOut = await pg.evaluate(() => {
+      const d = document.querySelector('dialog.detail');
+      const nav = [...d.querySelectorAll('[data-dt-act="prev"], [data-dt-act="next"]')];
+      d.querySelector('[data-dt-act="close"]').focus();
+      return nav.every((b) => b.inert);
+    });
+    const reach = [];
+    for (let i = 0; i < 4; i++) { await pg.keyboard.press('Tab'); reach.push(await pg.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName)); }
+    ok(`lightbox ${w}: zoomed, the ‹ › are inert and Tab never reaches them`, z1 && navOut && !reach.some((l) => /Previous|Next image/.test(l ?? '')), reach.join(' → '));
     await pg.mouse.move(w / 2, h / 2); await pg.mouse.down(); await pg.mouse.move(w / 2 - 120, h / 2 - 60, { steps: 6 }); await pg.mouse.up();
     await pg.waitForTimeout(300);
     const t2 = await tf();
@@ -209,7 +243,7 @@ await withServer(async (base) => {
   }
 
   // ── 6 · the pause button; a strip's media opens the lightbox ──
-  {
+  if (run(6)) {
     const { ctx, pg, errors } = await page(b, base, '/cloudflare');
     const sel = '[data-plate][data-kind="gif"]';
     const plate = pg.locator(sel).first();
@@ -236,6 +270,148 @@ await withServer(async (base) => {
     ok('390: a tap on a strip\'s media opens the lightbox', await M.pg.evaluate(() => document.querySelector('dialog.detail').open));
     ok('no page errors (6)', [...errors, ...M.errors].length === 0, [...errors, ...M.errors].join(' | '));
     await M.ctx.close();
+  }
+
+  // ── 7 · Save-Data ──
+  if (run(7)) for (const noDecoder of [false, true]) {
+    const { ctx, pg, errors } = await page(b, base, '/', { cards: true, save: true, noDecoder });
+    const saved = await pg.evaluate(() => document.documentElement.hasAttribute('data-save'));
+    const out = [];
+    for (const [file, frame] of [[CF, 0], [CSBS, 17]]) {
+      let r;
+      try { r = await still(pg, file, 40000); } catch { r = { frame: -1, hidden: true }; }
+      const st = await pg.evaluate((f) => { const p = document.querySelector(`[data-plate][data-file="${f}"]`); return { state: p.dataset.state, src: !!p.querySelector('img[data-gif]').getAttribute('src') }; }, file);
+      out.push(r.frame === frame && !r.hidden && st.state === 'paused' && !st.src);
+    }
+    ok(`Save-Data${noDecoder ? ' (gifuct-js)' : ''}: the still cards show their stills (0 and 17), unmounted`, saved && out.every(Boolean), JSON.stringify(out));
+    ok(`no page errors (7${noDecoder ? 'b' : 'a'})`, errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+  if (run(7)) {
+    const { ctx, pg } = await page(b, base, '/cloudflare', { save: true });
+    const sel = '#prototype-0 [data-plate][data-kind="gif"]';
+    await pg.locator(sel).scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(1500);
+    const r = await pg.evaluate((s) => { const p = document.querySelector(s); const b = p.querySelector('[data-mc-pause]'); return { state: p.dataset.state, src: !!p.querySelector('img[data-gif]').getAttribute('src'), label: b.getAttribute('aria-label'), op: getComputedStyle(b.closest('.mc')).opacity }; }, sel);
+    ok('Save-Data: a moving GIF waits on its ground with a visible ▶ "Play", loading nothing', r.state === 'paused' && !r.src && r.label === 'Play' && r.op === '1', JSON.stringify(r));
+    await ctx.close();
+  }
+
+  // ── 8 · loading: frames before the last byte; the button says Pause ──
+  if (run(8)) {
+    const { ctx, pg, errors } = await page(b, base, '/cloudflare');
+    const cdp = await ctx.newCDPSession(pg);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 20e6 / 8, uploadThroughput: 2e6 / 8 });
+    const sel = '#prototype-1 [data-plate][data-kind="gif"]';
+    await pg.locator(sel).scrollIntoViewIfNeeded();
+    const t0 = Date.now();
+    const seen = [];
+    let shownAt = -1;
+    while (Date.now() - t0 < 6000) {
+      const r = await pg.evaluate((s) => {
+        const p = document.querySelector(s);
+        const img = p.querySelector('img[data-gif]');
+        const b = p.querySelector('[data-mc-pause]');
+        return { state: p.dataset.state, label: b.getAttribute('aria-label'), mcPlaying: b.closest('.mc').hasAttribute('data-playing'), nw: img.naturalWidth, op: getComputedStyle(img).opacity, complete: img.complete };
+      }, sel);
+      seen.push(r);
+      if (shownAt < 0 && r.nw > 0 && r.op === '1' && r.state === 'loading') shownAt = Date.now() - t0;
+      if (r.state === 'playing') break;
+      await pg.waitForTimeout(250);
+    }
+    const loading = seen.filter((r) => r.state === 'loading');
+    ok('loading (20 Mbps): her GIF paints its first frames before its last byte', shownAt >= 0, `shown at ${shownAt} ms; ${loading.length} loading samples`);
+    ok('loading: the button says Pause (hover or focus only) while the GIF is on its way', loading.length > 0 && loading.every((r) => r.label === 'Pause' && r.mcPlaying), JSON.stringify(loading.slice(0, 2)));
+    // a press while it loads pauses it, and the button then says Play
+    const st = await pg.evaluate((s) => document.querySelector(s).dataset.state, sel);
+    await pg.locator(sel).hover();
+    await pg.locator(`${sel} [data-mc-pause]`).click();
+    await pg.waitForTimeout(300);
+    const after = await pg.evaluate((s) => { const p = document.querySelector(s); return { state: p.dataset.state, label: p.querySelector('[data-mc-pause]').getAttribute('aria-label') }; }, sel);
+    ok('loading: a press on Pause pauses it, and it then says Play', after.state === 'paused' && after.label === 'Play', `${st} → ${JSON.stringify(after)}`);
+    ok('no page errors (8)', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 9 · the lightbox and a GIF's still ──
+  if (run(9)) {
+    const gifSel = '#prototype-0 [data-plate][data-kind="gif"]';
+    const R = await page(b, base, '/cloudflare', { reduced: true });
+    const file = await R.pg.evaluate((s) => document.querySelector(s).dataset.file, gifSel);
+    const alt = await R.pg.evaluate((s) => document.querySelector(`${s} img[data-gif]`).alt, gifSel);
+    await still(R.pg, file);
+    await R.pg.locator(`${gifSel} button.plate__open`).click();
+    await R.pg.waitForFunction(() => document.querySelector('dialog.detail').open);
+    await R.pg.waitForTimeout(250);
+    const r0 = await R.pg.evaluate(() => { const box = document.querySelector('[data-dt-item]'); const c = box.querySelector('[data-dt-poster]'); return { state: box.dataset.state, poster: !c.hidden && c.width > 0, label: document.querySelector('[data-dt-act="toggle"]').getAttribute('aria-label') }; });
+    const aria0 = await R.pg.locator('dialog.detail').ariaSnapshot();
+    ok('lightbox, reduced motion: a GIF opens on a still at once (the page plate\'s), ▶ "Play"', r0.poster && r0.state === 'paused' && r0.label === 'Play', JSON.stringify(r0));
+    ok('lightbox, reduced motion: her alt stays in the dialog\'s accessibility tree', aria0.includes(`img "${alt.slice(0, 40)}`), aria0.split('\n').filter((l) => /img/.test(l)).join(' | ') || aria0.slice(0, 200));
+    await R.pg.waitForFunction(() => { const c = document.querySelector('[data-dt-poster]'); return c.width === Number(document.querySelector('[data-dt-img]').getAttribute('width')); }, null, { timeout: 30000 }).catch(() => {});
+    const native = await R.pg.evaluate(() => { const c = document.querySelector('[data-dt-poster]'); return { w: c.width, nw: Number(document.querySelector('[data-dt-img]').getAttribute('width')), src: !!document.querySelector('[data-dt-img]').getAttribute('src') }; });
+    ok('lightbox, reduced motion: the native-size poster replaces the seed, and the file never moves', native.w === native.nw && !native.src, JSON.stringify(native));
+    ok('no page errors (9a)', R.errors.length === 0, R.errors.join(' | '));
+    await R.ctx.close();
+
+    const M = await page(b, base, '/cloudflare');
+    await M.pg.locator(gifSel).scrollIntoViewIfNeeded();
+    await M.pg.waitForFunction((s) => document.querySelector(s).dataset.state === 'playing', gifSel, { timeout: 30000 }).catch(() => {});
+    await M.pg.locator(`${gifSel} button.plate__open`).click();
+    await M.pg.waitForFunction(() => document.querySelector('[data-dt-item]')?.dataset.state === 'playing', null, { timeout: 30000 }).catch(() => {});
+    const playing = await M.pg.evaluate(() => document.querySelector('[data-dt-item]').dataset.state);
+    await M.pg.locator('[data-dt-act="toggle"]').click();
+    const r1 = await M.pg.evaluate(() => { const c = document.querySelector('[data-dt-poster]'); const i = document.querySelector('[data-dt-img]'); return { poster: !c.hidden && c.width > 0, src: !!i.getAttribute('src'), state: document.querySelector('[data-dt-item]').dataset.state, label: document.querySelector('[data-dt-act="toggle"]').getAttribute('aria-label') }; });
+    const aria1 = await M.pg.locator('dialog.detail').ariaSnapshot();
+    ok('lightbox: Pause stops the motion at once (a still is up, the file unmounted)', playing === 'playing' && r1.poster && !r1.src && r1.label === 'Play', `${playing} → ${JSON.stringify(r1)}`);
+    ok('lightbox: after Pause her alt stays in the dialog\'s accessibility tree', aria1.includes(`img "${alt.slice(0, 40)}`), aria1.split('\n').filter((l) => /img/.test(l)).join(' | ') || aria1.slice(0, 200));
+    await M.pg.locator('[data-dt-act="toggle"]').click();
+    await M.pg.waitForFunction(() => document.querySelector('[data-dt-item]').dataset.state === 'playing', null, { timeout: 30000 }).catch(() => {});
+    const r2 = await M.pg.evaluate(() => ({ state: document.querySelector('[data-dt-item]').dataset.state, poster: !document.querySelector('[data-dt-poster]').hidden, label: document.querySelector('[data-dt-act="toggle"]').getAttribute('aria-label') }));
+    ok('lightbox: Play takes the motion back over the still', r2.state === 'playing' && !r2.poster && r2.label === 'Pause', JSON.stringify(r2));
+    ok('no page errors (9b)', M.errors.length === 0, M.errors.join(' | '));
+    await M.ctx.close();
+  }
+
+  // ── 10 · the Highlights player under reduced motion ──
+  if (run(10)) {
+    const { ctx, pg, errors } = await page(b, base, '/pff', { reduced: true });
+    await pg.locator('[data-player]').scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(1200);
+    const st = () => pg.evaluate(() => [...document.querySelectorAll('[data-player-panel]')].map((p) => {
+      const plate = p.querySelector('[data-plate]');
+      const v = plate.querySelector('video');
+      return { state: plate.dataset.state, moving: v ? !v.paused : !!plate.querySelector('img[data-gif]').getAttribute('src') };
+    }));
+    await pg.locator('[data-player-tab="0"]').focus();
+    await pg.keyboard.press('ArrowDown');
+    await pg.waitForTimeout(1500);
+    const s1 = await st();
+    await pg.locator('[data-player-tab="3"]').click();
+    await pg.waitForTimeout(1500);
+    const s3 = await st();
+    ok('player, reduced motion: ArrowDown and a click select a step without starting it', !s1.some((x) => x.moving) && !s3.some((x) => x.moving), JSON.stringify([s1[1], s3[3]]));
+    await pg.locator('[data-player-panel="3"] [data-mc-pause]').click();
+    await pg.waitForTimeout(1500);
+    const s4 = await st();
+    ok('player, reduced motion: the step\'s own ▶ plays it', s4[3].moving, JSON.stringify(s4[3]));
+    ok('no page errors (10)', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 11 · no long tasks without ImageDecoder ──
+  if (run(11)) for (const [path, reduced] of [['/cloudflare', false], ['/cloudflare', true], ['/pff', false]]) {
+    const { ctx, pg, errors } = await page(b, base, path, { noDecoder: true, longTasks: true, reduced });
+    await pg.waitForTimeout(500);
+    const from = await pg.evaluate(() => performance.now());
+    const H = await pg.evaluate(() => document.body.scrollHeight);
+    for (let y = 0; y < H; y += 450) { await pg.evaluate((y) => scrollTo(0, y), y); await pg.waitForTimeout(400); }
+    await pg.waitForTimeout(4000);
+    const long = await pg.evaluate((f) => window.__long.filter((e) => e.t >= f).map((e) => Math.round(e.d)), from);
+    const worst = Math.max(0, ...long);
+    ok(`no ImageDecoder${reduced ? ', reduced motion' : ''}: no long task over 200 ms while scrolling ${path}`, worst <= 200, `${long.length} long tasks, worst ${worst} ms`);
+    if (errors.length) ok(`no page errors on ${path} (11)`, false, errors.join(' | '));
+    await ctx.close();
   }
 });
 await closeBrowser();

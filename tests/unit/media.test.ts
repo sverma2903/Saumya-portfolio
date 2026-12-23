@@ -17,6 +17,7 @@ import type { Block } from '@/lib/blocks';
 import { clock, containRect, enlargeable, hasAlpha, kindOf } from '@/components/media/media-lib';
 import { newScan, readThrough, scanTo, truncated } from '@/scripts/media/gif-scan';
 import { compositeFrame } from '@/scripts/media/gifuct';
+import { decompressFrame, parseGIF } from 'gifuct-js';
 
 const points = (poly: string): number[][] => poly.split(',').map((p) => p.trim().split(/\s+/).map((v) => parseFloat(v)));
 
@@ -213,6 +214,7 @@ describe('per-file staging decisions checked against her original pages', () => 
 
 describe('GIF stills without ImageDecoder: the bytes up to the frame, composited (gif-scan.ts, gifuct.ts)', () => {
   const bytesOf = (f: string) => new Uint8Array(fs.readFileSync(path.join('public/media', f)));
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i]);
   const gifs = Object.entries(staging).filter(([, s]) => s.gif);
 
   test('the scanner counts every frame of her GIFs (as staged) and ends each file at its trailer', () => {
@@ -235,7 +237,7 @@ describe('GIF stills without ImageDecoder: the bytes up to the frame, composited
     const b = compositeFrame(buf, 17)!;
     expect(a.frame).toBe(17);
     expect([a.w, a.h]).toEqual([b.w, b.h]);
-    expect(Buffer.from(a.data).equals(Buffer.from(b.data))).toBe(true);
+    expect(same(a.data, b.data)).toBe(true);
     // a complete frame: every pixel painted (her capture has no transparent hole)
     let transparent = 0;
     for (let i = 3; i < a.data.length; i += 4) if (a.data[i] === 0) transparent++;
@@ -260,8 +262,25 @@ describe('GIF stills without ImageDecoder: the bytes up to the frame, composited
     expect(cancelled).toBe(true);
     expect(pulled).toBeLessThan(buf.length / 4);
     const end = scanTo(buf, buf.length, 0, newScan());
-    expect(Buffer.from(got!).equals(Buffer.from(truncated(buf, end)))).toBe(true);
+    expect(same(got!, truncated(buf, end))).toBe(true);
     expect(compositeFrame(got!, 0)?.frame).toBe(0);
+  });
+
+  test('painting from colour indices equals gifuct-js\'s own RGBA patches, composited (U-Up sXzdMl, its poster 24)', () => {
+    const buf = bytesOf('sXzdMl4SEFeL4sF51iLLjSHVoDo.gif');
+    const gif = parseGIF(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+    const W = gif.lsd.width, H = gif.lsd.height;
+    const ref = new Uint8ClampedArray(W * H * 4);
+    const frames = gif.frames.filter((f) => 'image' in f);
+    for (let i = 0; i <= 24; i++) {
+      const fr = decompressFrame(frames[i] as Parameters<typeof decompressFrame>[0], gif.gct, true);
+      const d = fr.dims;
+      for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) {
+        const s = (y * d.width + x) * 4, o = ((y + d.top) * W + x + d.left) * 4;
+        if (fr.patch[s + 3]) ref.set(fr.patch.subarray(s, s + 4), o);
+      }
+    }
+    expect(same(compositeFrame(buf, 24)!.data, ref)).toBe(true);
   });
 
   test('a frame past the end clamps to the last frame; bytes that are no GIF decode to nothing', () => {
