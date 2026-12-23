@@ -1,0 +1,79 @@
+---
+/**
+ * ProjectMini · v2 WP2 (SPEC-V2 §5.1). One of her two further projects (Orbit, Educademy) under the four cards: a
+ * small 3:2 thumbnail of her Play media on her Play tone, her Play title as the link (stretched over the mini), and
+ * her Context · Timeline. No heading of ours above them: their list is named "More projects" for assistive tech only.
+ *
+ *   Orbit       her backdrop fills the thumbnail (her `fit: cover`), the laptop contained over it with a 7 % inset
+ *   Educademy   her phone image, contained
+ *
+ * Layout: thumbnail 184 × 123 beside the copy (≥ 640), 128 × 85 beside it (375–639), 128 × 85 above it (< 375, where
+ * a column beside it would set her title a word a line). The copy hangs from the thumbnail's top edge.
+ * The thumbnail is aria-hidden (the link names the project; the images are described on its page).
+ */
+import Plate from '../media/Plate.astro';
+import type { CaseEntry } from '../../data/cases';
+import { keepCompounds } from '../../lib/typeset';
+import { isCaps } from './caps';
+
+interface Props { entry: CaseEntry }
+const { entry } = Astro.props;
+const mini = entry.mini!;
+---
+<article class="mini" data-hover-play>
+  <div class="mini__media" aria-hidden="true" style={`background: ${mini.tone}`}>
+    <Plate layers={mini.layers} aspect={3 / 2} frame="bare" still enlarge={false} alt="" class="mini__plate" />
+  </div>
+  <div class="mini__copy">
+    <h3 class="mini__title"><a class="mini__link" href={entry.href} data-v set:html={keepCompounds(entry.title.text)} /></h3>
+    <p class="mini__meta">{entry.tags.map((t, i, all) => (
+      <Fragment><span class="mini__unit"><span class:list={['mini__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span>{i < all.length - 1 && <span class="mini__dot" data-chrome aria-hidden="true">&nbsp;·</span>}</span>{i < all.length - 1 && ' '}</Fragment>
+    ))}</p>
+  </div>
+</article>
+<style>
+  .mini {
+    position: relative; min-inline-size: 0;
+    display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: var(--s-5); align-items: start;
+  }
+  /* the copy hangs from the thumbnail's top edge, so the two titles of a row start on one line whatever their wrap */
+  .mini__copy { padding-block-start: var(--s-3); }
+  .mini__media { position: relative; aspect-ratio: 3 / 2; overflow: hidden; isolation: isolate; border-radius: var(--r-sm); }
+  .mini__media :global(.mini__plate) { position: absolute; inset: 0; }
+
+  .mini__title {
+    font-family: var(--serif); font-weight: var(--w-serif); font-size: var(--fs-mini);
+    line-height: 1.22; letter-spacing: -.006em; color: var(--ink); text-wrap: balance;
+  }
+  .mini__link { color: inherit; text-decoration-line: none; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+  .mini__link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
+  .mini__link:hover { color: inherit; }
+  @media (hover: hover) {
+    .mini:hover .mini__link { text-decoration-line: underline; text-decoration-color: rgb(18 18 18 / .35); }
+  }
+  .mini__link:focus-visible { outline: none; }
+  .mini__link:focus-visible::after { outline: 2px solid var(--rust-deep); outline-offset: 8px; }
+
+  .mini__meta {
+    margin-block-start: var(--s-2);
+    font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.4; color: var(--ink-3);
+  }
+  /* each tag and the dot after it are one atomic unit, as on the cards: a date never breaks at its dash and the dot
+     never starts a line */
+  .mini__unit { display: inline-block; }
+  .mini__tag.is-caps { letter-spacing: .05em; }
+
+  @media (max-width: 639.98px) {
+    .mini { grid-template-columns: 128px minmax(0, 1fr); column-gap: var(--s-4); }
+    .mini__copy { padding-block-start: var(--s-1); }
+  }
+  /* narrow phones: beside a 128 px thumbnail the copy would be a one-word-per-line column, so it goes under it */
+  @media (max-width: 374.98px) {
+    .mini { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+    .mini__media { inline-size: 128px; }
+    .mini__copy { padding-block-start: 0; }
+  }
+  @media (forced-colors: active) {
+    .mini__link:focus-visible::after { outline-color: Highlight; }
+  }
+</style>

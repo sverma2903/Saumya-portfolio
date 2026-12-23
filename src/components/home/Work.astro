@@ -1,0 +1,49 @@
+---
+/**
+ * Work · v2 WP2 (SPEC-V2 §5.1). The home page's index of her work, under the hero:
+ *
+ *   Selected Projects ↓                    her label (h2, Inter 500 15 px ink-2), 32 px above the grid
+ *   [card] [card]                          her four selected projects in her order (cases.ts), two columns ≥ 961
+ *   [card] [card]                          (gap 40 / 88), one below (gap 64)
+ *   [mini] [mini]                          her two further projects, 128 px below, in a list named "More projects"
+ *                                          for assistive tech only (no visible heading of ours)
+ *
+ * Hooks (SPEC-V2 §8.9): section#work holds her Framer anchor #projects; cards are article.card[data-hover-play].
+ */
+import ProjectCard from './ProjectCard.astro';
+import ProjectMini from './ProjectMini.astro';
+import { labels } from '../../content/site';
+import { caseEntries } from '../../data/cases';
+import { ui } from '../../data/ui';
+
+const selected = caseEntries.filter((e) => e.group === 'selected');
+const further = caseEntries.filter((e) => e.group === 'further');
+---
+<section id="work" class="work wrap" aria-labelledby="work-h">
+  <span id="projects" data-alias-of="work"></span>
+  <h2 id="work-h" class="label work__label" data-v>{labels.selected}</h2>
+  <ul class="cards" role="list">
+    {selected.map((e) => <li><ProjectCard entry={e} /></li>)}
+  </ul>
+  {further.length > 0 && (
+    <ul class="minis" role="list" aria-label={ui.home.more}>
+      {further.map((e) => <li><ProjectMini entry={e} /></li>)}
+    </ul>
+  )}
+</section>
+<style>
+  .work { padding-block: var(--s-4) var(--s-8); }
+  .work__label { margin-block-end: var(--s-6); }
+  .cards, .minis { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards { gap: 88px 40px; }
+  .minis { gap: var(--s-6) 40px; margin-block-start: var(--s-10); }
+  .cards > li, .minis > li { min-inline-size: 0; }
+
+  @media (max-width: 960px) {
+    .cards, .minis { grid-template-columns: minmax(0, 1fr); }
+    .cards { row-gap: var(--s-8); }
+  }
+  @media (max-width: 639.98px) {
+    .work { padding-block-end: var(--s-6); }
+  }
+</style>

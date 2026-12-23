@@ -1,7 +1,7 @@
 /**
- * plate-box · OWNER: WP3. The exact box of a contained layer inside a staged cover plate (aspect A, `pad`% stage
- * margin), in % of the plate. The Viewport plate and the card plate both place her layers with it, so each is the
- * same box, stage and per-layer padding as the case header's cover (the SM3 morph lands without a jump).
+ * plate-box · OWNER: WP2 (kept by SPEC-V2 §7.4). The exact box of a contained layer inside a staged plate (box aspect
+ * A, `pad`% stage margin), in % of the plate. The share images (pages/og/[page].astro) place her cover layers with it,
+ * so each sits in the same box, stage and per-layer padding as the case header's cover.
  */
 export function layerBox(aspect: number, A: number, pad: number) {
   const inner = 100 - 2 * pad;
