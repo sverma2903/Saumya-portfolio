@@ -39,9 +39,11 @@
   user-select: none; -webkit-user-drag: none;
 }
 .detail .dt__poster { z-index: 1; }
-/* her pixels fade in once decoded; while they load, the ground is the same tint as on the page */
-.detail .dt__item img.dt__media { transition: opacity var(--dur) var(--ease); }
-.detail .dt__item[data-state='loading'] img.dt__media { opacity: 0; }
+/* her pixels fade in once decoded; while they load, the ground is the same tint as on the page. A GIF shows its frames
+   as they arrive. A src-less <img> (a still stands in for a paused GIF) keeps its alt in the tree, never painted */
+.detail .dt__item img.dt__media { transition: opacity var(--dur) var(--ease); color: transparent; }
+.detail .dt__item[data-state='loading']:not([data-kind='gif']) img.dt__media,
+.detail .dt__item img.dt__media:not([src]) { opacity: 0; }
 .detail .dt__item:is([data-state='ready'], [data-state='playing'], [data-state='paused']) { background: var(--bg); }
 
 /* ---------- her caption (or the figure's context), under the file: the dialog's name ---------- */
@@ -68,7 +70,7 @@
 .detail .dt__nav { inset-block-start: 50%; translate: 0 -50%; }
 .detail .dt__nav--prev { inset-inline-start: calc(20px + env(safe-area-inset-left, 0px)); }
 .detail .dt__nav--next { inset-inline-end: calc(20px + env(safe-area-inset-right, 0px)); }
-/* zoomed, the ‹ › step aside (the arrow keys pan; Esc and the close button stay) */
+/* zoomed, the ‹ › step aside (the arrow keys pan; Esc and the close button stay); detail.ts makes them inert too */
 .detail[data-zoomed] .dt__nav { opacity: 0; pointer-events: none; }
 
 /* the pause disc on a GIF or video: the plates' control (36 px, white at 88 %, ink icon), at the file's corner */

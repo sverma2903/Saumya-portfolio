@@ -9,11 +9,14 @@
  *   that click loads and plays it with sound (a user gesture); then Pause and Mute.
  *   Save-Data (html[data-save]): no source is attached before a click — no first-frame priming, no autoplay; the
  *   ground and ▶ stand in, and Play loads the original.
+ *   The button names where the video is headed (state.ts `moving`): while it is loading, primed or out of view on its
+ *   way to playing it says Pause (hover or focus only); a full ▶ means it is really paused (the reader, reduced
+ *   motion, Save-Data).
  */
 import { observe, viewportMargin } from '../core/io';
 import { motionOK, saveData } from '../core/dom';
 import { on as onPref } from '../core/prefs';
-import { setState } from './state';
+import { isMoving, setState, type MediaState } from './state';
 import { isHeld, onHold } from './hold';
 
 interface Vid {
@@ -28,11 +31,17 @@ interface Vid {
 }
 const vids = new Map<HTMLElement, Vid>();
 
+/** will it play once it is in view (the reader's Play, or autoplay with motion allowed and no Save-Data)? */
+const intends = (x: Vid): boolean => !x.sound && (x.choice === 'play' || (x.choice === 'auto' && motionOK() && !saveData()));
+
+/** write the state; the button follows the video's intent (Pause while it is on its way to playing) */
+const mark = (x: Vid, state: MediaState): void => setState(x.plate, state, state === 'playing' || intends(x));
+
 function attach(x: Vid): void {
   if (x.v.getAttribute('src')) return;
   x.v.preload = 'metadata';
   x.v.src = x.src;
-  if (x.plate.dataset.state === 'idle' || x.plate.dataset.state === 'parked') setState(x.plate, 'loading');
+  if (x.plate.dataset.state === 'idle' || x.plate.dataset.state === 'parked') mark(x, 'loading');
 }
 
 function park(x: Vid): void {
@@ -40,7 +49,7 @@ function park(x: Vid): void {
   x.v.pause();
   x.v.removeAttribute('src');
   x.v.load();
-  setState(x.plate, 'parked');
+  mark(x, 'parked');
 }
 
 function evaluate(x: Vid): void {
@@ -49,7 +58,9 @@ function evaluate(x: Vid): void {
   if (isHeld()) { if (!x.v.paused) x.v.pause(); return; }
   if (x.sound) return; // never automatic, never primed: only its ▶ and Pause start or stop it
   if (x.near && (x.choice === 'play' || !saveData())) attach(x);
-  const want = x.visible && (x.choice === 'play' || (x.choice === 'auto' && motionOK() && !saveData()));
+  // the button follows a change of intent at once (motion turned off: ▶)
+  if (x.plate.dataset.state !== 'playing' && isMoving(x.plate) !== intends(x)) mark(x, (x.plate.dataset.state as MediaState) ?? 'idle');
+  const want = x.visible && intends(x);
   if (want) {
     attach(x);
     if (!x.sound) x.v.muted = true;
@@ -67,30 +78,38 @@ export function manageVideo(v: HTMLVideoElement, plate: HTMLElement): void {
   const sound = plate.querySelector('[data-mc-sound]') != null;
   const x: Vid = { v, plate, src, sound, near: false, visible: false, far: false, choice: still || sound ? 'pause' : 'auto' };
   vids.set(plate, x);
-  v.addEventListener('loadeddata', () => { if (plate.dataset.state === 'loading') setState(plate, v.paused ? 'ready' : 'playing'); });
+  v.addEventListener('loadeddata', () => { if (plate.dataset.state === 'loading') mark(x, v.paused ? 'ready' : 'playing'); });
   v.addEventListener('playing', () => {
     // the ▶ hides on the first play; if it held focus, focus moves on to Pause (never dropped to <body>)
     const first = !plate.hasAttribute('data-played');
     const pill = plate.querySelector<HTMLElement>('[data-mc-sound]');
     const handOff = first && !!pill && document.activeElement === pill;
     plate.toggleAttribute('data-played', true);
-    setState(plate, 'playing');
+    mark(x, 'playing');
     if (handOff) plate.querySelector<HTMLElement>('[data-mc-pause]')?.focus({ preventScroll: true });
   });
-  v.addEventListener('pause', () => { if (v.getAttribute('src')) setState(plate, v.readyState >= 2 ? 'paused' : 'loading'); });
-  v.addEventListener('ended', () => setState(plate, 'paused'));
+  v.addEventListener('pause', () => { if (v.getAttribute('src')) mark(x, v.readyState >= 2 ? 'paused' : 'loading'); });
+  v.addEventListener('ended', () => mark(x, 'paused'));
   v.addEventListener('volumechange', () => syncMute(x));
+  if (intends(x)) mark(x, 'idle'); // on its way to playing once in view: Pause, on hover or focus
   observe(plate, (en) => { x.near = en.isIntersecting; evaluate(x); }, { rootMargin: viewportMargin(1.5) });
   observe(plate, (en) => { x.far = !en.isIntersecting; evaluate(x); }, { rootMargin: viewportMargin(3) });
   observe(plate, (en) => { x.visible = en.isIntersecting && en.intersectionRatio >= 0.35; evaluate(x); }, { threshold: [0, 0.35] });
 }
 
+/** Pause/Play from the button: it does what its name says (Pause while the video plays or is on its way to). */
 export function toggleVideo(plate: HTMLElement): void {
   const x = vids.get(plate);
   if (!x) return;
-  if (!x.v.paused) { x.choice = 'pause'; x.v.pause(); return; }
+  if (isMoving(plate) || !x.v.paused) {
+    x.choice = 'pause';
+    if (!x.v.paused) x.v.pause();
+    mark(x, x.v.getAttribute('src') ? (x.v.readyState >= 2 ? 'paused' : 'loading') : (plate.dataset.state as MediaState) ?? 'idle');
+    return;
+  }
   x.choice = 'play';
   attach(x);
+  mark(x, (plate.dataset.state as MediaState) ?? 'idle');
   x.v.play().catch(() => {});
 }
 

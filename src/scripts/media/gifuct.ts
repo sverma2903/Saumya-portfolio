@@ -1,50 +1,83 @@
 /**
  * gifuct.ts · WP4 (SPEC-V2 §6.3 "Stills"). The still-frame decoder for browsers without ImageDecoder (Safari):
- * gifuct-js (2.9 KB gz), imported lazily by gif.ts only when ImageDecoder is missing.
+ * gifuct-js (2.9 KB gz), loaded only when ImageDecoder is missing, and run in a Worker (gifuct.worker.ts) so that a
+ * still deep in a large GIF (frame 330 of 2662 × 1716) never freezes the page; only where a Worker cannot start does it
+ * run on the main thread, one frame per task (gif.ts).
  *
- * It parses her GIF from the bytes bytes.ts already holds (or downloads once), then composites frames 0…N onto a
- * canvas at the GIF's logical size, honouring each frame's disposal (1 keep · 2 clear its rect · 3 restore the canvas
- * as it was before the frame), exactly as a browser plays it. Frames after N are never decompressed. Nothing is
- * re-encoded: the canvas only shows the frame, and her file stays the file.
+ * It parses the bytes of her GIF up to the frame (gif-scan.ts stops the download there), then composites frames 0…N
+ * onto plain RGBA pixels at the GIF's logical size, honouring each frame's disposal (1 keep · 2 clear its rect ·
+ * 3 restore the pixels as they were before the frame), exactly as a browser plays it: a frame's transparent pixels let
+ * the frame beneath show (GIF alpha is all or nothing). Frames after N are never decompressed. Nothing is re-encoded:
+ * the pixels only paint a canvas, and her file stays the file. No DOM: it runs in a Worker and in unit tests alike.
  */
-import { decompressFrame, parseGIF, type ParsedGif } from 'gifuct-js';
+import { decompressFrame, parseGIF, type ParsedFrame, type ParsedGif } from 'gifuct-js';
 
 type GifFrame = Extract<ParsedGif['frames'][number], { image: unknown }>;
+type Rect = { left: number; top: number; width: number; height: number };
 
-/** Frame `index` of the GIF in `buf`, composited at its logical size; null if the bytes do not parse. */
-export function compositeFrame(buf: ArrayBuffer, index: number): HTMLCanvasElement | null {
+export interface Still { w: number; h: number; data: Uint8ClampedArray; frame: number }
+
+/** Clear a frame's rect to transparent (disposal 2), clipped to the canvas. */
+function clear(out: Uint8ClampedArray, W: number, H: number, d: Rect): void {
+  const x0 = Math.max(0, d.left), x1 = Math.min(W, d.left + d.width);
+  const y0 = Math.max(0, d.top), y1 = Math.min(H, d.top + d.height);
+  if (x1 <= x0) return;
+  for (let y = y0; y < y1; y++) out.fill(0, (y * W + x0) * 4, (y * W + x1) * 4);
+}
+
+/** Paint a frame's patch over the canvas: its opaque pixels replace, its transparent ones let the canvas show. */
+function paint(out: Uint8ClampedArray, W: number, H: number, patch: Uint8ClampedArray, d: Rect): void {
+  const x0 = Math.max(0, d.left), x1 = Math.min(W, d.left + d.width);
+  const y0 = Math.max(0, d.top), y1 = Math.min(H, d.top + d.height);
+  for (let y = y0; y < y1; y++) {
+    let s = ((y - d.top) * d.width + (x0 - d.left)) * 4;
+    let o = (y * W + x0) * 4;
+    for (let x = x0; x < x1; x++, s += 4, o += 4) {
+      if (patch[s + 3] === 0) continue;
+      out[o] = patch[s]; out[o + 1] = patch[s + 1]; out[o + 2] = patch[s + 2]; out[o + 3] = 255;
+    }
+  }
+}
+
+const toBuffer = (b: ArrayBuffer | Uint8Array): ArrayBuffer =>
+  b instanceof Uint8Array ? (b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer) : b;
+
+/**
+ * Composite frame `index` of the GIF in `buf`, one frame per step (a driver may yield between steps); the generator
+ * returns the still, or null if the bytes do not parse.
+ */
+export function* compositeSteps(buf: ArrayBuffer | Uint8Array, index: number): Generator<void, Still | null> {
   let gif: ParsedGif;
-  try { gif = parseGIF(buf); } catch { return null; }
+  try { gif = parseGIF(toBuffer(buf)); } catch { return null; }
   const W = gif.lsd.width;
   const H = gif.lsd.height;
   const frames = gif.frames.filter((f): f is GifFrame => 'image' in f && !!(f as GifFrame).image);
   if (!W || !H || !frames.length) return null;
   const n = Math.max(0, Math.min(index, frames.length - 1));
-  const out = document.createElement('canvas');
-  out.width = W;
-  out.height = H;
-  const ctx = out.getContext('2d', { willReadFrequently: true });
-  const tmp = document.createElement('canvas');
-  const tctx = tmp.getContext('2d');
-  if (!ctx || !tctx) return null;
-  let prev: { disposal: number; dims: { left: number; top: number; width: number; height: number } } | null = null;
-  let saved: ImageData | null = null;
+  const out = new Uint8ClampedArray(W * H * 4);
+  let prev: { disposal: number; dims: Rect } | null = null;
+  let saved: Uint8ClampedArray | null = null;
   for (let i = 0; i <= n; i++) {
-    const fr = decompressFrame(frames[i], gif.gct, true);
-    if (!fr) continue;
-    // the previous frame leaves the canvas as its disposal says
-    if (prev?.disposal === 2) ctx.clearRect(prev.dims.left, prev.dims.top, prev.dims.width, prev.dims.height);
-    else if (prev?.disposal === 3 && saved) ctx.putImageData(saved, 0, 0);
-    saved = fr.disposalType === 3 ? ctx.getImageData(0, 0, W, H) : null;
-    const d = fr.dims;
-    if (d.width && d.height) {
-      tmp.width = d.width;
-      tmp.height = d.height;
-      tctx.putImageData(new ImageData(new Uint8ClampedArray(fr.patch), d.width, d.height), 0, 0);
-      // drawImage (not putImageData): a frame's transparent pixels let the frame beneath show, as in playback
-      ctx.drawImage(tmp, d.left, d.top);
+    let fr: ParsedFrame | undefined;
+    try { fr = decompressFrame(frames[i], gif.gct, true); } catch { fr = undefined; }
+    if (fr) {
+      // the previous frame leaves the canvas as its disposal says
+      if (prev?.disposal === 2) clear(out, W, H, prev.dims);
+      else if (prev?.disposal === 3 && saved) out.set(saved);
+      saved = fr.disposalType === 3 ? out.slice() : null;
+      if (fr.dims.width && fr.dims.height) paint(out, W, H, fr.patch, fr.dims);
+      prev = { disposal: fr.disposalType, dims: fr.dims };
     }
-    prev = { disposal: fr.disposalType, dims: d };
+    if (i < n) yield;
   }
-  return out;
+  return { w: W, h: H, data: out, frame: n };
+}
+
+/** The whole composite at once (a Worker's job, a unit test). */
+export function compositeFrame(buf: ArrayBuffer | Uint8Array, index: number): Still | null {
+  const it = compositeSteps(buf, index);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
 }

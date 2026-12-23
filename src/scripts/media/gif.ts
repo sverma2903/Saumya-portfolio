@@ -9,22 +9,29 @@
  * Paused shows the file's POSTER frame (media-staging: a complete state, never half-typed); a `still` plate (home
  * cards, Next) shows `gif.still ?? poster`. One frame is decoded into a <canvas> sized to the plate (× devicePixelRatio,
  * never above native), once per plate: with ImageDecoder where the browser has it, else with gifuct-js (lazy, 2.9 KB
- * gz; Safari), compositing frames 0…N with their disposal. The file itself is never re-encoded. The moment Pause is
- * pressed the motion stops: the canvas takes the frame drawImage hands over until the poster replaces it.
+ * gz; Safari) in a Worker, compositing frames 0…N with their disposal. Either way the download stops at the frame
+ * (gif-scan.ts), and the file itself is never re-encoded. The moment Pause is pressed the motion stops: the canvas
+ * takes the frame drawImage hands over until the poster replaces it.
+ *
+ * Loading: a mounted GIF shows its frames as they arrive (no hold until the last byte); its button already says Pause
+ * (state.ts `moving`), so a ▶ never sits on a recording that is on its way.
  *
  * Hover-play (SPEC-V2 §8.5): a `still` GIF inside a [data-hover-play] ancestor plays while that ancestor is hovered
  * (mouse or pen) or holds focus, and returns to its still on leave; never under reduced motion or Save-Data.
  *
- * Save-Data (html[data-save]): every GIF starts paused, and no still frame is decoded unless its bytes are already
- * here: the ground and ▶ stand in; an explicit Play loads the original. A still decode never starts a second download
- * of a file another part of the page is fetching (bytes.ts), and with ImageDecoder its own request stops at the frame.
+ * Save-Data (html[data-save]): every GIF starts paused. A `still` plate (it has no ▶) decodes its still frame, which
+ * costs only the bytes up to it; any other GIF decodes no poster unless its bytes are already here: the ground and ▶
+ * stand in, and an explicit Play loads the original. A still decode never starts a second download of a file another
+ * part of the page is fetching (bytes.ts).
  */
 import { observe, viewportMargin } from '../core/io';
 import { motionOK, saveData } from '../core/dom';
 import { on as onPref } from '../core/prefs';
-import { setState } from './state';
+import { isMoving, setState } from './state';
 import { isHeld, onHold } from './hold';
-import { frameStream, load, peek } from './bytes';
+import { frameStream, peek } from './bytes';
+import { readThrough } from './gif-scan';
+import type { Still } from './gifuct';
 
 const LARGE = 400_000;
 const MAX_LARGE = 2;
@@ -65,35 +72,113 @@ function draw(canvas: HTMLCanvasElement, image: CanvasImageSource, w: number, as
 }
 
 /** ImageDecoder: one frame, from the shared bytes or a request that stops at the frame. false if unavailable. */
-async function decodeNative(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number): Promise<boolean> {
+async function decodeNative(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number, signal?: AbortSignal): Promise<boolean> {
   const D = Decoder();
   if (!D) return false;
   const s = await frameStream(src);
   if (!s) return false;
+  let dec: InstanceType<DecoderCtor> | null = null;
+  const stop = (): void => { try { dec?.close(); } catch { /* closed */ } };
+  signal?.addEventListener('abort', stop, { once: true });
   try {
-    const dec = new D({ data: s.body, type: 'image/gif' });
+    if (signal?.aborted) return false;
+    dec = new D({ data: s.body, type: 'image/gif' });
     const { image } = await dec.decode({ frameIndex: frame });
-    draw(canvas, image, w, aspect);
+    if (!signal?.aborted) draw(canvas, image, w, aspect);
     image.close();
-    dec.close();
-    return true;
+    return !signal?.aborted;
   } catch {
     return false;
   } finally {
+    signal?.removeEventListener('abort', stop);
+    stop();
     s.done();
   }
 }
 
-/** gifuct-js (no ImageDecoder): the whole file's bytes (bytes.ts: one download), frames 0…N composited. */
-async function decodeFallback(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number): Promise<boolean> {
+// ---- gifuct-js (no ImageDecoder): composited in a Worker; on this thread, a frame per task, only if none can start ----
+let worker: Worker | null | undefined; // undefined: not tried yet · null: unavailable
+let jobId = 0;
+const waiting = new Map<number, (r: Still | null | 'here') => void>();
+
+function gifWorker(): Worker | null {
+  if (worker !== undefined) return worker;
   try {
-    const [{ compositeFrame }, blob] = await Promise.all([import('./gifuct'), load(src)]);
-    if (!blob) return false;
-    const full = compositeFrame(await blob.arrayBuffer(), frame);
-    if (!full) return false;
-    draw(canvas, full, w, aspect);
-    full.width = 0; // release the full-size frame
-    return true;
+    const w = new Worker(new URL('./gifuct.worker.ts', import.meta.url), { type: 'module' });
+    w.addEventListener('message', (e: MessageEvent) => {
+      const m = e.data as { id: number; fail?: boolean } & Partial<Still>;
+      const done = waiting.get(m.id);
+      if (!done) return;
+      waiting.delete(m.id);
+      done(m.fail || !m.data ? null : { w: m.w!, h: m.h!, data: m.data, frame: 0 });
+    });
+    // a Worker that cannot start (blocked, unsupported): every job waiting on it, and every later one, runs here
+    w.addEventListener('error', (e) => {
+      e.preventDefault();
+      worker = null;
+      w.terminate();
+      for (const done of waiting.values()) done('here');
+      waiting.clear();
+    });
+    worker = w;
+  } catch {
+    worker = null;
+  }
+  return worker;
+}
+
+async function composite(bytes: Uint8Array, index: number, signal?: AbortSignal): Promise<Still | null> {
+  const w = gifWorker();
+  if (w) {
+    const r = await new Promise<Still | null | 'here'>((resolve) => {
+      const id = ++jobId;
+      waiting.set(id, resolve);
+      signal?.addEventListener('abort', () => {
+        if (!waiting.delete(id)) return;
+        worker?.postMessage({ cancel: id });
+        resolve(null);
+      }, { once: true });
+      // copied, not transferred: if the Worker fails to start, these bytes are composited here instead
+      w.postMessage({ id, buf: bytes.buffer, index });
+    });
+    if (r !== 'here') return r;
+  }
+  const { compositeSteps } = await import('./gifuct');
+  const it = compositeSteps(bytes, index);
+  let t = performance.now();
+  for (;;) {
+    if (signal?.aborted) return null;
+    const r = it.next();
+    if (r.done) return r.value;
+    if (performance.now() - t > 8) { await new Promise((res) => setTimeout(res, 0)); t = performance.now(); }
+  }
+}
+
+/** gifuct-js: the bytes up to the frame (the shared download, or a request that stops there), composited off-thread. */
+async function decodeFallback(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number, signal?: AbortSignal): Promise<boolean> {
+  const s = await frameStream(src);
+  if (!s) return false;
+  let bytes: Uint8Array | null;
+  try { bytes = await readThrough(s.body, frame, signal); } finally { s.done(); }
+  if (!bytes || signal?.aborted) return false;
+  const still = await composite(bytes, frame, signal);
+  bytes = null;
+  if (!still || signal?.aborted) return false;
+  try {
+    const data = new ImageData(still.data as Uint8ClampedArray<ArrayBuffer>, still.w, still.h);
+    if (typeof createImageBitmap === 'function') {
+      const bmp = await createImageBitmap(data);
+      if (!signal?.aborted) draw(canvas, bmp, w, aspect);
+      bmp.close();
+    } else {
+      const full = document.createElement('canvas');
+      full.width = still.w;
+      full.height = still.h;
+      full.getContext('2d')?.putImageData(data, 0, 0);
+      if (!signal?.aborted) draw(canvas, full, w, aspect);
+      full.width = 0;
+    }
+    return !signal?.aborted;
   } catch {
     return false;
   }
@@ -101,10 +186,11 @@ async function decodeFallback(src: string, frame: number, canvas: HTMLCanvasElem
 
 /**
  * Decode ONE frame of a GIF and draw it into `canvas` at `w` px wide (× the file's aspect): ImageDecoder, else
- * gifuct-js. The shared still path for the plates, the walkthrough stage, the player and the lightbox.
+ * gifuct-js. The shared still path for the plates, the walkthrough stage, the player and the lightbox. `signal` drops
+ * a decode nobody needs any more (the canvas is then left as it was).
  */
-export function decodePoster(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number): Promise<boolean> {
-  return Decoder() ? decodeNative(src, frame, canvas, w, aspect) : decodeFallback(src, frame, canvas, w, aspect);
+export function decodePoster(src: string, frame: number, canvas: HTMLCanvasElement, w: number, aspect: number, signal?: AbortSignal): Promise<boolean> {
+  return Decoder() ? decodeNative(src, frame, canvas, w, aspect, signal) : decodeFallback(src, frame, canvas, w, aspect, signal);
 }
 
 const jobs = new WeakMap<HTMLCanvasElement, Promise<boolean>>();
@@ -128,12 +214,14 @@ export function posterPlate(plate: HTMLElement): Promise<boolean> {
   };
   const have = Number(canvas.dataset.pw ?? 0);
   if (have && w <= have * 1.25) return Promise.resolve(reveal(true));
-  // Save-Data: a still costs the file's bytes up to its frame; none is decoded unless those bytes are already here
-  if (saveData() && !peek(img.dataset.src ?? img.src)) return Promise.resolve(false);
+  const still = plate.hasAttribute('data-still');
+  // Save-Data: a poster costs the file's bytes up to its frame (often most of the file): none is decoded unless those
+  // bytes are already here, and the ground and ▶ stand in. A still plate has no ▶: its still frame (early in the file:
+  // 0 and 17 for the home cards) is the only way her media shows, so it is decoded
+  if (saveData() && !still && !peek(img.dataset.src ?? img.src)) return Promise.resolve(false);
   let job = jobs.get(canvas);
   if (!job) {
     const src = img.dataset.src ?? img.src;
-    const still = plate.hasAttribute('data-still');
     // a still plate shows the GIF's `still` frame where it has one (home cards, Next), else its poster
     const frame = Number((still && img.dataset.stillFrame) || img.dataset.poster || 0);
     job = decodePoster(src, frame, canvas, w, nw / nh).then((ok) => {
@@ -187,12 +275,15 @@ function showPaused(g: Gif): void {
   freeze(g.img, g.canvas);
   if (g.img.getAttribute('src')) g.img.removeAttribute('src');
   setState(g.plate, 'paused');
+  // without ImageDecoder a poster deep in a large file is a long decode: a GIF the two-large rule paused (it resumes by
+  // itself) keeps the frame it stopped on
+  if (g.autoPaused && !Decoder() && g.canvas && !g.canvas.hidden) return;
   void posterPlate(g.plate);
 }
 
 function mount(g: Gif): void {
   if (g.img.getAttribute('src')) return;
-  setState(g.plate, 'loading');
+  setState(g.plate, 'loading', true);
   g.img.src = g.src;
 }
 
@@ -297,7 +388,10 @@ export function manageGif(img: HTMLImageElement, plate: HTMLElement): void {
   img.addEventListener('error', () => { if (g.img.getAttribute('src')) setState(g.plate, 'parked'); });
   // the LCP GIF arrives with a real src: adopt it as mounted (it may even have painted already)
   if (img.getAttribute('src')) {
-    if (img.complete && img.naturalWidth) onLoad(g); else setState(plate, 'loading');
+    if (img.complete && img.naturalWidth) onLoad(g); else setState(plate, 'loading', true);
+  } else if (g.choice === 'auto' && motionOK()) {
+    // on its way to playing (it mounts within a viewport): its button says Pause and waits for hover or focus
+    setState(plate, 'idle', true);
   }
   if (still) wireHover(g);
   observe(plate, (en) => { g.near = en.isIntersecting; schedule(); }, { rootMargin: viewportMargin(1) });
@@ -309,7 +403,7 @@ export function manageGif(img: HTMLImageElement, plate: HTMLElement): void {
 export function toggleGif(plate: HTMLElement): void {
   const g = gifs.get(plate);
   if (!g) return;
-  if (plate.dataset.state === 'playing' || plate.dataset.state === 'loading') {
+  if (isMoving(plate)) {
     g.choice = 'pause';
     showPaused(g);
   } else {

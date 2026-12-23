@@ -9,8 +9,9 @@
  *            viewport's centre line) is ink, the others ink-3. ONE phone (5/12) stays sticky on the tint panel, sized by
  *            height (min(560px, 70vh)); two stacked views swap her GIFs, cross-fading over 150 ms — a swap restarts the
  *            GIF from frame 0, so Educademy's repeat of so2bh2 reads as "back to the dashboard".
- *   The panel carries the one pause button (bottom-right) and the phone itself is the lightbox trigger (it opens the
- *   active step's own figure). No rules, numbers or captions of ours.
+ *   The panel carries the one pause button (bottom-right) and is the lightbox trigger (it opens the active step's own
+ *   figure), as each stacked step's panel is: its focus ring is the panel's rounded edge, never a box around the
+ *   phone's silhouette. No rules, numbers or captions of ours.
  * Each phone is clipped to its device silhouette (media-staging `outline`); nothing else of her GIFs is touched.
  */
 import type { Block } from '../../lib/blocks';
@@ -60,8 +61,8 @@ const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stri
         <div class="wkp__phone">
           <div class="wkp__view" data-walk-view data-ph-host><img class="wkp__img" data-walk-img alt="" width={facts(first).w} height={facts(first).h} decoding="async" /><canvas class="wkp__poster" hidden aria-hidden="true"></canvas></div>
           <div class="wkp__view" data-walk-view data-ph-host><img class="wkp__img" data-walk-img alt="" width={facts(first).w} height={facts(first).h} decoding="async" /><canvas class="wkp__poster" hidden aria-hidden="true"></canvas></div>
-          {enl[0] && <button type="button" class="plate__open wkp__open" data-enlarge data-js-only aria-label={enl[0].label}></button>}
         </div>
+        {enl[0] && <button type="button" class="plate__open wkp__open" data-enlarge data-js-only aria-label={enl[0].label}></button>}
         <MediaControls />
       </div>
     </div>
@@ -147,8 +148,9 @@ const enl = blocks.map((b, i) => enlargeOf({ ...ctxs[i], context: b.title ? stri
   .wkp__img, .wkp__poster { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; max-inline-size: none; }
   .wkp__img:not([src]) { opacity: 0; }
   .wkp__poster { z-index: 1; }
+  /* the sticky panel's trigger covers the panel (its ring is the panel's edge, drawn inside it) */
   .wkp__open { position: absolute; inset: 0; z-index: 3; background: none; cursor: zoom-in; border-radius: var(--r); }
-  .wkp__open:focus-visible { outline-offset: -3px; }
+  .wkp__open:focus-visible { outline-offset: -3px; border-radius: var(--r); }
   /* a stacked step's panel is its media box: the phone's trigger covers the whole panel and its pause button sits at
      the panel's corner, never on the device (the plate and its mat step out of positioning; its view keeps it) */
   .wkp__fig .wkp__panel :global(:is(.plate, .plate__mat)) { position: static; }

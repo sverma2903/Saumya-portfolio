@@ -1,9 +1,13 @@
 /**
  * WP4 · media system: the staging decisions and build-time helpers the components rely on (SPEC-V2 §6.3).
- * (Behaviour — the GIF/video managers, hover-play, the gifuct-js still, the player, the walkthrough, the lightbox — is
- * exercised in the browser by qa/v2/wp4/check.mjs; tests/dist/media.test.ts checks the markup contracts.)
+ * The gifuct-js still path's pure parts (the frame scanner that stops a download at the frame, the compositor) run
+ * here on her own files. (Behaviour — the GIF/video managers, hover-play, the Worker still, the player, the
+ * walkthrough, the lightbox — is exercised in the browser by qa/v2/wp4/check.mjs; tests/dist/media.test.ts checks the
+ * markup contracts.)
  * Replaces wp4b-media.test.ts.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { staging } from '@/data/media-staging';
 import { facts, fileOf } from '@/lib/staging';
@@ -11,6 +15,8 @@ import { groupFeatures } from '@/lib/features';
 import { cases } from '@/content/site';
 import type { Block } from '@/lib/blocks';
 import { clock, containRect, enlargeable, hasAlpha, kindOf } from '@/components/media/media-lib';
+import { newScan, readThrough, scanTo, truncated } from '@/scripts/media/gif-scan';
+import { compositeFrame } from '@/scripts/media/gifuct';
 
 const points = (poly: string): number[][] => poly.split(',').map((p) => p.trim().split(/\s+/).map((v) => parseFloat(v)));
 
@@ -202,5 +208,66 @@ describe('per-file staging decisions checked against her original pages', () => 
     for (const f of ['L2rNvBTpjcL8sFrG805usBfPg.png', 'AsmhYZ4yHfi7hGF0yfEI44gXUY.png', 'nEWiq0mcXzcoXwQIWAaNrTXvA4.png', 'tmypcLaZrlWiXDWV5IsQHRdIIs0.png']) {
       expect(staging[f], f).toMatchObject({ frame: 'print', wide: true });
     }
+  });
+});
+
+describe('GIF stills without ImageDecoder: the bytes up to the frame, composited (gif-scan.ts, gifuct.ts)', () => {
+  const bytesOf = (f: string) => new Uint8Array(fs.readFileSync(path.join('public/media', f)));
+  const gifs = Object.entries(staging).filter(([, s]) => s.gif);
+
+  test('the scanner counts every frame of her GIFs (as staged) and ends each file at its trailer', () => {
+    for (const [f, s] of gifs) {
+      const buf = bytesOf(f);
+      const st = newScan();
+      expect(scanTo(buf, buf.length, Number.MAX_SAFE_INTEGER, st), f).toBe(buf.length);
+      expect(st.frames, f).toBe(s.gif!.frames);
+    }
+  });
+
+  test('the CSBS card still (frame 17) needs only the bytes up to it, and decodes exactly as from the whole file', () => {
+    const buf = bytesOf('hc5LSNViBiB98sAACx272BNZYw.gif');
+    const end = scanTo(buf, buf.length, 17, newScan());
+    expect(end).toBeGreaterThan(0);
+    expect(end).toBeLessThan(buf.length / 2);
+    const cut = truncated(buf, end);
+    expect(cut[cut.length - 1]).toBe(0x3b);
+    const a = compositeFrame(cut, 17)!;
+    const b = compositeFrame(buf, 17)!;
+    expect(a.frame).toBe(17);
+    expect([a.w, a.h]).toEqual([b.w, b.h]);
+    expect(Buffer.from(a.data).equals(Buffer.from(b.data))).toBe(true);
+    // a complete frame: every pixel painted (her capture has no transparent hole)
+    let transparent = 0;
+    for (let i = 3; i < a.data.length; i += 4) if (a.data[i] === 0) transparent++;
+    expect(transparent).toBe(0);
+  });
+
+  test('a stream is read only until the frame has ended, then cancelled (frame 0 of the 6 MB Cloudflare GIF)', async () => {
+    const buf = bytesOf('xVY62d93p5rA2uqmmKmIQwjR8I.gif');
+    let pulled = 0;
+    let cancelled = false;
+    const CHUNK = 64 * 1024;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (pulled >= buf.length) { c.close(); return; }
+        c.enqueue(buf.slice(pulled, pulled + CHUNK));
+        pulled += CHUNK;
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const got = await readThrough(body, 0);
+    expect(got).not.toBeNull();
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(buf.length / 4);
+    const end = scanTo(buf, buf.length, 0, newScan());
+    expect(Buffer.from(got!).equals(Buffer.from(truncated(buf, end)))).toBe(true);
+    expect(compositeFrame(got!, 0)?.frame).toBe(0);
+  });
+
+  test('a frame past the end clamps to the last frame; bytes that are no GIF decode to nothing', () => {
+    const buf = bytesOf('sXzdMl4SEFeL4sF51iLLjSHVoDo.gif');
+    const frames = staging['sXzdMl4SEFeL4sF51iLLjSHVoDo.gif'].gif!.frames;
+    expect(compositeFrame(buf, frames + 50)?.frame).toBe(frames - 1);
+    expect(compositeFrame(new Uint8Array([1, 2, 3, 4]), 0)).toBeNull();
   });
 });

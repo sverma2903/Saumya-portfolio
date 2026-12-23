@@ -10,8 +10,10 @@ import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { cases } from '@/content/site';
 import { ui } from '@/data/ui';
+import { staging } from '@/data/media-staging';
 import { stripHtml } from '@/lib/text';
 import type { CaseSlug } from '@/lib/verbatim';
+import { parse as parseHtml } from 'node-html-parser';
 import { DIST, distExists, load, PAGES } from './helpers';
 
 beforeAll(() => {
@@ -48,6 +50,19 @@ describe.each(PAGES)('%s · media loading policy', (page) => {
     for (const m of [...gifs.filter((g) => !g.hasAttribute('src')), ...vids]) {
       const src = (m.getAttribute('data-src') ?? m.getAttribute('src') ?? '').replace(/#t=[\d.]+$/, '');
       expect(twins.some((t) => t.includes(`src="${src}"`)), `no <noscript> twin for ${src}`).toBe(true);
+    }
+  });
+
+  test('without JS, each video twin is named and described like the video it stands in for', () => {
+    const { root } = load(page);
+    const twins = root.querySelectorAll('noscript').flatMap((n) => parseHtml(n.innerHTML).querySelectorAll('video'));
+    for (const v of root.querySelectorAll('video[data-vid]')) {
+      const src = (v.getAttribute('data-src') ?? '').replace(/#t=[\d.]+$/, '');
+      const twin = twins.find((t) => t.getAttribute('src') === src && !t.getAttribute('data-matched'));
+      expect(twin, src).toBeTruthy();
+      twin!.setAttribute('data-matched', '');
+      expect(twin!.getAttribute('aria-label') ?? null, src).toBe(v.getAttribute('aria-label') ?? null);
+      expect(twin!.getAttribute('aria-describedby') ?? null, src).toBe(v.getAttribute('aria-describedby') ?? null);
     }
   });
 
@@ -109,6 +124,15 @@ describe.each(PAGES)('%s · media loading policy', (page) => {
   });
 });
 
+describe('GIF plates carry their staged length', () => {
+  test.each(PAGES)('%s', (page) => {
+    for (const p of load(page).root.querySelectorAll('[data-plate][data-kind="gif"]')) {
+      const file = p.getAttribute('data-file')!;
+      expect(p.getAttribute('data-secs'), file).toBe(String(staging[file]?.gif?.secs));
+    }
+  });
+});
+
 describe('Cloudflare W4 (v2: no section cut)', () => {
   test('her final screen is a normal feature figure; the wireframe still renders where she placed it', () => {
     const { root } = load('cloudflare');
@@ -129,6 +153,10 @@ describe('the Highlights player (PFF)', () => {
     expect(panels).toHaveLength(5);
     for (const t of tabs) expect(t.querySelector('[data-v]')?.text.trim().length).toBeGreaterThan(20);
     expect(panels[0].querySelector('img[data-gif]')).toBeTruthy();
+    // the GIF step advances after its own length (player.ts reads data-secs; 20 s would replay 2.5 s of a 17.5 s file)
+    const gifPlate = panels[0].querySelector('[data-plate]')!;
+    expect(gifPlate.getAttribute('data-secs')).toBe(String(staging[gifPlate.getAttribute('data-file')!].gif!.secs));
+    expect(gifPlate.getAttribute('data-secs')).toBe('17.5');
     for (const p of panels.slice(1)) expect(p.querySelector('video[data-vid]')).toBeTruthy();
     for (const p of panels) expect(p.querySelectorAll('[data-mc-pause]')).toHaveLength(1);
     // the tabs pattern is applied by script at ≥ 1024 only: the HTML is a plain, readable list

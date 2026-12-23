@@ -16,7 +16,7 @@ import { $$, ready } from '../core/dom';
 import { openDetail } from './detail-open';
 import { manageGif, toggleGif, isManagedGif, mountAllForPrint } from './gif';
 import { manageVideo, toggleVideo, playWithSound, toggleMute, isManagedVideo, attachAllForPrint } from './video';
-import { inInteractive, setState } from './state';
+import { inInteractive } from './state';
 
 /** Hold a still that is still loading on its ground; fade it in once every layer is decoded (§6.3). */
 function fadeIn(plate: HTMLElement): void {
@@ -68,8 +68,6 @@ document.addEventListener('click', (e) => {
   else if (isManagedVideo(plate)) toggleVideo(plate);
 });
 
-export { openDetail };
-
 // ---------- print: frames, never grounds ----------
 addEventListener('beforeprint', () => {
   mountAllForPrint();
@@ -78,4 +76,3 @@ addEventListener('beforeprint', () => {
 });
 
 ready(() => init());
-export { init as initPlates, setState };

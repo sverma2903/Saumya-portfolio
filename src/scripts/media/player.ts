@@ -4,18 +4,21 @@
  *           the player is visible. Auto-advance runs once through (video `ended`, or the GIF's known length) and stops
  *           after the last step; selecting a step turns it off, and the selected step then loops (WCAG 2.2.2).
  *   < 1024: stacked; only the most visible step (≥ 35 %) plays, muted, with Pause.
- *   Motion off: nothing autoplays or advances; videos wait on their first frame, the GIF on its poster.
+ *   Motion off: nothing autoplays or advances; videos wait on their first frame, the GIF on its poster. Selecting a
+ *           step (a click, or the arrows' automatic activation) only shows that step's first frame or poster: motion
+ *           starts only from its ▶ (SPEC-V2 §2.5).
+ *   Timing: the GIF step advances after its own length (Plate's data-secs: staging gif.secs), a video on `ended`.
  *   Memory: only the selected step's media is mounted (desktop); within 1.5 viewports a video shows its first frame
  *   and the GIF's bytes are fetched ahead; beyond 3 viewports every source is removed (the GIF manager's rule).
  *   One download per file (polish r1): the GIF's warm-up is the ONLY request for it — the <img> shows those bytes
  *   through an object URL and its poster is decoded from them (media/bytes.ts), never a second fetch.
- *   Save-Data (html[data-save]): no warm-up, no video priming, no autoplay, no poster decode; an explicit Play (or a
- *   selected tab) still loads the original. No warm-up either on a 3g-or-slower link.
+ *   Save-Data (html[data-save]): no warm-up, no video priming, no autoplay, no poster decode; an explicit Play still
+ *   loads the original (a selected tab shows a video's first frame). No warm-up either on a 3g-or-slower link.
  */
 import { $$, motionOK, ready, saveData, slowLink } from '../core/dom';
 import { observe, viewportMargin } from '../core/io';
 import { on as onPref } from '../core/prefs';
-import { setState } from './state';
+import { isMoving, setState, type MediaState } from './state';
 import { freezePlate, pausePlate, posterPlate } from './gif';
 import { isHeld, onHold } from './hold';
 import { load, objectUrl, release } from './bytes';
@@ -34,11 +37,13 @@ function wire(root: HTMLElement): void {
   const tabsBox: HTMLElement = tabsEl;
   const vids = plates.map((p) => p.querySelector<HTMLVideoElement>('video[data-vid]'));
   const gifs = plates.map((p) => p.querySelector<HTMLImageElement>('img[data-gif]'));
-  const secs = plates.map((p) => parseFloat(p.style.getPropertyValue('--_secs')) || 20);
+  const secs = plates.map((p) => Number(p.dataset.secs) || 20);
   const ratios = panels.map(() => 0);
   const isNear = panels.map(() => false);
   let active = 0, auto = true, chosen = false, desktop = false, visible = false, timer = 0;
   const userPaused = new Set<number>();
+  /** steps whose ▶ the reader pressed: the only way a step moves while autoplay is off (reduced motion, Save-Data) */
+  const userPlayed = new Set<number>();
   /** per step: the pending GIF mount (a newer play() or a stop() supersedes it before its bytes arrive) */
   const pending = panels.map(() => 0);
   let seq = 0;
@@ -55,6 +60,7 @@ function wire(root: HTMLElement): void {
     if (v) {
       v.pause();
       if (park && v.getAttribute('src')) { v.removeAttribute('src'); v.load(); setState(plates[i], 'idle'); }
+      else if (isMoving(plates[i]) && plates[i].dataset.state !== 'playing') setState(plates[i], (plates[i].dataset.state as MediaState) ?? 'idle');
     }
     if (g && park) {
       if (g.getAttribute('src')) g.removeAttribute('src');
@@ -62,9 +68,13 @@ function wire(root: HTMLElement): void {
       release(srcOf(i));
       warmed.delete(i);
       if (plates[i].dataset.state !== 'paused') setState(plates[i], 'idle');
+      else if (isMoving(plates[i])) setState(plates[i], 'paused');
     } else if (g && g.getAttribute('src')) {
       pausePlate(plates[i]);
       setState(plates[i], 'paused');
+    } else if (g && isMoving(plates[i])) {
+      // its mount was still on its way (bytes not here yet): it stays on its poster, or its ground
+      setState(plates[i], plates[i].dataset.state === 'paused' ? 'paused' : 'idle');
     }
   }
 
@@ -98,6 +108,7 @@ function wire(root: HTMLElement): void {
     const loop = chosen || !desktop;
     if (v) {
       prime(i);
+      setState(plates[i], (plates[i].dataset.state as MediaState) ?? 'loading', true); // on its way: Pause
       v.muted = true;
       v.loop = loop;
       if (fromStart) v.currentTime = 0;
@@ -118,7 +129,8 @@ function wire(root: HTMLElement): void {
       };
       if (g.getAttribute('src') && g.complete) void start();
       else {
-        if (plates[i].dataset.state !== 'paused' && plates[i].dataset.state !== 'playing') setState(plates[i], 'loading');
+        const st = plates[i].dataset.state;
+        setState(plates[i], st === 'paused' || st === 'playing' ? st : 'loading', true); // on its way: Pause
         g.addEventListener('load', () => void start(), { once: true });
         // the warm-up's bytes (or this one download, if there was none) through an object URL: one request per file
         const token = (pending[i] = ++seq);
@@ -134,7 +146,8 @@ function wire(root: HTMLElement): void {
     select(from + 1, false);
   }
 
-  const mayPlay = (i: number) => !isHeld() && visible && !userPaused.has(i) && (autoOK() || chosen);
+  // a selection plays its step where autoplay is allowed; under reduced motion or Save-Data only the step's own ▶ does
+  const mayPlay = (i: number) => !isHeld() && visible && !userPaused.has(i) && (autoOK() || userPlayed.has(i));
 
   function select(i: number, byUser: boolean) {
     if (byUser) { chosen = true; auto = false; userPaused.delete(i); }
@@ -186,7 +199,7 @@ function wire(root: HTMLElement): void {
     for (const k of panels.keys()) if (k !== best) stop(k);
     if (best >= 0) {
       active = best;
-      if (!userPaused.has(best) && autoOK()) { if (plates[best].dataset.state !== 'playing') play(best); }
+      if (!userPaused.has(best) && (autoOK() || userPlayed.has(best))) { if (plates[best].dataset.state !== 'playing') play(best); }
       else rest(best);
     }
   }
@@ -221,9 +234,9 @@ function wire(root: HTMLElement): void {
     const k = panels.findIndex((p) => p.contains(b));
     if (k < 0) return;
     if (desktop && k !== active) select(k, true);
-    const playing = plates[k].dataset.state === 'playing' || plates[k].dataset.state === 'loading';
-    if (playing) { userPaused.add(k); stop(k); if (desktop) auto = false; }
-    else { userPaused.delete(k); if (desktop) { chosen = true; auto = false; } play(k); }
+    // the button does what it says: Pause while the step plays or is on its way to (state.ts `moving`)
+    if (isMoving(plates[k])) { userPaused.add(k); userPlayed.delete(k); stop(k); if (desktop) auto = false; }
+    else { userPaused.delete(k); userPlayed.add(k); if (desktop) { chosen = true; auto = false; } play(k); }
   });
 
   observe(root, (en) => {
@@ -248,6 +261,7 @@ function wire(root: HTMLElement): void {
   });
   wide.addEventListener('change', mode);
   onPref('motion', () => {
+    userPlayed.clear(); // a change of the OS setting is a fresh, site-wide choice
     if (!motionOK()) { for (const k of panels.keys()) if (plates[k].dataset.state === 'playing' || plates[k].dataset.state === 'loading') stop(k); }
     else if (desktop) { if (visible) select(active, false); }
     else stackedPlay();

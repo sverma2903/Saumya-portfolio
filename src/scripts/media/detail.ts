@@ -5,12 +5,15 @@
  *                      step through every enlargeable figure on the page, in DOM order.
  *   stage              her ORIGINAL file (the same URL): an <img> (GIFs animate; paused, a GIF shows its poster frame,
  *                      decoded at native size), or a <video> (muted loop; the narrated one waits for its ▶ and plays
- *                      with sound). One pause button on a GIF or video, at the file's bottom-right.
+ *                      with sound). One pause button on a GIF or video, at the file's bottom-right. Pause stops the
+ *                      motion at once (the frame on screen, or the page's own decoded still, until the poster is
+ *                      ready); under reduced motion a GIF opens on the page plate's still, never on an empty box. The
+ *                      <img> stays in the accessibility tree with her alt while a still stands in for it.
  *   layout             the file and its caption form one group, centred: the file at fit (≤ 92vw × 86vh, never above
  *                      1:1), her caption (or the figure's context) 12 px under it at 15 px ink-2
  *   zoom               a click (or tap) on the file toggles fit ↔ 1:1 at the pointer; zoomed, a drag (or the wheel, or
  *                      the arrow keys) pans; a click beside the file at fit closes. Pinch on touch. No buttons, readout
- *                      or speed control
+ *                      or speed control. Zoomed, the ‹ › fade out and leave the tab order (inert)
  *   keys               Esc · ← → step (pan when zoomed) · Home End · + 1 → 1:1 · − 0 → fit · Space plays/pauses
  *   touch              a horizontal swipe at fit steps; the ‹ › buttons are the single-pointer alternative (2.5.7)
  *   a11y               showModal() makes the page inert; the dialog is named by the caption; a polite status line says
@@ -59,6 +62,13 @@ let trigger: HTMLElement | null = null;
 let pz: PanzoomObject | null = null;
 let fit = 1;
 let loadToken = 0;
+/** the GIF's own Pause / Play: a newer press supersedes a still that is still decoding */
+let gifToken = 0;
+let gifAbort: AbortController | null = null;
+/** where the media is headed: what the pause button names (Pause while it moves or is on its way to) */
+let moving = false;
+/** the reader paused this video before it could start: it does not start by itself once loaded */
+let vidHeld = false;
 
 const canvas = q('[data-dt-canvas]');
 const box = q('[data-dt-item]');
@@ -68,6 +78,7 @@ const poster = q<HTMLCanvasElement>('[data-dt-poster]');
 const capEl = q('[data-dt-cap]');
 const mc = q('[data-dt-mc]');
 const toggleBtn = q<HTMLButtonElement>('[data-dt-act="toggle"]');
+const navBtns = [q<HTMLButtonElement>('[data-dt-act="prev"]'), q<HTMLButtonElement>('[data-dt-act="next"]')];
 const live = q('[data-dt-live]');
 const tpl = (k: string, vars: Record<string, string | number>) =>
   (dlg!.dataset[k] ?? '').replace(/\{(\w+)\}/g, (m, n: string) => (n in vars ? String(vars[n]) : m));
@@ -197,6 +208,9 @@ function onZoom(): void {
   const z = zoomed();
   canvas.toggleAttribute('data-zoomed', z);
   dlg!.toggleAttribute('data-zoomed', z);
+  // zoomed, the ‹ › are faded out: they leave the tab order too (never an invisible focus); a focus on one moves to Close
+  if (z && navBtns.some((b) => b === document.activeElement)) q<HTMLButtonElement>('[data-dt-act="close"]').focus({ preventScroll: true });
+  for (const b of navBtns) b.inert = z;
 }
 
 function zoomTo(scale: number, point?: { clientX: number; clientY: number }, animate = false): void {
@@ -222,14 +236,18 @@ function panBy(dx: number, dy: number): void {
 
 // ────────────────────────────── media ──────────────────────────────
 
-function setMedia(state: 'loading' | 'ready' | 'playing' | 'paused'): void {
+function setMedia(state: 'loading' | 'ready' | 'playing' | 'paused', toward = state === 'playing'): void {
   box.dataset.state = state;
-  mc.toggleAttribute('data-playing', state === 'playing');
-  toggleBtn.setAttribute('aria-label', (state === 'playing' ? toggleBtn.dataset.labelPause : toggleBtn.dataset.labelPlay) ?? '');
+  moving = toward;
+  mc.toggleAttribute('data-playing', toward);
+  toggleBtn.setAttribute('aria-label', (toward ? toggleBtn.dataset.labelPause : toggleBtn.dataset.labelPlay) ?? '');
 }
 
 function clearMedia(): void {
   loadToken++;
+  gifToken++;
+  gifAbort?.abort();
+  gifAbort = null;
   img.hidden = true;
   img.removeAttribute('src');
   img.alt = '';
@@ -245,9 +263,11 @@ function clearMedia(): void {
 function loadMedia(item: Item): void {
   clearMedia();
   const token = loadToken;
-  setMedia('loading');
   mc.hidden = item.kind === 'image';
+  box.dataset.kind = item.kind;
   if (item.kind === 'video') {
+    vidHeld = false;
+    setMedia('loading', motionOK() && !item.sound);
     vid.hidden = false;
     vid.muted = !item.sound;
     vid.loop = !item.sound;
@@ -257,19 +277,22 @@ function loadMedia(item: Item): void {
     vid.setAttribute('aria-label', item.alt);
     vid.addEventListener('loadeddata', () => {
       if (token !== loadToken) return;
-      setMedia('paused');
-      if (motionOK() && !item.sound) vid.play().catch(() => {});
+      if (motionOK() && !item.sound && !vidHeld) vid.play().catch(() => setMedia('paused'));
+      else setMedia('paused');
     }, { once: true });
     return;
   }
+  // her file, named by her alt, is in the accessibility tree from the start; it is transparent until it has pixels
+  // (detail.css), and stays (src-less, named) while a still stands in for a paused GIF
   img.alt = item.alt;
   img.setAttribute('width', String(item.w));
   img.setAttribute('height', String(item.h));
+  img.hidden = false;
   // reduced motion: a GIF opens on its poster frame, never on its motion
-  if (item.kind === 'gif' && !motionOK()) { pauseGif(item, token); return; }
+  if (item.kind === 'gif' && !motionOK()) { stillGif(item, true); return; }
+  setMedia('loading', item.kind === 'gif');
   const reveal = () => {
     if (token !== loadToken) return;
-    img.hidden = false;
     setMedia(item.kind === 'gif' ? 'playing' : 'ready');
   };
   img.src = item.src;
@@ -277,30 +300,93 @@ function loadMedia(item: Item): void {
   else img.decode().then(reveal, () => img.addEventListener('load', reveal, { once: true }));
 }
 
-function pauseGif(item: Item, token = loadToken): void {
-  setMedia('paused');
-  decodePoster(item.src, item.poster, poster, item.w, item.w / item.h).then((ok) => {
-    if (token !== loadToken) return;
-    if (ok) { poster.hidden = false; img.removeAttribute('src'); img.hidden = true; return; }
-    // no decoder at all: the file's first frame, as the browser hands it over
-    if (!img.getAttribute('src')) img.src = item.src;
-    img.hidden = false;
+/**
+ * Something to show at once while the poster decodes: on Pause, the frame on screen (as the page plates do); on open
+ * (reduced motion), the page plate's own decoded poster, scaled up. Drawn into the poster canvas; false if neither.
+ */
+function seedStill(item: Item, opening: boolean): boolean {
+  const pc = item.plate?.querySelector<HTMLCanvasElement>('canvas.plate__poster');
+  const pagePoster = pc && pc.dataset.pw && pc.dataset.frame === String(item.poster) && pc.width ? pc : null;
+  const onScreen = !opening && img.getAttribute('src') && img.complete && img.naturalWidth ? img : null;
+  const from = pagePoster ?? onScreen;
+  if (!from) return false;
+  try {
+    poster.width = item.w;
+    poster.height = item.h;
+    const ctx = poster.getContext('2d');
+    if (!ctx) return false;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(from, 0, 0, item.w, item.h);
+  } catch {
+    return false;
+  }
+  poster.hidden = false;
+  return true;
+}
+
+/** A GIF stands still: the motion stops now (a seed still), then its poster frame at native size replaces the seed. */
+function stillGif(item: Item, opening = false): void {
+  const t = ++gifToken;
+  const token = loadToken;
+  gifAbort?.abort();
+  const ac = (gifAbort = new AbortController());
+  const seeded = seedStill(item, opening);
+  img.removeAttribute('src'); // the motion stops; the <img> keeps its alt (and its place in the tree)
+  // nothing to show yet: the tint ground of a loading file (detail.css), with ▶
+  setMedia(seeded ? 'paused' : 'loading', false);
+  // decoded off-screen, then drawn in one go: a stale decode can never paint over a newer still
+  const scratch = document.createElement('canvas');
+  decodePoster(item.src, item.poster, scratch, item.w, item.w / item.h, ac.signal).then((ok) => {
+    if (t !== gifToken || token !== loadToken) { scratch.width = 0; return; }
+    if (ok) {
+      poster.width = scratch.width;
+      poster.height = scratch.height;
+      poster.getContext('2d')?.drawImage(scratch, 0, 0);
+      poster.hidden = false;
+    }
+    scratch.width = 0;
+    // no decoder and no seed: the ground and ▶ stay (the file never moves by itself under reduced motion)
+    setMedia('paused');
   });
+}
+
+/** Play a paused GIF: the still stays up until the file is ready to take over. */
+function playGif(item: Item): void {
+  const t = ++gifToken;
+  const token = loadToken;
+  gifAbort?.abort();
+  gifAbort = null;
+  setMedia(poster.hidden ? 'loading' : 'paused', true);
+  img.src = item.src;
+  const go = () => {
+    if (t !== gifToken || token !== loadToken) return;
+    poster.hidden = true;
+    setMedia('playing');
+  };
+  if (img.complete && img.naturalWidth) go();
+  else img.decode().then(go, () => img.addEventListener('load', go, { once: true }));
 }
 
 function toggleMedia(): void {
   const item = items[idx];
   if (!item) return;
   if (item.kind === 'video') {
-    if (vid.paused) {
+    // the button does what it says: Pause while the video plays or is on its way to
+    if (moving) {
+      vidHeld = true;
+      vid.pause();
+      setMedia(vid.readyState >= 2 ? 'paused' : 'loading', false);
+    } else {
+      vidHeld = false;
       if (item.sound) { vid.preload = 'auto'; vid.muted = false; }
+      setMedia(vid.readyState >= 2 ? 'paused' : 'loading', true);
       vid.play().catch(() => {});
-    } else vid.pause();
+    }
     return;
   }
   if (item.kind === 'gif') {
-    if (box.dataset.state === 'playing') pauseGif(item);
-    else { poster.hidden = true; img.hidden = false; img.src = item.src; setMedia('playing'); }
+    if (moving) stillGif(item);
+    else playGif(item);
   }
 }
 

@@ -92,8 +92,6 @@ function wire(grid: HTMLElement): void {
     sticky = on;
     grid.toggleAttribute('data-sticky', on);
     stage.hidden = !on;
-    // the stacked plates are the page's GIFs again below 1024 / under reduced motion; in sticky mode they stay unmounted
-    for (const p of plates) p?.toggleAttribute('data-walk-hidden', on);
     if (on) { shown = -1; show(active); } else park();
   }
 

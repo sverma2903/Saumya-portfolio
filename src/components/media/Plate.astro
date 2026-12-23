@@ -17,7 +17,8 @@
  *   loop?: boolean;             // videos loop as ambient (default); the walkthrough player passes false
  *   managed?: boolean;          // false → the page-wide GIF/video managers leave it to its host (the walkthroughs)
  *   describedBy?: string;       // id of her adjacent text: the recording's text alternative (1.2.1)
- *   zoom?: 'deep' | 'soft';     // overrides the staging zoom (a media block's own `zoom: true` → 'deep')
+ *   zoom?: 'deep' | 'soft';     // inert in v2 (§8.4 keeps it typed): the lightbox has one zoom, fit ↔ 1:1. Only a
+ *                               // staged `zoom: 'none'` matters (a logo is not enlargeable: media-lib enlargeable())
  *   class?: string;
  *   enlarge?: { label: string; caption?: string; capId?: string } | false;   // the lightbox trigger (§6.1 label)
  *   still?: boolean;            // show the still frame; no controls; plays only via a [data-hover-play] ancestor
@@ -28,7 +29,8 @@
  * baked device's canvas corners clipped.
  *
  * DOM (the stable hooks, SPEC-V2 §8.4):
- *   .plate[data-plate data-file data-kind data-state data-still data-cap-id data-zoom]
+ *   .plate[data-plate data-file data-kind data-state data-still data-cap-id data-secs]   data-secs: a GIF's length
+ *                                  (staging gif.secs), which the Highlights player times its auto-advance by
  *     .plate__mat                  the device ring (padding) when there is one
  *       .plate__view               the exact aspect box: its ground (stage colour, or --tint while an opaque file
  *                                  loads), her layers, the GIF's still canvas; [data-state] drives the 150 ms fade-in
@@ -76,7 +78,7 @@ interface Props {
 }
 const {
   layers, stage, aspect, fit = 'contain', pad = 0, frame, priority = 'lazy', enlarge, alt,
-  loop = true, managed = true, describedBy, zoom, class: cls, still = false,
+  loop = true, managed = true, describedBy, class: cls, still = false,
 } = Astro.props;
 const fig = enlarge || undefined;
 
@@ -177,7 +179,7 @@ const rootAttrs = {
   'data-managed': managed ? undefined : 'host',
   'data-still': still ? '' : undefined,
   'data-cap-id': fig?.capId,
-  'data-zoom': zoom ?? stTop.zoom,
+  'data-secs': kindOf(top) === 'gif' && stTop.gif?.secs ? String(stTop.gif.secs) : undefined,
   'data-priority': priority === 'high' ? 'high' : undefined,
 };
 ---
@@ -205,7 +207,7 @@ const rootAttrs = {
           return (
             <D {...dp}>
               <video class={mc} style={style} width={f.w} height={f.h} data-vid data-src={f.remote ? f.src : `${f.src}#t=0.001`} muted={!sound} playsinline preload="none" loop={loop && !sound} disablepictureinpicture aria-label={la || undefined} aria-describedby={desc}></video>
-              <noscript><video class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} controls playsinline preload="metadata" muted={!sound}></video></noscript>
+              <noscript><video class="plate__media plate__media--ns" style={style} src={f.src} width={f.w} height={f.h} controls playsinline preload="metadata" muted={!sound} aria-label={la || undefined} aria-describedby={desc}></video></noscript>
             </D>
           );
         }
@@ -267,9 +269,11 @@ const rootAttrs = {
   .plate__media { transition: opacity var(--dur) var(--ease); }
   /* media without pixels yet (a managed GIF/video before it mounts, or parked; a lazy still still decoding): its alt
      stays in the a11y tree, the ground shows. The page's LCP (a priority plate) is never held back: it paints as it
-     streams in */
+     streams in. Nor is a mounted GIF: her recording shows its first frames as they arrive (a 14 MB file would
+     otherwise sit on an empty ground until its last byte), and its alt is never painted meanwhile (transparent text) */
   .plate__media:is(img, video):not([src]),
-  .plate:not([data-priority]) :is(.plate__view, .plate__dev)[data-state='loading'] > .plate__media { opacity: 0; }
+  .plate:not([data-priority]) :is(.plate__view, .plate__dev)[data-state='loading'] > .plate__media:not([data-gif]) { opacity: 0; }
+  img.plate__media[data-gif] { color: transparent; }
   :global(html:not(.js)) .plate__media[data-src] { display: none; }
   .plate__poster { z-index: 1; }
   /* a still frame appears with the same fade (from display: none, so no script has to time it) */

@@ -60,7 +60,8 @@ export interface Staging {
   strip?: number;
   /** the strip is used at every width, at the file's native height (a filmstrip wider than any column) */
   stripAll?: boolean;
-  /** deep: 1:1 emphasised in Enlarged detail · soft: enlargeable, never sold as legible at 1:1 · none: a logo, not a figure to enlarge */
+  /** none: a logo, not a figure to enlarge (no lightbox trigger). 'deep' and 'soft' are v1's lightbox zoom levels, kept as
+      a record of her figures; v2's lightbox has one zoom (fit ↔ 1:1), so only 'none' has an effect */
   zoom?: 'deep' | 'soft' | 'none';
   /** baked phones: the device silhouette as CSS polygon() points, in % of the canvas (see the header) */
   outline?: string;

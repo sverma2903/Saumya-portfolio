@@ -4,13 +4,17 @@
  * desktop capture — PFF Highlights (1 GIF + 4 MP4).
  *
  *   ≥ 1024 (JS)  a vertical tablist of her ledes (never truncated), our numbers 01–05 in ink-3 tabular; the active
- *                text is ink, the others ink-2. Beside it ONE player panel on --tint: every step's file in the same box
- *                (the files are 1.38–1.41:1; the box is the common 2876 × 2046), only the active one shown.
+ *                text is ink, the others ink-2: no ground of its own (the panel is the one tint), the numbers on the
+ *                wide track's edge, the first line level with the top of her capture. Beside it ONE player panel on
+ *                --tint: every step's file in the same box (the files are 1.38–1.41:1; the box is the common
+ *                2876 × 2046), only the active one shown.
  *                Auto-advance on `ended` (or after the GIF's known length), once through, stopping after the last;
  *                any selection turns it off and that step loops. One pause button. Keys: arrows, Home, End
  *                (automatic activation).
  *   < 1024, no JS  stacked: each lede followed by its file on its own panel (the DOM keeps the tablist whole; CSS
  *                interleaves them); only the most visible one plays, muted, with its pause button.
+ *   The pause button sits at the PANEL's corner, in its tint margin, never on her screen (her UI's own controls live in
+ *   its bottom-right corner): the plate steps out of positioning inside the panel, as in WalkthroughPhone.
  *   reduced motion  no autoplay, no auto-advance: each step waits on its first frame (videos) or poster (the GIF).
  * Videos keep preload="none" until selected. Each capture opens in the lightbox.
  */
@@ -29,7 +33,7 @@ const BOX = 2876 / 2046; // the common box (4 of the 5 files are 1.406–1.408:1
 const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
 ---
 <div class="blk blk--run is-wide wkpl" data-block="run" data-renderer="player">
-  <div class="blk__main wkpl__grid" data-player style={`--n: ${blocks.length}`}>
+  <div class="blk__main wkpl__grid" data-player>
     <div class="wkpl__tabs" data-player-tabs data-labelledby={listLabelledBy}>
       {blocks.map((b, i) => {
         const ctx = { ...ctxs[i], inRun: true };
@@ -77,12 +81,29 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
     max-inline-size: var(--measure);
   }
   .wkpl__tab:not(:first-child) { margin-block-start: var(--s-8) !important; }
-  .wkpl__panel { order: calc(var(--i) * 2 + 1); min-inline-size: 0; padding: max(20px, 4%); border-radius: var(--r); background: var(--tint); }
+  .wkpl__grid {
+    /* the panel's margin around her capture (component geometry), in px of the panel's own width so the step list can
+       share it: stacked, the panel is the whole column */
+    container-type: inline-size;
+    --_pw: 100cqi;
+    --_pad: max(20px, calc(var(--_pw) * .04));
+  }
+  .wkpl__panel {
+    order: calc(var(--i) * 2 + 1); min-inline-size: 0;
+    position: relative;
+    padding: var(--_pad); border-radius: var(--r); background: var(--tint);
+  }
   .wkpl__n { font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.3; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .wkpl__lede { font-family: var(--serif); font-size: var(--fs-lede); line-height: 1.42; color: var(--ink); text-wrap: pretty; }
   /* her capture inside the panel: a screen with the small radius and its 1 px edge (§6 feature, stacked) */
   .wkpl__panel :global(.wkpl__plate .plate__view) { border-radius: 8px; }
-  .wkpl__panel :global(.wkpl__plate .plate__open) { border-radius: 8px; }
+  /* the panel is the media box: the plate and its mat step out of positioning (its view keeps it), so the lightbox
+     trigger covers the whole panel (its focus ring is the panel's edge) and the pause button sits at the panel's
+     corner, in the tint margin beside her screen rather than on it */
+  .wkpl__panel :global(:is(.wkpl__plate, .wkpl__plate > .plate__mat)) { position: static; }
+  .wkpl__panel :global(.wkpl__plate .plate__open) { border-radius: var(--r); }
+  .wkpl__panel :global(.wkpl__plate .mc) { inset: auto var(--_mc) var(--_mc) auto; }
+  .wkpl__panel { --_mc: max(4px, calc((var(--_pad) - 36px) / 2)); }
   .wkpl__panel :global(.wkpl__plate .plate__view)::after {
     content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit;
     box-shadow: inset 0 0 0 1px var(--hair); pointer-events: none;
@@ -92,23 +113,26 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
   @media (min-width: 1024px) {
     /* the step list is 300 px (§6 WalkthroughPlayer): component geometry */
     :global(html.js) .wkpl { --_list: 300px; }
-    :global(html.js) .wkpl__grid { grid-template-columns: var(--_list) minmax(0, 1fr); column-gap: var(--s-7); align-items: center; row-gap: 0; }
-    :global(html.js) .wkpl__tabs { display: flex; flex-direction: column; gap: var(--s-1); grid-column: 1; grid-row: 1; }
+    :global(html.js) .wkpl__grid {
+      --_pw: calc(100cqi - var(--_list) - var(--s-7));
+      grid-template-columns: var(--_list) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; row-gap: 0;
+    }
+    /* the first step's text starts level with the top of her capture (the panel's margin, less a step's own) */
+    :global(html.js) .wkpl__tabs {
+      display: flex; flex-direction: column; gap: var(--s-1); grid-column: 1; grid-row: 1;
+      padding-block-start: calc(var(--_pad) - var(--s-2));
+    }
+    /* selection is the text's colour (ink; the others ink-2) and the focus ring: no ground, no indent */
     :global(html.js) .wkpl__tab {
       order: 0; margin: 0 !important;
-      padding: var(--s-3) var(--s-4);
-      border-radius: var(--r-sm);
+      padding: var(--s-2) 0;
       cursor: pointer;
-      transition: background-color var(--dur) var(--ease);
     }
     :global(html.js) .wkpl__tab .wkpl__lede {
       font-family: var(--sans); font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); text-wrap: wrap;
       transition: color var(--dur) var(--ease);
     }
     :global(html.js) .wkpl__tab:hover .wkpl__lede, :global(html.js) .wkpl__tab[aria-selected="true"] .wkpl__lede { color: var(--ink); }
-    /* the selected step shares the panel's ground: it reads as the panel's own tab */
-    :global(html.js) .wkpl__tab[aria-selected="true"] { background: var(--tint); }
-    :global(html.js) .wkpl__tab:focus-visible { outline-offset: 0; border-radius: var(--r-sm); }
     :global(html.js) .wkpl__panel { order: 0; grid-column: 2; grid-row: 1; }
   }
 </style>
