@@ -7,6 +7,8 @@
  *   Orbit       her backdrop fills the thumbnail (her `fit: cover`), the laptop contained over it with a 7 % inset
  *   Educademy   her phone image, contained
  *
+ * Layout: thumbnail 184 × 123 beside the copy (≥ 640), 128 × 85 beside it (375–639), 128 × 85 above it (< 375, where
+ * a column beside it would set her title a word a line). The copy hangs from the thumbnail's top edge.
  * The thumbnail is aria-hidden (the link names the project; the images are described on its page).
  */
 import Plate from '../media/Plate.astro';
@@ -24,16 +26,18 @@ const mini = entry.mini!;
   </div>
   <div class="mini__copy">
     <h3 class="mini__title"><a class="mini__link" href={entry.href} data-v set:html={keepCompounds(entry.title.text)} /></h3>
-    <p class="mini__meta">{entry.tags.map((t, i) => (
-      <Fragment>{i > 0 && <span data-chrome aria-hidden="true">&nbsp;· </span>}<span class:list={['mini__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span></Fragment>
+    <p class="mini__meta">{entry.tags.map((t, i, all) => (
+      <Fragment><span class="mini__unit"><span class:list={['mini__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span>{i < all.length - 1 && <span class="mini__dot" data-chrome aria-hidden="true">&nbsp;·</span>}</span>{i < all.length - 1 && ' '}</Fragment>
     ))}</p>
   </div>
 </article>
 <style>
   .mini {
     position: relative; min-inline-size: 0;
-    display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: var(--s-5); align-items: center;
+    display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: var(--s-5); align-items: start;
   }
+  /* the copy hangs from the thumbnail's top edge, so the two titles of a row start on one line whatever their wrap */
+  .mini__copy { padding-block-start: var(--s-3); }
   .mini__media { position: relative; aspect-ratio: 3 / 2; overflow: hidden; isolation: isolate; border-radius: var(--r-sm); }
   .mini__media :global(.mini__plate) { position: absolute; inset: 0; }
 
@@ -54,11 +58,20 @@ const mini = entry.mini!;
     margin-block-start: var(--s-2);
     font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.4; color: var(--ink-3);
   }
-  .mini__tag { display: inline-block; }
+  /* each tag and the dot after it are one atomic unit, as on the cards: a date never breaks at its dash and the dot
+     never starts a line */
+  .mini__unit { display: inline-block; }
   .mini__tag.is-caps { letter-spacing: .05em; }
 
   @media (max-width: 639.98px) {
     .mini { grid-template-columns: 128px minmax(0, 1fr); column-gap: var(--s-4); }
+    .mini__copy { padding-block-start: var(--s-1); }
+  }
+  /* narrow phones: beside a 128 px thumbnail the copy would be a one-word-per-line column, so it goes under it */
+  @media (max-width: 374.98px) {
+    .mini { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+    .mini__media { inline-size: 128px; }
+    .mini__copy { padding-block-start: 0; }
   }
   @media (forced-colors: active) {
     .mini__link:focus-visible::after { outline-color: Highlight; }

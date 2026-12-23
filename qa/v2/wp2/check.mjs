@@ -8,7 +8,11 @@
  *   · two columns ≥ 961: in each row the cards' media, logo bands and TITLE TOPS are level (±1 px) at 1440, 1280,
  *     1024 and 961; one column at 960, 834, 390 and 320, in her order
  *   · the logo band is 28 px on every card and each logo is 28 px × its optical share (logo-optics.ts) tall
+ *   · the minis: 128 px below the cards at every width; side by side ≥ 961 with their thumbnails and TITLE TOPS level;
+ *     thumbnail 184 × 123 ≥ 640, 128 × 85 below, beside the copy ≥ 375 and above it (the copy full width) below 375
  *   · no horizontal scroll at 1440 … 320
+ *   · sweep 320 … 1440 every 4 px: no " · " of ours starts a meta line or sits on a line below the end of the tag
+ *     before it; each of her dates (the last tag) sets on one line; no mini title takes more than two lines
  *   · the whole card is its one link: the point at the centre of the media and of the logo band hits the card's link
  *     (the stretched ::after); the same for the minis' thumbnails
  *   · hover underlines the title; keyboard focus draws the ring around the card (the link's ::after outline)
@@ -45,7 +49,7 @@ async function sweep(pg) {
 
 await withServer(async (base) => {
   // ---------- geometry at every width ----------
-  for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768], [961, 800], [960, 800], [834, 1112], [390, 844], [320, 640]]) {
+  for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768], [961, 800], [960, 800], [834, 1112], [390, 844], [375, 812], [360, 780], [320, 640]]) {
     const { ctx, pg } = await open(base, w, h);
     const g = await pg.evaluate(() => {
       const r = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y + scrollY, w: b.width, h: b.height }; };
@@ -55,7 +59,12 @@ await withServer(async (base) => {
         logo: r(c.querySelector('.card__logo')), title: r(c.querySelector('.card__title')),
         file: c.querySelector('.card__logo').getAttribute('src').split('/').pop(),
       }));
-      return { cards, sw: document.documentElement.scrollWidth, iw: innerWidth };
+      const minis = [...document.querySelectorAll('article.mini')].map((m) => ({
+        slug: m.querySelector('a.mini__link').getAttribute('href').slice(1),
+        media: r(m.querySelector('.mini__media')), title: r(m.querySelector('.mini__title')), copy: r(m.querySelector('.mini__copy')),
+      }));
+      const gap = document.querySelector('ul.minis').getBoundingClientRect().top - document.querySelector('ul.cards').getBoundingClientRect().bottom;
+      return { cards, minis, gap, sw: document.documentElement.scrollWidth, iw: innerWidth };
     });
     ok(g.sw <= g.iw, `${w}: horizontal scroll (${g.sw} > ${g.iw})`);
     ok(g.cards.map((c) => c.slug).join() === 'cloudflare,pff,csbs,u-up', `${w}: cards not in her order`);
@@ -70,12 +79,61 @@ await withServer(async (base) => {
       }
       if (w === 1440) notes.push(`1440 title tops: ${g.cards.map((c) => `${c.slug} ${c.title.y.toFixed(1)}`).join(' · ')}`);
     }
+    ok(g.minis.map((m) => m.slug).join() === 'orbit,educademy', `${w}: minis not in her order`);
+    ok(Math.abs(g.gap - 128) < 0.5, `${w}: the minis start ${g.gap.toFixed(1)} px below the cards (want 128)`);
+    const [O, E] = g.minis;
+    if (w >= 961) {
+      ok(Math.abs(O.media.y - E.media.y) <= 1 && Math.abs(O.media.x - E.media.x) > 100, `${w}: the minis are not side by side`);
+      ok(Math.abs(O.title.y - E.title.y) <= 1, `${w}: mini titles not level (${O.title.y.toFixed(1)} vs ${E.title.y.toFixed(1)})`);
+    } else ok(E.media.y > O.media.y + O.media.h, `${w}: the minis are not one above the other`);
+    for (const m of g.minis) {
+      const [tw, th] = w >= 640 ? [184, 123] : [128, 85];
+      ok(Math.abs(m.media.w - tw) < 1 && Math.abs(m.media.h - th) < 1, `${w}: ${m.slug} thumbnail is ${m.media.w.toFixed(0)} × ${m.media.h.toFixed(0)} (want ${tw} × ${th})`);
+      if (w < 375) ok(m.copy.y >= m.media.y + m.media.h - 0.5 && m.copy.w > m.media.w, `${w}: ${m.slug} copy is not under its thumbnail at full width`);
+      else ok(m.copy.x >= m.media.x + m.media.w && Math.abs(m.copy.y - m.media.y) < 1, `${w}: ${m.slug} copy does not hang beside its thumbnail from its top`);
+    }
+    if (w === 1280 || w === 1440) notes.push(`${w} mini title tops: ${g.minis.map((m) => `${m.slug} ${m.title.y.toFixed(1)}`).join(' · ')}`);
     for (const c of g.cards) {
       ok(Math.abs(c.band.h - 28) < 0.5, `${w}: ${c.slug} logo band is ${c.band.h} px`);
       const want = 28 * (LOGO_OPTICS[c.file] ?? 0.75);
       ok(Math.abs(c.logo.h - want) < 0.75 || c.logo.w >= c.band.w - 0.5, `${w}: ${c.slug} logo is ${c.logo.h.toFixed(1)} px tall (want ${want.toFixed(1)})`);
       ok(Math.abs(c.media.w / c.media.h - 1.5) < 0.01, `${w}: ${c.slug} media is not 3:2`);
     }
+    await ctx.close();
+  }
+
+  // ---------- the meta lines and mini titles, 320 … 1440 every 4 px ----------
+  {
+    const { ctx, pg } = await open(base, 1440, 900);
+    const seen = new Map();   // message → widths
+    for (let w = 320; w <= 1440; w += 4) {
+      await pg.setViewportSize({ width: w, height: 900 });
+      const found = await pg.evaluate(() => {
+        const out = [];
+        const rects = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return [...rg.getClientRects()].filter((b) => b.width > 0.5); };
+        for (const meta of document.querySelectorAll('.card__meta, .mini__meta')) {
+          const slug = meta.closest('article').querySelector('a').getAttribute('href').slice(1);
+          const start = meta.getBoundingClientRect().left + parseFloat(getComputedStyle(meta).paddingLeft);
+          for (const dot of meta.querySelectorAll('[data-chrome]')) {
+            const d = rects(dot)[0];
+            const t = rects(dot.previousElementSibling).pop();
+            if (d.left - start < 1) out.push(`${slug}: the dot starts a meta line`);
+            else if (d.top >= t.bottom - 1) out.push(`${slug}: the dot sits on a line below the end of "${dot.previousElementSibling.textContent}"`);
+          }
+          const tags = meta.querySelectorAll('[data-v]');
+          const last = tags[tags.length - 1];
+          if (new Set(rects(last).map((b) => Math.round(b.top))).size > 1) out.push(`${slug}: her date "${last.textContent}" breaks across lines`);
+        }
+        for (const t of document.querySelectorAll('.mini__title')) {
+          const lines = Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight));
+          if (lines > 2) out.push(`${t.closest('article').querySelector('a').getAttribute('href').slice(1)}: mini title sets in ${lines} lines`);
+        }
+        return out;
+      });
+      for (const f of found) seen.set(f, [...(seen.get(f) ?? []), w]);
+    }
+    for (const [f, ws] of seen) ok(false, `${f} at ${ws.length > 6 ? `${ws.length} widths, ${ws[0]}–${ws.at(-1)}` : ws.join(', ')}`);
+    notes.push(`meta sweep 320–1440 (every 4 px): ${seen.size ? `${seen.size} problem(s)` : 'no dot starts a line, every date on one line, mini titles ≤ 2 lines'}`);
     await ctx.close();
   }
 

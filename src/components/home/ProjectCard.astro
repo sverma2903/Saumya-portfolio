@@ -36,8 +36,8 @@ const logo = fileOf(card.logo);
   </div>
   <h3 class="title card__title"><a class="card__link" href={entry.href} data-v set:html={keepCompounds(entry.title.text)} /></h3>
   <p class="card__text" data-v>{entry.line.text}</p>
-  <p class="card__meta">{entry.tags.map((t, i) => (
-    <Fragment>{i > 0 && <span class="card__dot" data-chrome aria-hidden="true">&nbsp;· </span>}<span class:list={['card__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span></Fragment>
+  <p class="card__meta">{entry.tags.map((t, i, all) => (
+    <Fragment><span class="card__unit"><span class:list={['card__tag', { 'is-caps': isCaps(t.text) }]} data-v>{t.text}</span>{i < all.length - 1 && <span class="card__dot" data-chrome aria-hidden="true">&nbsp;·</span>}</span>{i < all.length - 1 && ' '}</Fragment>
   ))}</p>
 </article>
 <style>
@@ -79,10 +79,11 @@ const logo = fileOf(card.logo);
     margin-block-start: var(--s-3);
     font-size: var(--fs-label); font-weight: var(--w-ui); line-height: 1.4; color: var(--ink-3);
   }
-  /* each of her tags is atomic on its line (a date never breaks at its dash), and the dot stays with the tag before
-     it; a tag longer than the line still wraps inside itself. Her all-caps strings (as she typed them) get the
-     eyebrow's tracking; her title-case dates do not */
-  .card__tag { display: inline-block; }
+  /* each of her tags, with the dot after it, is one atomic unit on its line: a date never breaks at its dash, and the
+     dot can never start a line (the only break between units is the space after the dot). A tag longer than the
+     line still wraps inside its unit, and the no-break space keeps the dot on the end of its last line. Her
+     all-caps strings (as she typed them) get the eyebrow's tracking; her title-case dates do not */
+  .card__unit { display: inline-block; }
   .card__tag.is-caps { letter-spacing: .05em; }
 
   @media (forced-colors: active) {
