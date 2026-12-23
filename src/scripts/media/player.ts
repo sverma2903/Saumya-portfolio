@@ -40,7 +40,7 @@ function wire(root: HTMLElement): void {
   const secs = plates.map((p) => Number(p.dataset.secs) || 20);
   const ratios = panels.map(() => 0);
   const isNear = panels.map(() => false);
-  let active = 0, auto = true, chosen = false, desktop = false, visible = false, timer = 0;
+  let active = 0, auto = true, chosen = false, desktop = false, visible = false, timer = 0, printing = false;
   const userPaused = new Set<number>();
   /** steps whose ▶ the reader pressed: the only way a step moves while autoplay is off (reduced motion, Save-Data) */
   const userPlayed = new Set<number>();
@@ -168,6 +168,7 @@ function wire(root: HTMLElement): void {
   }
 
   function mode() {
+    if (printing) return;
     desktop = wide.matches;
     if (desktop) {
       tabsBox.setAttribute('role', 'tablist');
@@ -193,7 +194,7 @@ function wire(root: HTMLElement): void {
 
   /** stacked: only the most visible step plays */
   function stackedPlay() {
-    if (desktop || isHeld()) return;
+    if (desktop || isHeld() || printing) return;
     let best = -1;
     for (const [k, r] of ratios.entries()) if (r >= 0.35 && (best < 0 || r > ratios[best])) best = k;
     for (const k of panels.keys()) if (k !== best) stop(k);
@@ -241,7 +242,7 @@ function wire(root: HTMLElement): void {
 
   observe(root, (en) => {
     visible = en.isIntersecting && en.intersectionRatio >= 0.35;
-    if (!desktop) return;
+    if (!desktop || printing) return;
     if (!visible) { stop(active); return; }
     if (mayPlay(active)) { if (plates[active].dataset.state !== 'playing') play(active); }
     else rest(active);
@@ -250,15 +251,38 @@ function wire(root: HTMLElement): void {
     observe(p, (en) => { ratios[k] = en.isIntersecting ? en.intersectionRatio : 0; stackedPlay(); }, { threshold: TH });
     // a hidden (unselected) panel never intersects: it is parked already, and near() skips it
     observe(p, (en) => { isNear[k] = en.isIntersecting; if (en.isIntersecting && !p.hidden) near(k); }, { rootMargin: viewportMargin(1.5) });
-    observe(p, (en) => { if (!en.isIntersecting) stop(k, true); }, { rootMargin: viewportMargin(3) });
+    observe(p, (en) => { if (!en.isIntersecting && !printing) stop(k, true); }, { rootMargin: viewportMargin(3) });
   }
 
-  // the Enlarged detail is open over the page: stand down (the reader's choices are kept), resume on close
+  // the lightbox is open over the page: stand down (the reader's choices are kept), resume on close
   onHold((held) => {
     if (held) { for (const k of panels.keys()) if (plates[k].dataset.state === 'playing' || plates[k].dataset.state === 'loading') stop(k); return; }
     if (!desktop) { stackedPlay(); return; }
     if (mayPlay(active)) play(active);
   });
+  // print: every step prints, each with a frame of its file (the sheet is narrower than 1024: the stacked layout, and
+  // WalkthroughPlayer's print rule shows the panels the tabs had hidden); what was attached only for print goes after
+  const forPrint: (HTMLImageElement | HTMLVideoElement)[] = [];
+  addEventListener('beforeprint', () => {
+    printing = true; // the print layout's width never re-lays the player out (nor stops what is attached for it)
+    for (const k of panels.keys()) {
+      const m = vids[k] ?? gifs[k];
+      if (!m || m.getAttribute('src')) continue;
+      if (m instanceof HTMLVideoElement) { m.preload = 'auto'; m.src = `${srcOf(k)}#t=0.001`; } else m.src = srcOf(k);
+      forPrint.push(m);
+    }
+  });
+  addEventListener('afterprint', () => {
+    printing = false;
+    for (const m of forPrint.splice(0)) {
+      const k = panels.findIndex((p) => p.contains(m));
+      if (k === active && plates[k].dataset.state === 'playing') continue;
+      m.removeAttribute('src');
+      if (m instanceof HTMLVideoElement) m.load();
+    }
+    if (desktop !== wide.matches) mode();
+  });
+
   wide.addEventListener('change', mode);
   onPref('motion', () => {
     userPlayed.clear(); // a change of the OS setting is a fresh, site-wide choice

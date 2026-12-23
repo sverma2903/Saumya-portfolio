@@ -156,7 +156,7 @@ export const staging: Record<string, Staging> = {
   'RlPGi8dBexCCwbkfYyJqLig.jpg': { strip: 260, zoom: 'deep' }, 'VfuaSVxcN4BBEWYNZc33ZU6vds.jpg': { strip: 240, zoom: 'deep' },
   'vpdmEyGdI8ImCPy5Q0EiBG0q4.jpg': { strip: 260, zoom: 'deep' }, 'q6ExA1YGniMFZ8vEpgzUa8GhHf4.jpg': { strip: 260, zoom: 'deep' },
   'Bzurjtq26LcmgkGSyO6oOLiI6UM.jpg': { strip: 220, zoom: 'deep' }, 'gvC62bM3UB1KKcNucYCZzDbuS88.jpg': { strip: 220, zoom: 'deep', wide: true },
-  // ── deep-zoom showpieces (1:1 emphasised in Enlarged detail) ──
+  // ── deep-zoom showpieces (v1: 1:1 emphasised in its lightbox; a record only in v2) ──
   'OQ6wkHxSOe6HSg8SF4QCNbNs2Mw.jpg': { zoom: 'deep' }, 'mqbJCfCVxU805J6WaLwVnheGJw.webp': { zoom: 'deep' },
   'cey9L4IrjUQGf2l6HVXyuOEHDC8.jpg': { zoom: 'deep' }, 'gxh5qD2sWWaKpuY3yqtN0bPLGnk.jpg': { zoom: 'deep' },
   'iIUYidJuBXIurReX7guC3J0j5Ag.png': { zoom: 'deep' }, 'rtKR2XPIOtLs0SnLfWllCyBO0.jpg': { zoom: 'deep' },

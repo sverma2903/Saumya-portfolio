@@ -4,8 +4,10 @@
  * button at its bottom-right corner (inset 12), white at 88 % with an ink icon. Its name and icon follow the state
  * (scripts/media/state.ts sets data-playing on the group). Teachable alone adds Mute, once it has played.
  *
- *   visibility  shown while the media is paused (its ▶ says it can move); while it plays, only on :hover /
- *               :focus-within of the plate; on touch screens (hover: none) always, at 70 %
+ *   visibility  shown while the media is really paused (its ▶ says it can move: the reader's Pause, reduced motion,
+ *               Save-Data, the two-large rule); while it plays or is on its way to (loading to play: it already says
+ *               Pause, state.ts `moving`), only on :hover / :focus-within of the plate; on touch screens (hover: none)
+ *               always, at 70 %
  *   hit area    44 × 44 (the disc is 36; an invisible ring extends it)
  * Every button is data-js-only (no JS → the plain <noscript> media, which the browser controls itself).
  */
@@ -36,7 +38,7 @@ const m = ui.media;
     opacity: 0;
     transition: opacity var(--dur) var(--ease);
   }
-  /* paused (or not started): the ▶ stays in view; playing: it appears under the pointer or with focus */
+  /* really paused: the ▶ stays in view; playing or on its way: Pause appears under the pointer or with focus */
   .mc:not([data-playing]), :global(.plate:is(:hover, :focus-within)) .mc, :global([data-walk-stage]:is(:hover, :focus-within)) .mc { opacity: 1; }
   @media (hover: none) { .mc[data-playing] { opacity: .7; } }
   .mc__b {

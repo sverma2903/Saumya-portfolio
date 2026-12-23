@@ -291,8 +291,9 @@ function loadMedia(item: Item): void {
   // reduced motion: a GIF opens on its poster frame, never on its motion
   if (item.kind === 'gif' && !motionOK()) { stillGif(item, true); return; }
   setMedia('loading', item.kind === 'gif');
+  const t = gifToken;
   const reveal = () => {
-    if (token !== loadToken) return;
+    if (token !== loadToken || t !== gifToken) return; // a newer Pause or Play has taken over
     setMedia(item.kind === 'gif' ? 'playing' : 'ready');
   };
   img.src = item.src;
@@ -345,8 +346,8 @@ function stillGif(item: Item, opening = false): void {
       poster.hidden = false;
     }
     scratch.width = 0;
-    // no decoder and no seed: the ground and ▶ stay (the file never moves by itself under reduced motion)
-    setMedia('paused');
+    // nothing decoded and no seed (a network error): the tint ground and ▶ stay; the file never moves by itself
+    setMedia(ok || seeded ? 'paused' : 'loading', false);
   });
 }
 

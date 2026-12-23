@@ -19,7 +19,8 @@
  *      on it pauses (and says Play)
  *   9  the lightbox keeps her GIF's alt in the accessibility tree while a still stands in (reduced motion; after Pause),
  *      opens on a still (never an empty box) and stops the motion on the press; zoomed, the ‹ › leave the tab order
- *  10  the Highlights player under reduced motion: selecting a step (arrows, a click) never starts motion; its ▶ does
+ *  10  the Highlights player under reduced motion: selecting a step (arrows, a click) never starts motion; its ▶ does;
+ *      printed from a wide window, every step prints with its file
  *  11  without ImageDecoder no long task over 200 ms while scrolling /cloudflare and /pff (the still decodes in a Worker)
  * Until WP2 lands the home cards, the card's `still` and `[data-hover-play]` (WP2's markup, SPEC-V2 §5.1) are put on
  * the home stub's GIF plates by an init script before any module runs.
@@ -397,6 +398,16 @@ await withServer(async (base) => {
     ok('player, reduced motion: the step\'s own ▶ plays it', s4[3].moving, JSON.stringify(s4[3]));
     ok('no page errors (10)', errors.length === 0, errors.join(' | '));
     await ctx.close();
+    // print (from a ≥ 1024 window): every step prints, stacked, each with its file attached
+    const P = await page(b, base, '/pff');
+    await P.pg.locator('[data-player]').scrollIntoViewIfNeeded();
+    await P.pg.waitForTimeout(1500);
+    await P.pg.evaluate(() => dispatchEvent(new Event('beforeprint')));
+    await P.pg.emulateMedia({ media: 'print' });
+    await P.pg.waitForTimeout(800);
+    const pr = await P.pg.evaluate(() => [...document.querySelectorAll('[data-player-panel]')].map((p) => ({ shown: getComputedStyle(p).display !== 'none' && p.getBoundingClientRect().height > 100, src: !!p.querySelector('.plate__media:not(.plate__media--ns)').getAttribute('src') })));
+    ok('player, print: all five steps print, each with its file', pr.length === 5 && pr.every((x) => x.shown && x.src), JSON.stringify(pr));
+    await P.ctx.close();
   }
 
   // ── 11 · no long tasks without ImageDecoder ──

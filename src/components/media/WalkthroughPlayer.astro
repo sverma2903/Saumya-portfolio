@@ -5,7 +5,7 @@
  *
  *   ≥ 1024 (JS)  a vertical tablist of her ledes (never truncated), our numbers 01–05 in ink-3 tabular; the active
  *                text is ink, the others ink-2: no ground of its own (the panel is the one tint), the numbers on the
- *                wide track's edge, the first line level with the top of her capture. Beside it ONE player panel on
+ *                wide track's edge, the first line in line with the top of her capture. Beside it ONE player panel on
  *                --tint: every step's file in the same box (the files are 1.38–1.41:1; the box is the common
  *                2876 × 2046), only the active one shown.
  *                Auto-advance on `ended` (or after the GIF's known length), once through, stopping after the last;
@@ -119,7 +119,7 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
       --_pw: calc(100cqi - var(--_list) - var(--s-7));
       grid-template-columns: var(--_list) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; row-gap: 0;
     }
-    /* the first step's text starts level with the top of her capture (the panel's margin, less a step's own) */
+    /* the first step's text starts in line with the top of her capture (the panel's margin, less a step's own) */
     :global(html.js) .wkpl__tabs {
       display: flex; flex-direction: column; gap: var(--s-1); grid-column: 1; grid-row: 1;
       padding-block-start: calc(var(--_pad) - var(--s-2));
@@ -137,5 +137,14 @@ const listLabelledBy = ctxs[0] ? `${ctxs[0].chapter.id}-h` : undefined;
     :global(html.js) .wkpl__tab:hover .wkpl__lede, :global(html.js) .wkpl__tab[aria-selected="true"] .wkpl__lede { color: var(--ink); }
     /* the player: an even margin; the disc is tucked into the panel's corner, clear of her screen's controls */
     :global(html.js) .wkpl__panel { order: 0; grid-column: 2; grid-row: 1; padding-block-end: var(--_pad); }
+  }
+  /* print: every step, stacked at any sheet width (player.ts attaches each file for print), whichever tab was selected */
+  @media print {
+    :global(html.js) .wkpl__grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-5); }
+    :global(html.js) .wkpl__tabs { display: contents; padding: 0; }
+    :global(html.js) .wkpl__tab { order: calc(var(--i) * 2); padding: 0; break-after: avoid; }
+    :global(html.js) .wkpl__tab:not(:first-child) { margin-block-start: var(--s-6) !important; }
+    :global(html.js) .wkpl__panel { order: calc(var(--i) * 2 + 1); grid-column: auto; grid-row: auto; break-inside: avoid; }
+    .wkpl__panel[hidden] { display: block !important; }
   }
 </style>
