@@ -197,7 +197,11 @@ describe.each(cases.map((c) => c.slug as CaseSlug))('%s', (slug) => {
   });
 
   test('names: every enlarge trigger has a name of its own on the page, as chapterCtxs() gave it', () => {
-    const labels = page().querySelectorAll('main button.plate__open[data-enlarge]').map((b) => b.getAttribute('aria-label') ?? '');
+    // the sticky phone stage (WalkthroughPhone) is `hidden` in HTML and, once shown, mirrors the active step's name
+    // while the step figures are display:none, so at any moment only one trigger with that name is exposed
+    const labels = page().querySelectorAll('main button.plate__open[data-enlarge]')
+      .filter((b) => !b.closest('[hidden]'))
+      .map((b) => b.getAttribute('aria-label') ?? '');
     expect(labels.length).toBeGreaterThan(0);
     expect(labels.every((l) => /^Enlarge(: | image, )/.test(l)), labels.join(' | ')).toBe(true);
     const dup = labels.filter((l, i) => labels.indexOf(l) !== i);
