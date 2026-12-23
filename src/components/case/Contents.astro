@@ -1,0 +1,52 @@
+---
+/**
+ * Contents · v2 (SPEC-V2 §5.2; WP3). A quiet aid for long cases, at ≥ 1280 px only: her chapter labels as a short list
+ * in the chapter grid's outer track (left of the figure column, ending 24 px before it), vertically centred, fixed.
+ *
+ *   <nav class="contents" aria-label="Contents">   (the name is chrome: ui.case.contents)
+ *     <ol> <li><a href="#{her id}" data-v>{her label}</a></li> … </ol>
+ *
+ * scripts/case/contents.ts shows it only once the cover has scrolled past and before Next enters, hides it whenever a
+ * wide block intersects its band (it never overlaps her content), and marks the current chapter (aria-current=location:
+ * the last chapter whose top has passed 40 % of the viewport). 14 px Inter ink-3, the current one ink. No numbers, lines
+ * or markers. Without JS it is not shown (nothing could keep it off her wide media).
+ */
+import type { ChapterCtx } from '../../lib/blocks-ctx';
+import { ui } from '../../data/ui';
+interface Props { chapters: ChapterCtx[] }
+const { chapters } = Astro.props;
+---
+<nav class="contents" aria-label={ui.case.contents} data-contents data-js-only>
+  <ol class="contents__list" role="list">
+    {chapters.map((ch) => (
+      <li><a class="contents__a" href={`#${ch.section.id}`} data-contents-for={ch.section.id} data-v>{ch.section.label}</a></li>
+    ))}
+  </ol>
+</nav>
+
+<style>
+  .contents { display: none; }
+  @media (min-width: 1280px) {
+    .contents {
+      display: block;
+      position: fixed; z-index: var(--z-nav);
+      /* the containing block is the viewport without its scrollbar, so 100% lands on the chapter grid's wide edge */
+      inset-inline-start: max(var(--gutter), calc((100% - var(--wrap)) / 2));
+      inset-block-start: 50%; translate: 0 -50%;
+      inline-size: 96px;
+      opacity: 0; visibility: hidden;
+      transition: opacity var(--dur) var(--ease), visibility 0s linear var(--dur);
+    }
+    .contents.is-on, .contents:focus-within { opacity: 1; visibility: visible; transition: opacity var(--dur) var(--ease), visibility 0s; }
+  }
+  .contents__list { margin: 0; padding: 0; list-style: none; display: grid; }
+  .contents__a {
+    display: block; padding-block: 6px;
+    font-size: .875rem; font-weight: var(--w-body); line-height: 1.43;
+    color: var(--ink-3); text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .contents__a:hover { color: var(--ink); }
+  .contents__a[aria-current='location'] { color: var(--ink); }
+  @media print { .contents { display: none !important; } }
+</style>

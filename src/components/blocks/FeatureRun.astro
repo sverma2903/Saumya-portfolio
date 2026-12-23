@@ -1,9 +1,10 @@
 ---
 /**
- * FeatureRun · WP4b (SPEC §6.2 `feature`). A run of consecutive features grouped by lib/features.ts:
- *   renderer 'phone'  → WalkthroughPhone  (U-Up and Educademy overviews: one sticky phone on the --stage panel)
- *   renderer 'player' → WalkthroughPlayer (PFF Highlights: a vertical tablist of her full ledes + one BRW player)
- * Props: { blocks, ctxs, renderer }. Every member keeps its own ctx.id (citations, anchors, the search index).
+ * FeatureRun · v2 (SPEC-V2 §6 `feature` runs; WP3 routes, WP4 renders). A run of consecutive features grouped by
+ * lib/features.ts:
+ *   renderer 'phone'  → WalkthroughPhone  (U-Up and Educademy overviews: a sticky phone on a --tint panel)
+ *   renderer 'player' → WalkthroughPlayer (PFF Highlights: a vertical tablist of her ledes beside one player)
+ * Props: { blocks, ctxs, renderer }. Every member keeps its own ctx.id (her legacy anchors and enlarge names).
  */
 import type { Block } from '../../lib/blocks';
 import type { BlockCtx } from '../../lib/blocks-ctx';

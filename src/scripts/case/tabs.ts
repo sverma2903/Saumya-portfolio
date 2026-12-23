@@ -1,8 +1,8 @@
 /**
- * tabs.ts · WP4a. CAD layout tabs for a `tabs` block (Educademy personas), the WAI-ARIA tabs pattern:
+ * tabs.ts · v2 (SPEC-V2 §6 `tabs`; WP3). Her tabs (Educademy personas), the WAI-ARIA tabs pattern:
  *  - role=tablist / tab / tabpanel, aria-selected, aria-controls, aria-labelledby; roving tabindex
  *  - ← → move and select (automatic activation: the swap is instant), Home / End; Tab leaves the list into the panel
- *    (the tablist precedes the panels in the DOM; CSS draws it along the sheet's bottom edge)
+ *    (the tablist precedes the panels in the DOM)
  *  - inactive panels are `hidden`; a panel's image loads on selection, or earlier on hover / focus of its tab
  * Keyboard-initiated changes never animate (nothing here animates at all). Without JS every panel is shown, stacked,
  * with her label as its heading (CSS in Tabs.astro), and print always shows every panel.

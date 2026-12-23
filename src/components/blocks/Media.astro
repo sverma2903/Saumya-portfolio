@@ -1,10 +1,14 @@
 ---
 /**
- * Media · v2 WP0 M2 (SPEC-V2 §6; WP3 lays it out, WP4 owns the plates). <figure class="blk blk--media">: one plate, a
- * gallery (her `cols`; one shared caption), her logo row (frame 'soft', not enlargeable), or a pan strip (staging
- * `strip`). Her caption is the <figcaption data-v> under it. Enlarge labels per §6.1: "Enlarge: {her caption}", else
- * "Enlarge image, {her nearest heading}", plus " (i of n)" in a gallery. No figure numbers, letters, cross-references
- * or dimension tags.
+ * Media · v2 (SPEC-V2 §6 `media`; WP3 lays it out, WP4 owns the plates). <figure class="blk blk--media">: one plate, a
+ * gallery (her `cols`; one shared caption), her logo row (frame 'soft': a plain row of 4:3 cells on white, logos
+ * contained at 74 %, not enlargeable), or a pan strip (staging `strip`). In the figure column (880), or the wide track
+ * (1120) when resolveWide() promotes it. A plate her staging caps narrower than its column is centred on the axis,
+ * with its caption under its own left edge. Gallery columns > 3 → 2 at 640–1023 → 1 below 640 (PFF's phones: a pan
+ * strip below 768). Her caption is the <figcaption data-v> under it (15 px ink-3, ≤ 60ch, 12 px gap). Enlarge labels
+ * per §6.1: "Enlarge: {her caption}", else "Enlarge image, {her nearest heading}", plus " (i of n)" in a gallery or
+ * wherever the page would repeat a name (chapterCtxs() names them). No figure numbers, letters, cross-references or
+ * dimension tags.
  */
 import type { Block, Media as M } from '../../lib/blocks';
 import { blkAttrs, enlargeOf, stripLabel, type BlockCtx, type StripKey } from '../../lib/blocks-ctx';
@@ -33,10 +37,14 @@ const st0 = stagingOf(items[0]);
 // a single plate staged narrower than the measure never spans the wide track (a `wide` hint can't widen a capped file)
 const pw = !gallery && !st0.strip && !['phone', 'phone-baked'].includes(st0.frame ?? '') ? Math.min(st0.cap ?? Infinity, f0.w) : Infinity;
 const bctx = ctx.wide && !gallery && !logos && st0.cap != null && pw < 700 ? { ...ctx, wide: false } : ctx;
+// centre a single plate that is narrower than its column (a staging cap, or a phone), with its caption under it
+const single = !gallery && !logos && !st0.strip;
+const capPx = single && !['phone', 'phone-baked'].includes(st0.frame ?? '') && pw < 1120 ? pw : undefined;
+const figStyle = capPx ? `--_cap: ${capPx}px` : undefined;
 const GalleryWrap = phones ? Strip : Fragment;
 const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('row') } : {};
 ---
-<figure {...blkAttrs('media', bctx, gallery ? 'fig fig--gallery' : logos ? 'fig fig--logos' : 'fig fig--single')}>
+<figure {...blkAttrs('media', bctx, [logos ? 'fig fig--logos' : gallery ? 'fig fig--gallery' : 'fig fig--single', capPx && 'fig--capped'].filter(Boolean).join(' '))} style={figStyle}>
   {logos ? (
     <ul class="logos" style={`--n: ${items.length}`} role="list">
       {items.map((mm) => (
@@ -47,7 +55,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('r
     </ul>
   ) : gallery ? (
     <GalleryWrap {...galleryWrapProps}>
-      <ul class:list={['gallery', { 'gallery--phones': phones }]} style={`--cols: ${block.cols ?? items.length}`} role="list">
+      <ul class:list={['gallery', { 'gallery--phones': phones, 'gallery--many': (block.cols ?? items.length) > 3 }]} style={`--cols: ${block.cols ?? items.length}`} role="list">
         {items.map((mm, i) => {
           const st = stagingOf(mm);
           const en = enlargeFor(i);
@@ -73,6 +81,8 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('r
 </figure>
 <style>
   .fig { min-inline-size: 0; }
+  /* a plate capped narrower than its column: centred on the axis (figures widen symmetrically), caption under it */
+  .fig--capped { justify-self: center; inline-size: 100%; max-inline-size: var(--_cap); }
   .fig__cap { margin-block-start: var(--s-3); max-inline-size: 60ch; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-3); }
   .gallery { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
   .gallery__item { min-inline-size: 0; }
@@ -80,7 +90,7 @@ const galleryWrapProps = phones ? { variant: 'row' as const, label: stripName('r
   .logos__cell { display: grid; place-items: center; aspect-ratio: 4 / 3; padding: 13%; background: #fff; }
   .logos__cell > :global(.plate) { inline-size: 100%; max-inline-size: var(--_cap, 100%); }
   .fig :global(.fig__phone) { max-inline-size: 320px; margin-inline: auto; }
-  @media (max-width: 1023.98px) { .gallery:not(.gallery--phones) { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); } }
+  @media (max-width: 1023.98px) { .gallery--many:not(.gallery--phones) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 639.98px) {
     .gallery:not(.gallery--phones) { grid-template-columns: minmax(0, 1fr); }
     .logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }

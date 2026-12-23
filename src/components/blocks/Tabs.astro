@@ -1,12 +1,14 @@
 ---
 /**
- * Tabs · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). Her labels as text tabs over her images (scripts/case/tabs.ts keeps the
- * WAI-ARIA tabs pattern). The tablist is named by her nearest heading; each panel's image is enlargeable, named by its
- * tab. Without JS: every panel stacked under her label.
+ * Tabs · v2 (SPEC-V2 §6 `tabs`; WP3). Her labels as text tabs over her images, on the wide track
+ * (scripts/case/tabs.ts, loaded once by scripts/case/index.ts, keeps the WAI-ARIA tabs pattern). Inter 500 15: the
+ * active tab ink with a 1.5 px ink underline under its label only, on a 1 px --hair track as wide as the list; the
+ * others ink-2, turning ink on hover. The tablist is named by her nearest heading; each panel's image is enlargeable, named by its tab.
+ * Without JS, and in print: every panel stacked under her label (print hides the tablist: [data-js-only]).
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, enlargeLabel, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { fileOf } from '../../lib/staging';
 import { alt } from '../../data/alt';
 interface Props { block: Extract<Block, { t: 'tabs' }>; ctx: BlockCtx }
@@ -27,22 +29,31 @@ const pid = (i: number) => `${ctx.id}-panel${i}`;
     {block.items.map((it, i) => (
       <div class="tabs__panel" id={pid(i)} data-panel>
         <Tag class="tabs__label" data-v>{it.label}</Tag>
-        <Plate layers={[it.media]} alt={alt(fileOf(it.media))} enlarge={{ label: enlargeLabel({ context: it.label }) }} />
+        <Plate layers={[it.media]} alt={alt(fileOf(it.media))} enlarge={enlargeOf({ ...ctx, context: it.label }, { i })} />
       </div>
     ))}
   </div>
-  <script>
-    // inside the block root: a script rendered between blocks would break the sibling rhythm
-    import { initTabs } from '../../scripts/case/tabs';
-    initTabs();
-  </script>
 </div>
 <style>
   .tabs__list { display: flex; flex-wrap: wrap; gap: var(--s-5); margin-block-end: var(--s-5); box-shadow: inset 0 -1px 0 var(--hair); inline-size: fit-content; }
-  .tabs__tab { min-block-size: 44px; font-weight: var(--w-ui); font-size: var(--fs-small); color: var(--ink-2); box-shadow: inset 0 -1.5px 0 transparent; }
-  .tabs__tab[aria-selected='true'] { color: var(--ink); box-shadow: inset 0 -1.5px 0 var(--ink); }
+  .tabs__tab {
+    position: relative; min-block-size: 44px;
+    font-weight: var(--w-ui); font-size: var(--fs-small); color: var(--ink-2);
+    transition: color var(--dur) var(--ease);
+  }
+  .tabs__tab:hover, .tabs__tab[aria-selected='true'] { color: var(--ink); }
+  /* the active rule: square, under the label only, whatever radius the focus ring gives the tab */
+  .tabs__tab[aria-selected='true']::after {
+    content: ''; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 1.5px; background: var(--ink);
+  }
   .tabs__panel + .tabs__panel { margin-block-start: var(--s-6); }
   .tabs__label { font-size: var(--fs-small); font-weight: var(--w-ui); color: var(--ink-2); margin-block-end: var(--s-3); }
   :global(html.js) .tabs__label { display: none; }
   :global(html.js) .tabs:not(.is-ready) .tabs__panel ~ .tabs__panel { display: none; }
+  /* print: all three of her panels, each under her label, whichever tab is selected on screen */
+  @media print {
+    .tabs__panel[hidden], :global(html.js) .tabs:not(.is-ready) .tabs__panel ~ .tabs__panel { display: block !important; }
+    :global(html.js) .tabs__label { display: block !important; }
+    .tabs__panel { break-inside: avoid; }
+  }
 </style>

@@ -1,30 +1,40 @@
 ---
 /**
- * Insights · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). One row per insight: her text (title, sub, items as a list) beside her
- * evidence image (enlargeable, named by her insight title); stacked below 961. No keynote tags, rules or letters.
+ * Insights · v2 (SPEC-V2 §6 `insights`; WP3). PFF's key insights, on the wide track: one row per insight, her text
+ * (5/12: title Inter 600 20 ink, her sub in body ink-2, her items as a list) beside her evidence image (7/12,
+ * enlargeable, named by her insight title), vertically centred, 64 px between rows; below 961 her text, then her image.
+ * An image her staging caps narrower than its 7/12 (PFF's evidence, 420 px) takes a column of its own width at the
+ * track's far edge, and her text the rest, so every row still spans the whole wide track (figures widen
+ * symmetrically, §2.4). No keynote tags, rules or letters.
  */
 import Plate from '../media/Plate.astro';
 import type { Block } from '../../lib/blocks';
-import { blkAttrs, enlargeLabel, type BlockCtx } from '../../lib/blocks-ctx';
+import { blkAttrs, enlargeOf, type BlockCtx } from '../../lib/blocks-ctx';
 import { rich } from '../../lib/rich';
-import { fileOf } from '../../lib/staging';
+import { facts, fileOf, stagingOf } from '../../lib/staging';
 import { alt } from '../../data/alt';
 interface Props { block: Extract<Block, { t: 'insights' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
+/** the width her evidence can take: its staging cap, never more than the file itself */
+const capOf = (img: string | undefined): number | undefined => {
+  if (!img) return undefined;
+  const cap = stagingOf(img).cap;
+  return cap != null ? Math.min(cap, facts(img).w) : undefined;
+};
 ---
 <div {...blkAttrs('insights', ctx)}>
   <ol class="insights" role="list">
     {block.items.map((it, i) => (
-      <li class:list={['insight', { 'insight--img': !!it.img }]}>
+      <li class:list={['insight', { 'insight--img': !!it.img, 'insight--capped': !!capOf(it.img) }]} style={capOf(it.img) ? `--_cap: ${capOf(it.img)}px` : undefined}>
         <div class="insight__text">
           <Tag class="insight__t" id={`${ctx.id}-i${i}`} data-v set:html={rich(it.title)} />
-          {it.sub && <p class="insight__sub" data-v set:html={rich(it.sub)} />}
+          {it.sub && <p class="insight__sub body" data-v set:html={rich(it.sub)} />}
           {it.items.length > 0 && <ul class="insight__items" role="list">{it.items.map((x) => <li data-v set:html={rich(x)} />)}</ul>}
         </div>
         {it.img && (
           <div class="insight__fig">
-            <Plate layers={[it.img]} alt={alt(fileOf(it.img))} enlarge={{ label: enlargeLabel({ context: it.title }), capId: `${ctx.id}-i${i}` }} />
+            <Plate layers={[it.img]} alt={alt(fileOf(it.img))} enlarge={enlargeOf({ ...ctx, context: it.title }, { capId: `${ctx.id}-i${i}`, i })} />
           </div>
         )}
       </li>
@@ -33,11 +43,22 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
 </div>
 <style>
   .insights { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-8); }
-  .insight { display: grid; gap: var(--s-6); align-items: center; }
-  .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-8); }
-  .insight__text { display: grid; gap: var(--s-3); align-content: start; }
-  .insight__t { font-size: 1.25rem; font-weight: var(--w-head); line-height: 1.35; color: var(--ink); }
-  .insight__sub { color: var(--ink-2); }
-  .insight__items { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--s-2); color: var(--ink-2); }
-  @media (max-width: 960px) { .insight--img { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } }
+  .insight { display: grid; gap: var(--s-5); align-items: center; }
+  .insight__text { display: grid; gap: var(--s-2); align-content: start; min-inline-size: 0; }
+  .insight__t { font-size: 1.25rem; font-weight: var(--w-head); line-height: 1.35; letter-spacing: -.008em; color: var(--ink); }
+  .insight__items { margin: var(--s-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); color: var(--ink-2); }
+  .insight__items > li { position: relative; padding-inline-start: 26px; }
+  .insight__items > li::before {
+    content: ''; position: absolute; inset-inline-start: 4px; inset-block-start: .62em;
+    inline-size: 6px; block-size: 6px; border-radius: 1.5px; background: var(--clay);
+  }
+  .insight__fig { min-inline-size: 0; }
+  /* stacked: her text on the reading axis, her evidence full width under it */
+  .insight__text { justify-self: center; inline-size: 100%; max-inline-size: var(--measure); }
+  @media (min-width: 961px) {
+    .insight--img { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s-8); }
+    /* a capped image: its own width (never more than 7/12) at the far edge; her text takes the rest of the track */
+    .insight--capped { grid-template-columns: minmax(0, 1fr) min(var(--_cap), calc((100% - var(--s-8)) * 7 / 12)); }
+    .insight__text { max-inline-size: none; }
+  }
 </style>

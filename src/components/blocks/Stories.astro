@@ -1,7 +1,8 @@
 ---
 /**
- * Stories · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). PFF's user stories: a 2 × 2 grid (1-up on phones) of --tint cards, her
- * avatar uncropped, her title, and her rows as a two-column list ("As a," keys are her HTML, rendered as is).
+ * Stories · v2 (SPEC-V2 §6; WP3). PFF's user stories: a 2 × 2 grid (1-up on phones) of --tint cards, her
+ * avatar uncropped, her title, and her rows as a two-column list ("As a," keys are her HTML, rendered as is) whose
+ * key column fits her longest label, shared by every row of the card (a subgrid).
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
@@ -37,9 +38,10 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
   .story { display: grid; align-content: start; gap: var(--s-4); padding: 28px; border-radius: var(--r); background: var(--tint); }
   .story__avatar { inline-size: 64px; block-size: 64px; object-fit: contain; }
   .story__t { font-size: 1.125rem; font-weight: var(--w-head); line-height: 1.35; }
-  .story__rows { display: grid; gap: var(--s-3); }
-  .story__row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--s-3); }
+  /* one key column for all her rows, as wide as her longest label ("I want to,"), her values take the rest */
+  .story__rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--s-4); row-gap: var(--s-3); }
+  .story__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
   .story__k { color: var(--ink); }
   .story__v { margin: 0; color: var(--ink-2); }
-  @media (max-width: 639.98px) { .stories { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 639.98px) { .stories { grid-template-columns: minmax(0, 1fr); } .story { padding: 22px; } }
 </style>

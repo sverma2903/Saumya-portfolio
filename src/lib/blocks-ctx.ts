@@ -1,5 +1,5 @@
 /**
- * blocks-ctx.ts · v2 (SPEC-V2 §6; WP0 M2 lands it, WP3 owns it). The contract between the Chapter and every block
+ * blocks-ctx.ts · v2 (SPEC-V2 §6; WP0 M2 landed it, WP3 owns it). The contract between the Chapter and every block
  * component.
  *
  *   every block component:  interface Props { block: Extract<Block, { t: 'X' }>; ctx: BlockCtx }
@@ -14,7 +14,7 @@ import type { Block, CaseStudy, Section } from './blocks';
 import { groupFeatures, type Group } from './features';
 import { blockId, headingId, splitChildId } from './ids';
 import { dimsOf, fileOf, stagingOf } from './staging';
-import { stripHtml } from './text';
+import { decodeEntities, stripHtml } from './text';
 import { fill, ui } from '../data/ui';
 
 export interface BlockCtx {
@@ -30,6 +30,12 @@ export interface BlockCtx {
   context: string;
   /** a media block's pan-strip region names, keyed by stripsOf() ('row', or the item index): unique on the page */
   strips?: Record<string, string>;
+  /**
+   * every enlarge trigger's name on the page, by block id (split children by their own ids), each block's names in
+   * the order it renders its triggers (triggersOf()): unique on the page (nameEnlarge()). One map, shared by every
+   * ctx of the page, so a split child's ctx (splitChildCtx) still finds its own; enlargeOf() reads it.
+   */
+  enlarge?: Readonly<Record<string, readonly (string | undefined)[]>>;
 }
 
 /** Wide resolution (v1 logic, kept): explicit, staging, auto-promotion, and the always-wide block types. */
@@ -58,6 +64,15 @@ export function resolveWide(b: Block): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Her chapter label repeats her first heading in that chapter (Cloudflare and others: "Reflection" / "Reflection"):
+ * the label stays as the chapter's h2 for assistive tech and the contents list, but is visually hidden (§5.2).
+ */
+export function labelRepeatsHeading(section: Section): boolean {
+  const first = section.blocks.find((b) => b.t === 'h');
+  return !!first && first.t === 'h' && stripHtml(first.text) === stripHtml(section.label);
 }
 
 export interface ChapterCtx {
@@ -94,6 +109,7 @@ export function chapterCtxs(cs: CaseStudy): ChapterCtx[] {
     return { section, index, ctxs, groups: groupFeatures(section.blocks) };
   });
   nameStrips(chapters);
+  nameEnlarge(chapters);
   return chapters;
 }
 
@@ -132,6 +148,67 @@ function nameStrips(chapters: ChapterCtx[]): void {
   }
 }
 
+/** The inputs of an enlarge name (enlargeLabel()): her caption, else her context. */
+export interface EnlargeIn { caption?: string; context: string }
+
+/**
+ * The enlarge triggers a block renders, by item, in its component's order (a hole where an item has no enlargeable
+ * figure), each with what names it: Media (every item, under her one caption; none for her logo rows), Feature (every
+ * capture, named by her title, else the context; also each member of a walkthrough run), Concept (every image: her
+ * caption, else her concept title), Insights (every evidence image, named by her insight title) and Tabs (every
+ * panel, named by her tab label). A split's children are listed by Split's own ctx ids (nameEnlarge()).
+ */
+export function triggersOf(b: Block, context: string): (EnlargeIn | undefined)[] {
+  switch (b.t) {
+    case 'media':
+      return b.frame === 'soft' ? [] : b.items.map(() => ({ caption: b.caption, context }));
+    case 'feature': {
+      const own = b.title ? stripHtml(b.title) : context;
+      return b.media.map(() => ({ context: own }));
+    }
+    case 'concept': {
+      const own = stripHtml(b.title);
+      return b.media.map((_, i) => ({ caption: b.captions[i], context: own }));
+    }
+    case 'insights':
+      return b.items.map((it) => (it.img ? { context: it.title } : undefined));
+    case 'tabs':
+      return b.items.map((it) => ({ context: it.label }));
+    default:
+      return [];
+  }
+}
+
+/**
+ * Every enlarge trigger's name on the page (each is a button in the page's tab order and its buttons list, so the
+ * names must be unique): enlargeLabel() of her caption or context, plus " (i of n)" wherever several triggers on the
+ * page would share one, numbered in page order. A gallery under one caption is the common case (§6.1); the same rule
+ * also numbers images under one heading (Cloudflare's three under "Mapping the Pain Points"), two features of one
+ * title (Orbit), and her repeated captions (Orbit's concepts 4 and 5).
+ */
+function nameEnlarge(chapters: ChapterCtx[]): void {
+  const all: { id: string; k: number; o: EnlargeIn; base: string }[] = [];
+  const visit = (b: Block, id: string, context: string): void => {
+    if (b.t === 'split') {
+      b.left.forEach((c, j) => visit(c, splitChildId(id, 'l', j), context));
+      b.right.forEach((c, j) => visit(c, splitChildId(id, 'r', j), context));
+      return;
+    }
+    triggersOf(b, context).forEach((o, k) => { if (o) all.push({ id, k, o, base: enlargeLabel(o) }); });
+  };
+  for (const { section, ctxs } of chapters) section.blocks.forEach((b, i) => visit(b, ctxs[i].id, ctxs[i].context));
+  const n = new Map<string, number>();
+  for (const t of all) n.set(t.base, (n.get(t.base) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const names: Record<string, (string | undefined)[]> = {};
+  for (const t of all) {
+    const i = seen.get(t.base) ?? 0;
+    seen.set(t.base, i + 1);
+    (names[t.id] ??= [])[t.k] = enlargeLabel({ ...t.o, i, n: n.get(t.base) });
+  }
+  for (const { ctxs } of chapters) for (const c of ctxs) c.enlarge = names;
+}
+
 /** Context for a split child (left/right `j`). */
 export function splitChildCtx(parent: BlockCtx, side: 'l' | 'r', j: number): BlockCtx {
   return {
@@ -153,6 +230,31 @@ export function blkAttrs(t: Block['t'] | 'run', ctx: BlockCtx, extra?: string | 
   if (extra) cls.push(extra);
   return { class: cls.join(' '), id: ctx.id, 'data-block': t };
 }
+
+/** A stat value that is a figure: optional ~ / > / ≈, digits, an optional unit ("~60%", "~ 600 K", "&gt; 80%"). */
+export const NUMERAL = /^[>~≈]?\s?[\d.,]+\s?(%|K|M|PB)?$/;
+/** A stats row of numerals only gets the large figures; any phrase in the row sets the whole row as phrases (§6). */
+export const isNumeralRow = (values: string[]): boolean => values.every((v) => NUMERAL.test(decodeEntities(v).trim()));
+
+/**
+ * Presentation only: noun phrases of hers that a line should not split (lib/typeset.ts keepPhrases: exact substrings,
+ * her text content unchanged; a phrase no longer in her words is simply ignored). Her stat values ("> 13 PB / of user
+ * data", never "… of / user data"; "> 3 community-built / alternatives", never "> 3" alone, which also gives a phrase
+ * row's equal tracks the width that value needs) and the next case's card title in Next, bound where they balance its lines
+ * ("Simplifying E-learning / for COVID-era", "NMLS Resource / Center Redesign", "Simplifying Faculty / Workload
+ * Management"), never leaving one word on a line of its own.
+ */
+export const STAT_PHRASES: readonly string[] = ['of user data', 'AI adoption', '> 3 community-built'];
+/** a phrase value's leading figure with its sign and unit ("> 13 PB", "> 3", "44,000"): never split from itself */
+const FIGURE_LEAD = /^[>~≈]?\s?[\d.,]+\s?(?:%|K|M|PB)?(?=\s)/;
+/** the phrases kept whole in one stat value (decoded): STAT_PHRASES, then its leading figure (a value that is all figure
+ * is kept whole by the numeral row's nowrap already). Listed in that order so a phrase of hers that starts with the
+ * figure ("> 3 community-built") is bound whole rather than the figure alone */
+export const statPhrases = (v: string): readonly string[] => {
+  const m = NUMERAL.test(v.trim()) ? null : FIGURE_LEAD.exec(v);
+  return m ? [...STAT_PHRASES, m[0]] : STAT_PHRASES;
+};
+export const NEXT_PHRASES: readonly string[] = ['Simplifying E-learning', 'Workload Management', 'Emergency Spending', 'Center Redesign'];
 
 /** The enlarge label's ceiling (tests/dist/a11y.test.ts). */
 export const ENLARGE_MAX = 160;
@@ -197,7 +299,14 @@ export function stripLabel(o: { caption?: string; context: string; row?: boolean
     : fitName(o.row ? m.scrollRowContext : m.scrollContext, 'context', stripHtml(o.context), ofN(o.i, o.n));
 }
 
-/** Plate's `enlarge` prop for a block figure (§8.4): the label, plus her caption / the id of her caption element. */
+/**
+ * Plate's `enlarge` prop for a block figure (§8.4): the label, plus her caption / the id of her caption element. The
+ * label is the page-unique name chapterCtxs() gave the block's `i`-th trigger (nameEnlarge(), from the same block
+ * data); a block with one trigger (each member of a walkthrough run) takes its one name, whatever position the caller
+ * numbers it by. Without one (a ctx built by hand) it is enlargeLabel() of her caption, else the ctx's context.
+ */
 export function enlargeOf(ctx: BlockCtx, o: { caption?: string; capId?: string; i?: number; n?: number } = {}): { label: string; caption?: string; capId?: string } {
-  return { label: enlargeLabel({ caption: o.caption, context: ctx.context, i: o.i, n: o.n }), caption: o.caption, capId: o.capId };
+  const named = ctx.enlarge?.[ctx.id];
+  const label = (named && named[named.length === 1 ? 0 : o.i ?? 0]) ?? enlargeLabel({ caption: o.caption, context: ctx.context, i: o.i, n: o.n });
+  return { label, caption: o.caption, capId: o.capId };
 }

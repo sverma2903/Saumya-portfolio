@@ -1,10 +1,18 @@
 ---
 /**
- * Cards · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). A borderless grid at her `cols` (≤ 3 at 640–1023 → 2, 1 below 640).
- *  plain     optional image on top, her kicker as .eyebrow, her title, her html (ink-2)
- *  icon      her icon at 48 px height (contain, staging `scale`), her title, her html
- *  numbered  a plain serif numeral (1, 2, 3 by order) above her title (chrome, aria-hidden)
- * Icons are not figures (not enlargeable): plain lazy <img> with their alt drafts.
+ * Cards · v2 (SPEC-V2 §6 `cards`; WP3). A borderless grid at her `cols`, in the figure column (wide when she has four
+ * or more columns, or images):
+ *  plain     her optional image on top (radius --r-sm, a 1 px inset --hair edge), her kicker ("GOAL 1") as an eyebrow, her title, her text
+ *  icon      her icon at 48 px height (contained, her staging scale), her title, her text; her scene illustrations
+ *            (ILLUS: Orbit's Teaching / Service / Research) are drawn as illustrations, 104 px tall, and a row of three
+ *            of them with titles only stays three across at every width (on phones a square of about 85–104 px each),
+ *            so three single words never fill a phone screen
+ *  numbered  a plain serif numeral (1, 2, 3 in her order; chrome, aria-hidden) above her title. One column (Orbit's
+ *            concepts): the numeral hangs to the left of the reading axis (figure-start → measure-end, ≥ 961), so her
+ *            titles and text keep the measure; below 961 it sits in a 56 px gutter inside the measure
+ * Columns: 3 → 2 at 640–1023 → 1; her five (CSBS) → 5 at ≥ 1200, 3 at 961–1199, 2 at 640–960, 1; her four → 4 / 2 / 1.
+ * Titles h{hl} Inter 600 19, text 17 ink-2, gaps 40 / 48. Her emoji titles render as typed. Images and icons are not
+ * figures (not enlargeable): plain lazy <img> with their alt drafts.
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
@@ -15,17 +23,28 @@ interface Props { block: Extract<Block, { t: 'cards' }>; ctx: BlockCtx }
 const { block, ctx } = Astro.props;
 const variant = block.variant ?? 'plain';
 const cols = Math.max(1, block.cols ?? block.items.length);
+const hang = variant === 'numbered' && cols === 1;
+// her columns at 640–1023: two for three or more (her five: three, then two at 640–960), as typed for one or two
+const step = cols === 5 ? 'cards--five' : cols >= 3 ? 'cards--many' : undefined;
 const Tag = `h${ctx.hl}` as 'h3' | 'h4';
+// presentation only: her scene illustrations (a teacher at a whiteboard, a seated audience, a researcher at a desk),
+// which an icon's 48 px would turn into smudges. Their natural size can't tell them from icons (Educademy's logos are
+// as large), so they are named here; a file no longer in her cards is simply ignored
+const ILLUS = new Set(['8Oj19nTyi3TGaDlAbrh8XbRKFgQ.png', '1XIqZxBq1JxP1ZsNmdwPLEVykA.png', 'F4gh7ziTdTWaHThSc6cAFiFFr60.png']);
+const isIllus = (img?: Parameters<typeof fileOf>[0]) => variant === 'icon' && !!img && ILLUS.has(fileOf(img));
+const trio = cols === 3 && block.items.every((it) => isIllus(it.img) && !it.html && !it.kicker);
 ---
-<div {...blkAttrs('cards', ctx)}>
-  <ul class:list={['cards', `cards--${variant}`, { 'cards--list': variant === 'numbered' && cols === 1 }]} role="list" style={`--_c: ${cols}`}>
+<div {...blkAttrs('cards', ctx, hang && 'is-hang')}>
+  <ul class:list={['cards', `cards--${variant}`, step, { 'cards--hang': hang, 'cards--trio': trio }]} role="list" style={`--_c: ${cols}`}>
     {block.items.map((it, i) => {
       const file = it.img ? fileOf(it.img) : '';
       return (
         <li class="card">
           {variant === 'numbered' && <span class="card__num" aria-hidden="true">{i + 1}</span>}
           {it.img && (
-            <img class:list={['card__img', `card__img--${variant}`]} src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" style={variant === 'icon' ? `--_s: ${stagingOf(file).scale ?? 1}` : undefined} />
+            variant === 'icon'
+              ? <img class:list={['card__icon', { 'card__icon--illus': isIllus(it.img) }]} src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" style={`--_s: ${stagingOf(file).scale ?? 1}`} />
+              : <span class="card__pic"><img class="card__img" src={srcOf(file)} width={it.img.w} height={it.img.h} alt={alt(file)} loading="lazy" decoding="async" /></span>
           )}
           <div class="card__body">
             {it.kicker && <p class="card__kicker eyebrow" data-v>{it.kicker}</p>}
@@ -38,16 +57,54 @@ const Tag = `h${ctx.hl}` as 'h3' | 'h4';
   </ul>
 </div>
 <style>
-  .cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(var(--_c), minmax(0, 1fr)); gap: var(--s-7) var(--s-6); }
-  .card { display: grid; align-content: start; gap: var(--s-3); min-inline-size: 0; }
+  .cards {
+    margin: 0; padding: 0; list-style: none;
+    display: grid; grid-template-columns: repeat(var(--_c), minmax(0, 1fr)); gap: var(--s-7) 40px;
+  }
+  .card { display: grid; grid-auto-rows: min-content; align-content: start; gap: var(--s-4); min-inline-size: 0; }
   .card__body { display: grid; gap: var(--s-2); }
-  .card__t { font-size: 1.1875rem; font-weight: var(--w-head); line-height: 1.35; color: var(--ink); }
+  .card__kicker { margin-block-end: var(--s-1); font-variant-numeric: tabular-nums; }
+  .card__t { font-size: 1.1875rem; font-weight: var(--w-head); line-height: 1.35; letter-spacing: -.006em; color: var(--ink); }
   .card__html { font-size: 1.0625rem; line-height: 1.55; color: var(--ink-2); }
-  .card__img--plain { inline-size: 100%; block-size: auto; border-radius: var(--r-sm); }
-  .card__img--icon { block-size: 48px; inline-size: auto; max-inline-size: 100%; object-fit: contain; object-position: left; scale: var(--_s, 1); transform-origin: left center; }
-  .card__num { font-family: var(--serif); font-weight: var(--w-serif); font-size: 2.5rem; line-height: 1; color: var(--ink-3); }
-  .cards--list { grid-template-columns: minmax(0, 1fr); }
-  .cards--list .card { grid-template-columns: 56px minmax(0, 1fr); }
-  @media (max-width: 1023.98px) { .cards:not(.cards--list) { grid-template-columns: repeat(min(var(--_c), 2), minmax(0, 1fr)); } }
-  @media (max-width: 639.98px) { .cards:not(.cards--list) { grid-template-columns: minmax(0, 1fr); } }
+
+  /* plain: her image on top */
+  .card__pic { position: relative; display: block; border-radius: var(--r-sm); overflow: hidden; }
+  /* the 1 px inset --hair edge, drawn over her image so a white illustration keeps its edge on the white page */
+  .card__pic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hair); pointer-events: none; }
+  .card__img { inline-size: 100%; block-size: auto; }
+  /* icon: 48 px tall, contained, at her optical scale */
+  .card__icon {
+    block-size: 48px; inline-size: auto; max-inline-size: 100%; object-fit: contain; object-position: left;
+    scale: var(--_s, 1); transform-origin: left center;
+  }
+  /* her scene illustrations: drawn as illustrations (v1 showed them at 88 px in a well) */
+  .card__icon--illus { block-size: 104px; }
+  /* numbered: a plain serif numeral above her title */
+  .card__num {
+    font-family: var(--serif); font-weight: var(--w-serif); font-size: 2.5rem; line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3);
+  }
+
+  /* columns (one class each, so the narrower rule always wins by order) */
+  @media (max-width: 1199.98px) { .cards--five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1023.98px) { .cards--many:not(.cards--trio) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 960px) { .cards--five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 639.98px) {
+    .cards { grid-template-columns: minmax(0, 1fr); row-gap: 40px; }
+    /* three illustrations with one-word titles: still three across (a square of up to 104 px each; 12 px apart, so
+       "Research" keeps its column at 320) */
+    .cards--trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+    .cards--trio .card { gap: var(--s-3); }
+    .cards--trio .card__icon--illus { inline-size: 100%; max-inline-size: 104px; block-size: auto; aspect-ratio: 1; }
+  }
+
+  /* one numbered column: the numeral hangs, her text keeps the measure */
+  .cards--hang { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-6); }
+  .cards--hang .card { grid-template-columns: 56px minmax(0, 1fr); column-gap: 0; align-items: baseline; }
+  @media (min-width: 961px) {
+    /* the block runs figure-start → measure-end (Chapter's grid); the numeral sits in the figure gutter */
+    :global(.chapter) > .blk--cards.is-hang { grid-column: figure-start / measure-end; }
+    .cards--hang .card { grid-template-columns: minmax(0, 1fr) min(var(--measure), 100%); }
+    .cards--hang .card__num { justify-self: end; padding-inline-end: var(--s-5); }
+  }
 </style>

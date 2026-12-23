@@ -1,7 +1,8 @@
 ---
 /**
- * Cta · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). Her items inline: the first is the quiet outline pill (↗ external, ↓ in-page),
- * further items are text links with an icon. In-page links jump natively (smooth only when motion is allowed, base.css).
+ * Cta · v2 (SPEC-V2 §6 `cta`; WP3). Her items inline, 16 apart, 32 under the block before: the first is the quiet
+ * outline pill (↗ external, ↓ in-page), further items are text links with an icon, at the pill's size. In-page links
+ * jump natively (smooth only when motion is allowed, base.css).
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
@@ -19,5 +20,7 @@ const { block, ctx } = Astro.props;
 </div>
 <style>
   .cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
-  .cta__link { display: inline-flex; align-items: center; gap: var(--s-1); min-block-size: 44px; }
+  /* her longer labels ("See User Interview Guide and Process") wrap inside the pill on the narrowest phones */
+  .cta > .pill { max-inline-size: 100%; height: auto; min-block-size: 44px; padding-block: 10px; white-space: normal; line-height: 1.3; }
+  .cta__link { display: inline-flex; align-items: center; gap: var(--s-1); min-block-size: 44px; font-size: var(--fs-small); font-weight: var(--w-ui); }
 </style>

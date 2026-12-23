@@ -1,11 +1,11 @@
 /**
- * sizes.ts · WP7. Every case chapter learns its real height once, in idle time after load.
+ * sizes.ts · v2 (WP3). Every case chapter learns its real height once, in idle time after load.
  *
- * Chapters after the first skip rendering off-screen (content-visibility: auto, Chapter.astro) behind a 1400 px
- * placeholder, but three in four are taller (median ≈ 2.5k px at 390 and at 1440 px, up to 8.4k). Until a chapter has
- * rendered once, its content overflows that placeholder: the scrollbar understates the page, and whatever reads
- * geometry (assistive tech's bounding boxes, a target-size audit) finds the tail of one chapter lying over the head of
- * the next — the Figma button of /pff under FIG. 4.3's Enlarge control, for one.
+ * Chapters after the first skip rendering off-screen (content-visibility: auto, Chapter.astro) behind a placeholder:
+ * the height tools/chapter-heights.mjs measured at one width per range (data/chapter-heights.json). At any other width
+ * the placeholder is only close, and until a chapter has rendered once, the scrollbar is a little off and whatever
+ * reads geometry (assistive tech's bounding boxes, a target-size audit) can find the tail of one chapter lying over the
+ * head of the next.
  *
  * So, once the page is idle, each chapter that is still skipped renders for one frame — one chapter per idle period,
  * ≈ 1–40 ms of layout on a 4× throttled CPU, far below the fold so nothing paints — which is when the browser records

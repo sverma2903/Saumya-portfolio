@@ -1,7 +1,8 @@
 ---
 /**
- * List · v2 WP0 M2 (SPEC-V2 §6; WP3 owns). Unnumbered → <ul> with a small clay square marker; numbered → <ol> in her
- * order with a hanging numeral. Item text ink-2, her bold ink. No hairlines, leaders, keynote tags or skim.
+ * List · v2 (SPEC-V2 §6; WP3). Unnumbered → <ul> with a small clay square marker; numbered → <ol> in her
+ * order with a hanging numeral. Item text ink-2, her bold ink. No hairlines, leaders, keynote tags or skim. role="list"
+ * keeps the list and its item count for VoiceOver, which drops them from a list styled list-style: none.
  */
 import type { Block } from '../../lib/blocks';
 import { blkAttrs, type BlockCtx } from '../../lib/blocks-ctx';
@@ -11,7 +12,7 @@ const { block, ctx } = Astro.props;
 const Tag = block.numbered ? 'ol' : 'ul';
 ---
 <div {...blkAttrs('list', ctx)}>
-  <Tag class:list={['list', { 'list--num': block.numbered }]}>
+  <Tag class:list={['list', { 'list--num': block.numbered }]} role="list">
     {block.items.map((it) => <li class="list__i" data-v set:html={rich(it)} />)}
   </Tag>
 </div>
