@@ -45,17 +45,20 @@ function boot(stage: HTMLElement): void {
   addEventListener('pagereveal', (e) => { vt = (e as Event & { viewTransition?: VT | null }).viewTransition ?? null; }, { once: true });
 
   const go = async () => {
+    let gl: WebGL2RenderingContext | null | undefined;
     try {
       const active = (document as Document & { activeViewTransition?: VT | null }).activeViewTransition ?? vt;
       if (active) await active.finished.catch(() => {});
       const canvas = stage.querySelector('canvas');
-      const gl = canvas?.getContext('webgl2', {
+      gl = canvas?.getContext('webgl2', {
         alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false,
       });
       if (!canvas || !gl) return flat();
       const { mountMonolith } = await import('./monolith');
       settle(await mountMonolith(stage, { mode, t0: performance.now(), debug, canvas, gl, onFail: flat }));
     } catch {
+      // a failed import or scene: give the GPU its memory back, and show her flat tiles
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
       flat();
     }
   };

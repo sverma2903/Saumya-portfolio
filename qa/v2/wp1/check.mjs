@@ -22,11 +22,15 @@ if (flags.port) process.env.SHOOT_PORT = flags.port;
 const CHROMIUM = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
-/** counts rAF callbacks (and their times) from before the first script */
+/** before the first script: count rAF callbacks (and their times), and record every data-state the stage takes */
 const RAF_PROBE = () => {
   const raf = window.requestAnimationFrame.bind(window);
   window.__raf = { n: 0, times: [] };
   window.requestAnimationFrame = (cb) => raf((t) => { window.__raf.n++; window.__raf.times.push(performance.now()); cb(t); });
+  window.__states = [{ s: 'loading', t: performance.now() }];
+  new MutationObserver((list) => {
+    for (const m of list) if (m.target.matches?.('[data-hero-stage]')) window.__states.push({ s: m.target.dataset.state, t: performance.now() });
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-state'] });
 };
 
 const results = [];
@@ -47,12 +51,6 @@ async function page(b, base, path, { w = 1440, h = 900, reduced = false } = {}) 
   return { ctx, pg, requests, errors };
 }
 const state = (pg) => pg.evaluate(() => document.querySelector('[data-hero-stage]')?.dataset.state);
-/** the sequence of data-state values, recorded by a MutationObserver from now on */
-const watchStates = (pg) => pg.evaluate(() => {
-  const st = document.querySelector('[data-hero-stage]');
-  window.__states = [{ s: st.dataset.state, t: performance.now() }];
-  new MutationObserver(() => window.__states.push({ s: st.dataset.state, t: performance.now() })).observe(st, { attributes: true, attributeFilter: ['data-state'] });
-});
 const waitState = (pg, s, ms) => pg.waitForFunction((s) => document.querySelector('[data-hero-stage]')?.dataset.state === s, s, { timeout: ms }).then(() => true, () => false);
 const monolithRequested = (reqs) => reqs.some((u) => /\/_astro\/(monolith|three)[^/]*\.js/.test(u));
 
@@ -62,7 +60,6 @@ await withServer(async (base) => {
   /* 1–3: live intro, idle, press */
   {
     const { ctx, pg, errors } = await page(b, base, '/?hero=intro');
-    await watchStates(pg);
     const rest = await waitState(pg, 'rest', 15000);
     const st = await pg.evaluate(() => window.__states);
     const seq = st.map((x) => `${x.s}@${Math.round(x.t)}`).join(' → ');
@@ -86,7 +83,6 @@ await withServer(async (base) => {
     ok('1b. no page errors (live)', errors.length === 0, errors.join('; '));
     // the intro plays once per session: a reload goes straight to rest
     await pg.goto(`${base}/?hero=`, { waitUntil: 'load' });
-    await watchStates(pg);
     await waitState(pg, 'rest', 15000);
     const seq2 = await pg.evaluate(() => window.__states.map((x) => x.s).join(' → '));
     ok('1c. seen this session: no intro on reload', !seq2.includes('intro'), seq2);
@@ -96,7 +92,6 @@ await withServer(async (base) => {
   /* 1d: an ordinary first visit (no hook): intro if the first frame is on time, else rest (never late) */
   {
     const { ctx, pg } = await page(b, base, '/');
-    await watchStates(pg);
     const rest = await waitState(pg, 'rest', 15000);
     const seq = await pg.evaluate(() => window.__states.map((x) => `${x.s}@${Math.round(x.t)}`).join(' → '));
     const firstAt = await pg.evaluate(() => window.__states.find((x) => x.s === 'intro' || x.s === 'rest')?.t ?? 0);
